@@ -39,8 +39,8 @@ import { deleteIllustrationImages, deletedJobIds } from './src/addon/gallery-del
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
 // 씬북+ 분석 답 길이: 보조 모델로 장면 쓰기(원본 새 기능)는 그 칸의 길이를, 그 밖에는 씬북+ 설정(자동/직접 입력)을 씁니다.
-const plusLength=config=>Number(config.analysisLength)>=1000?Math.min(128000,Math.round(Number(config.analysisLength))):plusAnalysisLength(Math.min(6000,1800*config.maxScenes));
-import { readAnalysisReply, analysisLength } from './src/analysis-reply.mjs';
+const plusLength=config=>Number(config.analysisLength)>=1000?Math.min(128000,Math.round(Number(config.analysisLength))):plusAnalysisLength(AUTO_ANALYSIS_LENGTH); /* 자동은 원본 0.6.4와 같은 16,000 */
+import { readAnalysisReply, analysisLength, CUT_REPLY_HELP, AUTO_ANALYSIS_LENGTH } from './src/analysis-reply.mjs';
 import { compileScene } from './src/prompt-order.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
 import { PAGE_FORMATS, pageFormat, pagesAllowed, readPage, compilePage, cutMode, withCuts } from './src/comic.mjs';
@@ -206,11 +206,11 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
         let timeline=null;
         if(target.config.analysisMode==='precise'&&target.snapshot.library.length&&(!existing.length||revisionScope==='all'||revisionScope==='characters')){
             const extracted=await analysisRequest(target.config,timelineInstruction(target.snapshot),Math.max(4000,plusLength(target.config)));/* [add] */
-            let parsed;try{parsed=JSON.parse(String(extracted?.content??'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));}catch{throw new Error('상태 추적 JSON을 해석할 수 없습니다. 빠른 모드로 조용히 바꾸지 않았습니다.');}
+            let parsed;try{parsed=JSON.parse(String(extracted?.content??'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));}catch{throw new Error(`정밀 분석의 상태 추적 결과를 읽지 못했습니다. ${CUT_REPLY_HELP}`);}
             timeline=validateTimeline(parsed,target.snapshot);
         }
         const response=await analysisRequest(target.config,planInstruction(target.snapshot,target.config,existing.length?existing:null,direction),plusLength(target.config)); /* [add] 씬북+ 분석 답 길이 */
-        let value;try{value=parseAnalysisResponse(response?.content,parsePlanJson).value;}catch(e){throw new Error(`분석 응답을 형식 복구 후에도 읽지 못했습니다. 기존 초안은 유지됩니다. · ${e.message}`);} /* [add] 씬북+ 응답 읽기 */
+        let value;try{value=parseAnalysisResponse(response?.content,parsePlanJson).value;}catch(e){throw new Error(`분석 응답을 형식 복구 후에도 읽지 못했습니다. 기존 초안은 유지됩니다. ${CUT_REPLY_HELP} · ${e.message}`);} /* [add] 씬북+ 응답 읽기 */
         if(!Array.isArray(value.scenes)||value.scenes.length>target.config.maxScenes)throw new Error('분석 결과의 장면 수가 설정과 맞지 않습니다.');
         if(existing.length&&value.scenes.length!==existing.length)throw new Error('수정 중 장면 수가 바뀌었습니다. 기존 초안을 유지합니다.');
         const errors=[],accepted=[];
@@ -532,7 +532,8 @@ function renderMessage(index) {
     for(const slot of state.slots??[]){
         if(slot.hidden||slot.deleted)continue;
         const job=slot.versions?.[slot.selected];if(!job||!safeImagePath(job.url))continue;
-        const figure=el('figure','ap2-figure');figure.style.maxWidth=`${config.compact?Math.min(360,config.displayWidth):config.displayWidth}px`;
+        // Small display: 360px at most, and two thirds of the column, so it shrinks on a phone too.
+        const figure=el('figure','ap2-figure');figure.style.maxWidth=config.compact?`min(${Math.min(360,config.displayWidth)}px, 66%)`:`${config.displayWidth}px`;
         const image=el('img');image.src=job.url;image.alt=sceneLabel(job.scene)||'삽화';image.loading='lazy';image.width=job.config.width;image.height=job.config.height;
         const imageWrap=el('div','ap2-image-wrap'),overlay=el('div','ap2-image-actions');
         overlay.setAttribute('aria-label','삽화 도구');

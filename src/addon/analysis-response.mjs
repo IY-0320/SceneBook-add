@@ -30,7 +30,7 @@ export function parseAnalysisResponse(raw,parse){
 }
 
 // 'AI가 장면 쓰기'에서 AI가 답할 수 있는 최대 길이(토큰).
-// 원본은 장면 수 × 1800(최대 6000)으로 정해져 있어, 생각(추론)하는 AI가 그 길이를 생각에 다 쓰고
+// 자동은 16,000(원본 0.6.4 AUTO_ANALYSIS_LENGTH). 생각(추론)하는 AI가 그 길이를 생각에 다 쓰고
 // 빈 답을 보내기도 합니다(예: finish_reason: length · content: ''). 여기서 직접 고를 수 있게 합니다.
 // 원본 설정 정리 과정에서 지워지지 않도록 씬북 설정과 따로 저장합니다.
 const lengthKey=()=>`${host.KEY}_analysis_length`;
@@ -45,7 +45,7 @@ export function writeAnalysisLength(value){
     if(value)c.extensionSettings[lengthKey()]=value;else delete c.extensionSettings[lengthKey()];
     c.saveSettingsDebounced();
 }
-// automatic: 원본이 계산한 길이
+// automatic: 자동일 때 쓸 길이
 export const analysisLength=automatic=>readAnalysisLength()||automatic;
 
 // 그림 설정 → 수동 분석의 '분석 답 길이' 칸: 자동 / 직접 입력
@@ -53,7 +53,7 @@ export const analysisLength=automatic=>readAnalysisLength()||automatic;
 export function analysisLengthField({field,notice}){
     const wrap=document.createElement('div');
     const saved=readAnalysisLength();
-    const mode=field('분석 답 길이 (토큰)',saved?'custom':'',{choices:[['','자동'],['custom','직접 입력']],help:'자동은 원본과 같은 값(답변당 장면 × 1,800, 최대 6,000)입니다. 생각(추론)하는 AI가 길이를 생각에 다 써서 빈 답이 오면 직접 입력으로 늘려 주세요. 최대치일 뿐이라 실제로 쓴 만큼만 비용이 듭니다. 모델이 지원하는 최대 출력보다 크면 오류가 날 수 있습니다.'});
+    const mode=field('분석 답 길이 (토큰)',saved?'custom':'',{choices:[['','자동'],['custom','직접 입력']],help:'자동은 16,000 토큰입니다. 생각(추론)하는 AI는 이 길이를 생각에 먼저 써서, 모자라면 결과가 잘리거나 빈 답이 옵니다. 그러면 직접 입력으로 24,000 이상을 주세요. 최대치일 뿐이라 실제로 쓴 만큼만 비용이 듭니다. 모델이 지원하는 최대 출력보다 크면 오류가 날 수 있습니다.'});
     const amount=field('직접 입력 (토큰)',saved||16000,{type:'number',min:LENGTH_MIN,max:LENGTH_MAX,step:1000});
     amount.wrap.hidden=!saved;wrap.append(mode.wrap,amount.wrap);
     for(const f of [mode,amount])for(const type of ['input','change'])f.input.addEventListener(type,event=>event.stopPropagation());
