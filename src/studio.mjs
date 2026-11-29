@@ -40,6 +40,11 @@ function workflowControls(api){
     const source=segmented('장면 쓰는 곳',[['reply','답변에 함께'],['separate','답변 후 보조 모델']],api.settings().planSource==='separate'?'separate':'reply',value=>api.saveSettings({...api.settings(),planSource:value}));
     const sourceRow=el('div','ap2-quick-shape');sourceRow.append(el('span','','장면 쓰는 곳'),source.wrap);
     sourceRow.title='답변에 함께: 대화 AI가 답변 끝에 장면을 같이 씁니다. 답변 후 보조 모델: 답변에는 아무것도 넣지 않고, 답변이 오면 고른 연결 프로필로 따로 장면을 씁니다.';
+    // Photo exchange: the character sends selfies and photos in the reply, as in a messenger.
+    const photos=segmented('사진 주고받기',[['off','끄기'],['photo','사진만'],['both','삽화와 함께']],api.settings().photos??'off',value=>api.saveSettings({...api.settings(),photos:value}));
+    const photoRow=el('div','ap2-quick-shape');photoRow.append(el('span','','사진 주고받기'),photos.wrap);
+    photoRow.title='캐릭터가 메신저처럼 셀카 · 거울 셀카 · 찍은 사진을 답변 중에 보냅니다. 보낸 자리에 사진이 들어갑니다. 사진만: 장면 삽화 대신 사진만 · 삽화와 함께: 장면 삽화도 그대로.';
+    const photoHelp=el('p','ap2-muted');
     const helper=el('div','ap2-grid'),saved=api.settings();
     const profile=field('보조 모델 연결 프로필',saved.separateProfileId??'',{choices:[['','현재 채팅 연결'],...api.profiles().map(p=>[p.id,p.name])]});
     const length=field('최대 응답 길이 (토큰)',saved.separateLength??16000,{type:'number',min:1000,max:128000,step:1000});
@@ -54,7 +59,12 @@ function workflowControls(api){
     const refresh=()=>{
         const c=api.settings(),on=workflowEnabled(c),every=c.every===1?'답변마다':`답변 ${c.every}개마다`,separate=c.planSource==='separate';
         toggle.input.checked=on;mode.set(c.automatic==='review'?'review':'generate');if(mode.wrap.hidden!==!on)mode.wrap.hidden=!on;
-        source.set(separate?'separate':'reply');sourceRow.hidden=!on;helper.hidden=!on||!separate;
+        const photo=['photo','both'].includes(c.photos)?c.photos:'off';photos.set(photo);photoRow.hidden=!on;
+        setText(photoHelp,!on||photo==='off'?'':photo==='photo'
+            ?`캐릭터가 셀카나 사진을 보낼 때만 그립니다. 장면 삽화는 그리지 않습니다.${c.automatic==='review'?' 초안만 저장이라 사진은 카드로 두고, 누르면 그립니다.':''}`
+            :`장면 삽화와 함께, 캐릭터가 보낸 셀카나 사진도 보낸 자리에 그립니다.${c.automatic==='review'?' 사진은 카드로 두고 누르면 그립니다.':''}`);
+        if(photoHelp.hidden!==!photoHelp.textContent)photoHelp.hidden=!photoHelp.textContent;
+        source.set(separate?'separate':'reply');sourceRow.hidden=!on||photo==='photo';helper.hidden=!on||!separate||photo==='photo';
         if(document.activeElement!==profile.input)profile.input.value=c.separateProfileId??'';
         if(document.activeElement!==length.input)length.input.value=String(c.separateLength??16000);
         setText(help,!on?'꺼져 있습니다. 답변에 삽화 지시를 넣지 않고 자동으로 그리지도 않습니다. 필요할 때 수동 생성으로 그릴 수 있습니다.'
@@ -63,13 +73,13 @@ function workflowControls(api){
             :c.automatic==='review'?'AI가 답변과 함께 쓴 삽화 지시를 초안으로만 저장합니다. 확인한 뒤 직접 생성하세요.'
             :`AI가 답변과 함께 삽화 지시를 쓰고, ${every} 그림을 자동으로 만들어 답변 아래에 넣습니다.`);
         const reply=api.responseLength(),short=reply.chat?reply.value<RECOMMENDED_RESPONSE:true;
-        advice.hidden=!on||separate||!short;adviceButton.hidden=!reply.chat;
+        advice.hidden=!on||separate||photo==='photo'||!short;adviceButton.hidden=!reply.chat;
         setText(adviceText,reply.chat
             ?`답변 끝에 장면을 같이 쓰기 때문에, 답변이 잘리지 않게 최대 응답 길이를 ${RECOMMENDED_RESPONSE.toLocaleString()} 토큰으로 두는 걸 권장합니다. 지금 ${reply.value.toLocaleString()} 토큰.`
             :`답변 끝에 장면을 같이 쓰기 때문에 최대 응답 길이를 넉넉히(권장 ${RECOMMENDED_RESPONSE.toLocaleString()} 토큰) 두세요. 지금 연결된 API는 AI 응답 설정에서 직접 바꿔 주세요.`);
         const text=api.status?.()||'';setText(status,text);if(status.hidden!==!text)status.hidden=!text;
     };
-    return{toggle,help,mode,sourceRow,helper,advice,status,refresh};
+    return{toggle,help,mode,sourceRow,photoRow,photoHelp,helper,advice,status,refresh};
 }
 function homePage(page,{api,open,close,listen}){
     const banner=el('p','ap2-ready');banner.setAttribute('role','status');
@@ -104,7 +114,7 @@ function homePage(page,{api,open,close,listen}){
     addField(limits,fields,'every','답변 간격',c.every,{type:'number',min:1,max:20,step:1});
     const limitState=el('p','ap2-muted');limitState.setAttribute('role','status');
     limits.addEventListener('change',()=>{try{api.saveSettings({...api.settings(),...readFields(fields)});setText(limitState,'');}catch(e){setText(limitState,`저장 안 됨 · ${e.message}`);}});
-    auto.append(flow.help,flow.mode.wrap,flow.sourceRow,flow.helper,flow.advice,limits,limitState,flow.status);
+    auto.append(flow.help,flow.mode.wrap,flow.photoRow,flow.photoHelp,flow.sourceRow,flow.helper,flow.advice,limits,limitState,flow.status);
     const actions=section(page,'바로 하기'),quick=el('div','ap2-quick');
     quick.append(
         button('수동 생성',()=>{api.manual();close();},true,'fa-wand-magic-sparkles'),
@@ -270,6 +280,7 @@ function displayPage(page,{api}){
     addField(place,fields,'placement','그림 위치',c.placement,{choices:[['end','답변 아래'],['inline','문단 뒤'],['auto','AI가 고른 문단 뒤']]});
     addField(place,fields,'displayWidth','최대 너비 (픽셀)',c.displayWidth,{type:'number',min:240,max:1200,step:1});
     addField(place,fields,'compact','작게 표시',c.compact,{type:'checkbox',help:'그림을 360px 이하, 채팅 폭의 약 3분의 2 이하로 줄입니다. 휴대폰에서도 줄어듭니다.'});
+    addField(place,fields,'captions','그림에 대사 자막',c.captions===true,{type:'checkbox',help:'게임 CG처럼 그림 아래쪽에 그 장면의 대사 한 줄을 얹습니다. 화면에만 보이고 그림 파일은 그대로입니다. 그림을 크게 연 창의 더 보기에서 그림마다 고치거나 숨길 수 있습니다.'});
     addField(place,fields,'imageTools','터치 화면의 그림 위 버튼',c.imageTools,{choices:[['tap','한 번 누르면 보이기'],['always','항상 보이기']],help:'한 번 누르면 보이기: 처음엔 그림만 보이고, 한 번 누르면 수정·재생성 버튼이 나타나며 한 번 더 누르면 크게 봅니다. 마우스로는 그림 위에 올리면 보입니다.'});
     const frameBox=section(page,'삽화 액자');
     // Each tile draws its frame with the same code the chat uses.
@@ -335,7 +346,7 @@ export function studio(api,{page:first='home',host=null}={}){
     // What a page was built from. A page is rebuilt only when this no longer matches.
     const DEPENDS={prompt:['look','style','negative','quality','leanPrompt','analysisPrompt','injectionPrompt','model'],
         image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','style','negative','look','quality','references'],
-        display:['placement','displayWidth','compact','imageTools','frame','frameWide','frameInk'],references:['model','references']};
+        display:['placement','displayWidth','compact','captions','imageTools','frame','frameWide','frameInk'],references:['model','references']};
     const signature=id=>{
         if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),id==='image'?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0]);}
         if(id==='characters')return `${api.contextKey()}`;
