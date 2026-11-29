@@ -4,6 +4,7 @@ import { placementRule, sceneCount } from './placement-rules.mjs';
 import { pageRules, pageFormat, readPage, cutMode } from './comic.mjs';
 import { orientation } from './framing.mjs';
 import { fixViewpoint } from './viewpoint.mjs';
+import { unfeminizeScene } from './gender.mjs';
 import { MODELS, text, normalizeScene } from '../plugin/core.mjs';
 import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT, playerRule, libraryBrief } from './tag-rules.mjs';
 import { readingOrder } from './prompt-order.mjs';
@@ -203,6 +204,7 @@ export function injectedScenes(value, source, config, {onInvalid} = {}) {
         if(size)scene.size=size;
         // A viewpoint no camera can take (lying seen from below, two lying seen from the side) becomes from above.
         scene.camera=fixViewpoint(scene).camera;
+        scene.prompt=unfeminizeScene(scene.prompt,scene.characters,config);
         if(page)Object.assign(scene,{page,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
         if(cutMode(config))scene.cut=true;
         return scene;

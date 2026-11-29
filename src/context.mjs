@@ -1,4 +1,5 @@
 import { renderAnalysis } from './prompts.mjs';
+import { wantedTags, unfeminize } from './gender.mjs';
 // Story data is kept separate from render settings and from generated observations.
 export function normalized(value) { return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(); }
 export function narrativeBlocks(source) {
@@ -146,12 +147,21 @@ export function compileCharacter(character, library, playerMode = 'auto') {
     const profile = entry?.profiles?.find(x => x.id === (character.profileId || entry.defaultProfileId)) ?? (character.profileId ? entry?.profiles?.find(x => x.name === character.profileId) : undefined);
     // An empty field is no value: an outfit-only profile keeps the person's look, an empty or
     // "same as before" outfit in a plan keeps the saved one.
-    const identity = filled(profile?.appearance) || filled(entry?.appearance) || filled(character.appearance);
-    const outfit = (SAME_OUTFIT.test(filled(character.outfit)) ? '' : filled(character.outfit)) || filled(profile?.outfit) || filled(entry?.outfit);
+    const saved = filled(profile?.appearance) || filled(entry?.appearance), identity = saved || filled(character.appearance);
+    const planned = SAME_OUTFIT.test(filled(character.outfit)) ? '' : filled(character.outfit);
+    let outfit = planned || filled(profile?.outfit) || filled(entry?.outfit);
     // NovelAI expects a character prompt to open with girl, boy or other, without
     // a number. Whichever part states it, it is written once, at the front; else the card's pronouns decide.
-    const [stated, look] = leadingKind(identity), [acted, action] = leadingKind(character.action ?? character.prompt);
+    let [stated, look] = leadingKind(identity), [acted, action] = leadingKind(character.action ?? character.prompt);
     const kind = stated || acted || cardKinds.of(entry?.name ?? character.name) || '';
+    // A man keeps a man's face, hair and body: what the model wrote loses feminizing tags
+    // (like female, feminine, androgynous...) unless his own library entry has them.
+    if (kind === 'boy') {
+        const keep = wantedTags(entry?.appearance, entry?.outfit, profile?.appearance, profile?.outfit);
+        if (!saved) look = unfeminize(look, keep);
+        if (planned) outfit = unfeminize(outfit, keep);
+        action = unfeminize(action, keep);
+    }
     return { ...character, name: entry?.name ?? character.name, negative:[entry?.negative,character.negative].filter(Boolean).join(', '), prompt: [kind, look, outfit, action].filter(Boolean).join(', ') };
 }
 export const planInstruction = renderAnalysis;
