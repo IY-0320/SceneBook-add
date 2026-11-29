@@ -7,7 +7,20 @@ export function charactersPage(page,{api,open,state}){
     if(!choices.some(([where])=>where===state.scope))state.scope=api.visualScope();
     const editingScope=state.scope,c=api.visualSettings(editingScope),fields={},contextKey=api.contextKey();page.dataset.contextKey=contextKey;
     page.append(el('p','ap2-lead','등장인물의 외형을 적어 두면 그림마다 같은 모습으로 그립니다. 이름은 채팅에 나오는 이름과 같게 적으세요.'));
-    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();drafts.push({id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''});render(true);},true,'fa-plus'),button('캐릭터 카드에서 가져오기',()=>{const ch=api.character();if(!ch)throw new Error('현재 캐릭터가 없습니다.');remember();drafts.push({id:crypto.randomUUID(),name:ch.name??'',appearance:ch.description??ch.data?.description??'',outfit:'',negative:''});render(true);notice('캐릭터 설명을 가져왔습니다. 외형 묘사만 남기고 정리하세요.');},false,'fa-user-plus'));
+    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();drafts.push({id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''});render(true);},true,'fa-plus'),cardImport());
+    // From a card of this chat (the character, a group member or the user's persona): the AI reads
+    // the card and writes appearance tags (one request); if it cannot, the description is copied as before.
+    function cardImport(){
+        const cards=api.castCards?.()??[];
+        if(!cards.length)return button('캐릭터 카드에서 가져오기',()=>{throw new Error('지금 채팅에 캐릭터가 없습니다.');},false,'fa-user-plus');
+        return actionMenu(cards.map(card=>({label:`${card.name}${card.player?' (나)':''}`,icon:card.player?'fa-user':'fa-user-plus',run:async()=>{
+            if(drafts.some(x=>x.name===card.name))throw new Error(`“${card.name}”은 이미 있습니다.`);
+            let looks=null;notice(`AI가 ${card.name}의 카드에서 외형 태그를 뽑는 중입니다 (AI 요청 1회).`);
+            try{looks=await api.extractLooks(card);}catch(error){notice(`외형 태그를 뽑지 못해 카드 설명을 그대로 가져왔습니다 · ${error.message}`,true);}
+            remember();drafts.push({id:crypto.randomUUID(),name:card.name,appearance:looks?.appearance??card.text,outfit:looks?.outfit??'',negative:'',player:card.player});render(true);
+            if(looks)notice(`${card.name}의 외형 태그를 채웠습니다. 확인하고 고쳐 주세요.`);
+        }})),'캐릭터 카드에서 가져오기');
+    }
     const scopeChoice=field('저장 범위',editingScope,{choices}),scopeHelp=el('p','ap2-muted');page.append(scopeChoice.wrap,scopeHelp,toolbar);
     // Selecting a layer reads it; it must never copy the previous layer
     // into the new destination through the automatic input save handler.

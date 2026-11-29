@@ -55,6 +55,8 @@ function sceneShape(value,repairs) {
         const scene={...raw};numeric(scene,'after');tags(scene,['prompt','camera','negative']);
         if(object(scene.characters)&&['name','id','prompt','appearance','action'].some(key=>Object.hasOwn(scene.characters,key))){scene.characters=[scene.characters];repairs.push('인물 배열 복구');}
         if(Array.isArray(scene.characters))scene.characters=scene.characters.map(rawCharacter=>{
+            // A person given by name alone.
+            if(typeof rawCharacter==='string'&&rawCharacter.trim()){repairs.push('이름만 적은 인물 복구');return{name:rawCharacter.trim()};}
             if(!object(rawCharacter))return rawCharacter;
             const character={...rawCharacter};numeric(character,'x');numeric(character,'y');tags(character,['prompt','appearance','outfit','action','negative']);return character;
         });

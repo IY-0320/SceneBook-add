@@ -5,7 +5,7 @@ import { pageRules, pageFormat, readPage, cutMode } from './comic.mjs';
 import { orientation } from './framing.mjs';
 import { fixViewpoint } from './viewpoint.mjs';
 import { MODELS, text, normalizeScene } from '../plugin/core.mjs';
-import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT } from './tag-rules.mjs';
+import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT, playerRule, libraryBrief } from './tag-rules.mjs';
 import { readingOrder } from './prompt-order.mjs';
 import { narrativeBlocks, illustrationBlocks, scenePosition, compileCharacter } from './context.mjs';
 
@@ -16,7 +16,7 @@ Build each scene in this order:
 2. ${CAMERA_RULE}
 3. prompt: what the whole picture shares: subject count first, then place, relevant props, time, weather and light. Turn setting-specific names into visible features. Appearance, clothes, expressions and actions belong to each character.
 4. char: the exact name from the library; its saved appearance is added automatically, so never repeat or rewrite it. profile may only name an existing profile id. For an unregistered character add appearance with the established hair, eyes, build and distinguishing traits. Names are lookup labels, not descriptions.
-5. outfit: only when the clothing differs from the saved default, as the complete visible outfit. Respect explicit clothing changes at this instant; prose that omits clothes does not remove them, and later changes never reach earlier images.
+5. outfit: only when the clothing differs from the saved default, as the complete visible outfit; never "same as before". Respect explicit clothing changes at this instant; prose that omits clothes does not remove them, and later changes never reach earlier images.
 6. action: girl, boy or other first, then posture, expression, gaze and movement. For contact name the acting hand or body part, the counterpart and the direction, and describe each side under its own character. Call the counterpart another (hand on another's cheek, looking at another), never by name and never by hair, eye or clothing colour, which would leak onto this character. Do not infer contact or a smile from mood alone.
 7. pos: x, y between 0 and 1 (x left to right, y top to bottom), agreeing with the text; do not stack everyone on one spot.
 
@@ -98,8 +98,8 @@ export function renderInjection(config) {
     const values = {
         maxScenes: config.maxScenes,
         modelRule: writingRule(config.model),
-        playerRule: config.playerMode === 'pov' ? 'The player is off-camera; do not give them a visible character slot.' : 'Include the player only when visibly present.',
-        direction: JSON.stringify(config.direction), data: JSON.stringify({ world: config.world, library: config.library }),
+        playerRule: playerRule(config),
+        direction: JSON.stringify(config.direction), data: JSON.stringify({ world: config.world, library: libraryBrief(config.library, usesJsonPlan(config.injectionPrompt)) }),
     };
     const prompt=(validateInjectionTemplate(config.injectionPrompt ?? '') || (config.leanPrompt?LEAN_INJECTION_PROMPT:DEFAULT_INJECTION_PROMPT)).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
     // The short mode sends the template alone, without the long appended checklists.
@@ -130,7 +130,7 @@ export function extractInjectedPlan(source) {
     if(wrapped&&narrativeBlocks(source.slice(0,wrapped.index)).length){
         const result=extractInjectedPlan(source.slice(0,wrapped.index)+'\n'+wrapped[2]);
         if(!result.found)return{source,found:false,value:null};
-        return{...result,source:result.incomplete?source:result.source,repairs:[...new Set([...(result.repairs??[]),'주석 코드 블록 포장 제거'])]};
+        return{...result,repairs:[...new Set([...(result.repairs??[]),'주석 코드 블록 포장 제거'])]};
     }
     const tokens=/^ {0,3}(`{3,}|~{3,})[^\n]*|(?:<!--|&lt;!--)\s*scenebook\b\s*:?\s*/gim;
     const blocks=[],kept=[];let fence='',cursor=0,match;
@@ -139,7 +139,13 @@ export function extractInjectedPlan(source) {
         if(fence)continue;
         const start=source[match.index-1]==='\\'?match.index-1:match.index;
         const closing=/--(?:>|&gt;)/gi;closing.lastIndex=tokens.lastIndex;const close=closing.exec(source),end=close?.index??-1;
-        if(end<0)return{source,found:true,value:null,incomplete:true,raw:source.slice(start),error:'삽화 지시가 끝나기 전에 답변이 종료되었습니다.'};
+        // A reply cut off by the length limit: the plan is read as far as it goes, its unfinished
+        // last scene is left out, and the open comment is taken out of the reply (DreamLand's rule).
+        if(end<0){
+            kept.push(source.slice(cursor,start));
+            blocks.push({raw:source.slice(start),json:source.slice(tokens.lastIndex).replace(/\\?\s*$/,'').trim(),escaped:start!==match.index,encoded:/&lt;/i.test(match[0]),cut:true});
+            cursor=source.length;break;
+        }
         const endOffset=end+close[0].length;
         const payloadEnd=source[end-1]==='\\'?end-1:end;
         kept.push(source.slice(cursor,start));
@@ -154,14 +160,21 @@ export function extractInjectedPlan(source) {
         const results=blocks.map(block=>{
             const wrapped=block.json.match(/^(`{3,}|~{3,})[\w+-]{0,20}\s*\n([\s\S]*?)\n\1\s*$/i);
             const body=wrapped?wrapped[2]:block.json,parsed=readPlanBody(body);
+            if(block.cut){
+                const scenes=Array.isArray(parsed.value?.scenes)?parsed.value.scenes:[];
+                if(scenes.length&&!String(scenes.at(-1)?.prompt??'').trim())scenes.pop();
+                if(!scenes.length)throw new Error('삽화 지시가 끝나기 전에 답변이 종료되었습니다.');
+                parsed.repairs.unshift('끝까지 쓰지 못한 지시에서 읽음');
+            }
             if(block.escaped)parsed.repairs.unshift('주석 앞 역슬래시 제거');
             if(block.encoded)parsed.repairs.unshift('HTML 주석 표기 복구');
             return parsed;
         });
         const values=results.map(result=>result.value),repairs=[...new Set(results.flatMap(result=>result.repairs))];
         if(values.some(v=>!Array.isArray(v?.scenes)))throw new Error('삽화 지시에 scenes 목록이 없습니다.');
-        return{source:cleaned,found:true,value:{scenes:values.flatMap(v=>v.scenes)},raw,repairs};
-    }catch(error){return{source:cleaned,found:true,value:null,raw,error:error.message};}
+        const cut=blocks.some(block=>block.cut);
+        return{source:cleaned,found:true,value:{scenes:values.flatMap(v=>v.scenes)},raw,repairs,...(cut?{incomplete:true}:{})};
+    }catch(error){return{source:cleaned,found:true,value:null,raw,error:error.message,...(blocks.some(block=>block.cut)?{incomplete:true}:{})};}
 }
 // A plan as it is kept with a reply: without the reply text, which the reply already holds.
 export const planRecord=plan=>{if(!plan||typeof plan!=='object')return plan;const {source,...kept}=plan;return kept;};

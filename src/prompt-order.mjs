@@ -39,21 +39,47 @@ export function readingOrder(characters){
     const row=c=>Math.round((Math.min(.9,Math.max(.1,c.y))-.1)/.2);
     return characters.map((c,i)=>({c,i})).sort((a,b)=>row(a.c)-row(b.c)||a.c.x-b.c.x||a.i-b.i).map(x=>x.c);
 }
+const SHOTS=['close-up','portrait','upper body','cowboy shot','full body','wide shot'];
+const kindOf=prompt=>String(prompt??'').match(/^\s*(girl|boy|other)\b/i)?.[1]?.toLowerCase()??'';
+// The subject count follows the people listed: a plan may write 1girl for a man (DreamLand's rule).
+// It is only rewritten when the plan's count covers exactly those people, so a crowd is left alone.
+export function fittedCounts(counts,characters){
+    const kinds=(characters??[]).map(c=>kindOf(c.prompt));
+    if(!kinds.length||kinds.some(k=>!k))return counts;
+    const tally={};for(const k of kinds)tally[k]=(tally[k]??0)+1;
+    const wanted=['girl','boy','other'].filter(k=>tally[k]).map(k=>`${tally[k]}${k}${tally[k]>1?'s':''}`);
+    if(!counts.length)return wanted;
+    const told=counts.map(tag=>tag.toLowerCase().match(/^(\d+)\s*(girl|boy|other)s?$/));
+    if(told.some(m=>!m)||told.reduce((n,m)=>n+Number(m[1]),0)!==kinds.length)return counts;
+    // Already right: kept as the plan wrote it.
+    if(told.every(m=>tally[m[2]]===Number(m[1]))&&Object.keys(tally).length===told.length)return counts;
+    return wanted;
+}
+// One tag once in a character prompt: a saved look and the action often both say "long hair". Underscores count as spaces.
+const tagKey=tag=>tag.toLowerCase().replace(/_/g,' ').trim();
+export function tidyCharacter(prompt){
+    const seen=new Set();
+    return splitTags(prompt).filter(tag=>{const key=tagKey(tag);if(seen.has(key))return false;seen.add(key);return true;}).join(', ');
+}
 export function compileScene(scene,config){
     if(!scene||scene.finalPrompt||scene.page)return scene;
     const camera=spelled(scene.camera).trim(),style=String(config.style??'').trim();
-    const given=new Set([...splitTags(style),...splitTags(camera)].map(tag=>tag.toLowerCase()));
-    const view=VIEWS.find(name=>splitTags(camera).some(tag=>tag.toLowerCase()===name));
+    const given=new Set([...splitTags(style),...splitTags(camera)].map(tagKey));
+    const view=VIEWS.find(name=>splitTags(camera).some(tag=>tagKey(tag)===name));
+    // The camera field holds one shot size; another in the scene would pull the framing apart.
+    const shot=SHOTS.find(name=>splitTags(camera).some(tag=>tagKey(tag)===name));
     const counts=[],rest=[],seen=new Set();
     for(const tag of splitTags(spelled(scene.prompt))){
-        const key=tag.toLowerCase();
+        const key=tagKey(tag);
         if(seen.has(key))continue;seen.add(key);
         if(COUNT.test(key)){counts.push(tag);continue;}
         if(given.has(key))continue;
         if(view&&VIEWS.includes(key)&&key!==view)continue;
+        if(shot&&SHOTS.includes(key)&&key!==shot)continue;
         rest.push(tag);
     }
+    const characters=(scene.characters??[]).map(c=>({...c,prompt:tidyCharacter(c.prompt)}));
     const quality=config.quality?MODELS[config.model]?.quality??'':'';
-    const prompt=[counts.join(', '),style,camera,rest.join(', '),quality,config.transparent?'transparent background, has alpha':''].filter(Boolean).join(', ');
-    return{...scene,prompt,negative:withoutConflicts([config.negative,scene.negative].filter(Boolean).join(', '),style),camera:'',finalPrompt:true};
+    const prompt=[fittedCounts(counts,characters).join(', '),style,camera,rest.join(', '),quality,config.transparent?'transparent background, has alpha':''].filter(Boolean).join(', ');
+    return{...scene,characters,prompt,negative:withoutConflicts([config.negative,scene.negative].filter(Boolean).join(', '),style),camera:'',finalPrompt:true};
 }

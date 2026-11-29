@@ -120,16 +120,38 @@ function leadingKind(value) {
     const source = String(value ?? ''), match = source.match(KIND);
     return match ? [match[1].toLowerCase(), source.slice(match[0].length)] : ['', source];
 }
+// Boy or girl from the pronouns and nouns of a card, when one clearly outnumbers the other (DreamLand's rule).
+export function kindFromText(text){
+    const t=String(text??''),n=re=>(t.match(re)??[]).length;
+    const m=n(/그는|그가|그의|그를|그에게|남자|남성|소년|청년|아저씨|사내|\bhe\b|\bhim\b|\bhis\b|\bhimself\b|\bman\b|\bboy\b|\bmale\b|\bguy\b/gi);
+    const f=n(/그녀|여자|여성|소녀|아가씨|\bshe\b|\bher\b|\bhers\b|\bherself\b|\bwoman\b|\bgirl\b|\bfemale\b|\blady\b/gi);
+    return m>=2&&m>=f*2?'boy':f>=2&&f>=m*2?'girl':'';
+}
+// Kind of a character from its SillyTavern card (boy, girl or ''), set by the extension.
+// Used only when neither the saved look nor the plan says girl, boy or other.
+export const cardKinds={of:()=>''};
+// Fills in for "the same clothes" in a plan: the saved outfit applies.
+const SAME_OUTFIT=/^(?:same(?: as (?:before|usual|default|always))?|unchanged|default|usual|as before|as usual|기본|그대로|평소|원래)$/i;
+const filled=value=>typeof value==='string'?value.trim():'';
+// A plan may write "Kael Vance" or "카엘 공작" for the saved "Kael" / "카엘": every word of the saved name, any case.
+function looseEntry(library,name){
+    const words=value=>String(value??'').toLowerCase().split(/[\s,.·:;()\[\]{}"'“”‘’!?~-]+/).filter(Boolean);
+    const wanted=words(name);if(!wanted.length)return null;
+    return library.find(x=>x.name&&words(x.name).length&&words(x.name).every(w=>wanted.includes(w)))??null;
+}
 export function compileCharacter(character, library, playerMode = 'auto') {
-    const entry = library.find(x => x.id === character.id) ?? library.find(x => x.name === character.name);
+    const entry = library.find(x => x.id === character.id) ?? library.find(x => x.name === character.name) ?? looseEntry(library, character.name);
     if (entry?.player && playerMode === 'pov') return null;
-    const profile = entry?.profiles?.find(x => x.id === (character.profileId || entry.defaultProfileId));
-    if (character.profileId && !profile) throw new Error('존재하지 않는 외형 프로필입니다.');
-    const identity = profile?.appearance ?? entry?.appearance ?? character.appearance ?? '';
-    const outfit = character.outfit ?? profile?.outfit ?? entry?.outfit ?? '';
+    // A model may write a profile's name instead of its id; a profile it cannot find leaves the saved look.
+    const profile = entry?.profiles?.find(x => x.id === (character.profileId || entry.defaultProfileId)) ?? (character.profileId ? entry?.profiles?.find(x => x.name === character.profileId) : undefined);
+    // An empty field is no value: an outfit-only profile keeps the person's look, an empty or
+    // "same as before" outfit in a plan keeps the saved one.
+    const identity = filled(profile?.appearance) || filled(entry?.appearance) || filled(character.appearance);
+    const outfit = (SAME_OUTFIT.test(filled(character.outfit)) ? '' : filled(character.outfit)) || filled(profile?.outfit) || filled(entry?.outfit);
     // NovelAI expects a character prompt to open with girl, boy or other, without
-    // a number. Whichever part states it, it is written once, at the front.
+    // a number. Whichever part states it, it is written once, at the front; else the card's pronouns decide.
     const [stated, look] = leadingKind(identity), [acted, action] = leadingKind(character.action ?? character.prompt);
-    return { ...character, name: entry?.name ?? character.name, negative:[entry?.negative,character.negative].filter(Boolean).join(', '), prompt: [stated || acted, look, outfit, action].filter(Boolean).join(', ') };
+    const kind = stated || acted || cardKinds.of(entry?.name ?? character.name) || '';
+    return { ...character, name: entry?.name ?? character.name, negative:[entry?.negative,character.negative].filter(Boolean).join(', '), prompt: [kind, look, outfit, action].filter(Boolean).join(', ') };
 }
 export const planInstruction = renderAnalysis;

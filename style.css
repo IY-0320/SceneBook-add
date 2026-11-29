@@ -573,3 +573,5 @@ details.ap2-group[open] { padding-bottom: 12px; }
 @media (hover: none) { .ap2-gallery-heart { opacity: 1; } }
 .ap2-gallery-people .ap2-chips { margin: 8px 0 0; }
 @media (prefers-reduced-motion: reduce) { .ap2-pending-box { animation: none; } }
+.ap2-figure.ap2-failed .ap2-photo-box { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ap2-danger) 45%, transparent); }
+.ap2-figure.ap2-failed .ap2-actions { margin: 0; }

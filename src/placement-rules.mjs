@@ -11,7 +11,7 @@ export function sceneCount(config){
 export function placementRule(config,format){
     const max=config.maxScenes,cuts=cutMode(config);
     if(config.placement==='auto'){
-        if(format==='analysis')return `Each picture is shown right after the TARGET paragraph it depicts. For every scene set after to that TARGET block index and evidence to an exact phrase of 4 to 12 words copied from that block. ${cuts?CUT_ORDER:AUTO_COUNT(max)}`;
+        if(format==='analysis')return `Each picture is shown right after the TARGET paragraph it depicts. For every scene set after to that TARGET block index and evidence to an exact phrase of 4 to 12 words copied from that block. This replaces any earlier note that indices or quotes are unnecessary. ${cuts?CUT_ORDER:AUTO_COUNT(max)}`;
         const where='counting the blank-line-separated paragraphs of your reply from 1';
         if(format==='json')return `Each picture is shown right after the paragraph it depicts. For every scene set after to that paragraph's number (${where}) and evidence to an exact phrase of 4 to 12 words copied from it. ${cuts?CUT_ORDER:AUTO_COUNT(max)}`;
         return `Each picture is shown right after the paragraph it depicts. Under every scene add "after: <paragraph number, ${where}>" and "quote: <exact phrase of 4 to 12 words copied from that paragraph>". ${cuts?CUT_ORDER:AUTO_COUNT(max)}`;
