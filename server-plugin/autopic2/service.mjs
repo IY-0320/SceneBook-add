@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile, rename, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { buildPayload, normalizeScene, validateConfig } from './core.mjs';
+import { buildPayload, normalizeScene, validateConfig, normalizeEdit, applyEdit } from './core.mjs';
 import { applyReferences,deleteReference } from './references.mjs';
 
 export class ApiError extends Error {
@@ -91,14 +91,17 @@ export class GenerationService {
     async generate(directories, key, input) {
         if (!key) throw new ApiError(401, 'SillyTavern API 연결에서 NovelAI 키를 먼저 저장하세요.', 'NO_KEY');
         if (!validId(input?.id)) throw new ApiError(400, '올바른 작업 ID가 필요합니다.');
-        let config, scene;
+        let config, scene, edit;
         try {
             config = validateConfig(input.config);
             scene = normalizeScene(input.scene, config.model);
+            edit = normalizeEdit(input.edit);
+            // NovelAI takes reference pictures with inpainting on V4.5 only; SceneBook edits without them.
+            if (edit && config.references.length) throw new Error('참조 이미지를 켠 채로는 그림을 손볼 수 없습니다. 참조 없이 다시 시도하세요.');
             buildPayload(scene, config, 0);
         } catch (e) { throw new ApiError(400, e.message, 'INVALID_INPUT'); }
         const dirs = await this.locations(directories);
-        const fingerprint = hash({ config, scene });
+        const fingerprint = hash({ config, scene, ...(edit ? { edit: { ...edit, mask: edit.mask ? hash(edit.mask) : '' } } : {}) });
         // Acquire before any await: even two tabs with different job IDs cannot overlap.
         if (this.active.has(dirs.user)) throw new ApiError(409, '다른 이미지가 생성 중입니다. 완료 후 다시 시도하세요.', 'BUSY');
         const controller = new AbortController();
@@ -114,9 +117,22 @@ export class GenerationService {
                 throw new ApiError(409, '이미 접수된 작업입니다. 복구함을 확인하세요. 새 생성은 새 작업으로 시작해야 합니다.', 'ALREADY_SUBMITTED');
             }
             if ((this.cooldowns.get(dirs.user) ?? 0) > Date.now()) throw new ApiError(429, 'NovelAI 요청 제한 대기 중입니다. 잠시 후 다시 시도하세요.', 'COOLDOWN');
+            // A retouch starts from a picture SceneBook saved for this user, read here; the browser never names a file path.
+            let source = '';
+            if (edit) {
+                const bytes = await readFile(path.join(dirs.images, `${edit.source}.png`)).catch(() => null);
+                if (!bytes || !completePng(bytes)) throw new ApiError(400, '손볼 그림 파일을 찾을 수 없습니다.', 'EDIT_SOURCE');
+                if (bytes.readUInt32BE(16) !== config.width || bytes.readUInt32BE(20) !== config.height) throw new ApiError(400, '손볼 그림의 크기가 설정과 맞지 않습니다.', 'EDIT_SIZE');
+                if (edit.mask) {
+                    const mask = Buffer.from(edit.mask, 'base64');
+                    if (!completePng(mask) || mask.readUInt32BE(16) !== config.width || mask.readUInt32BE(20) !== config.height) throw new ApiError(400, '인페인트 마스크가 그림과 맞지 않습니다.', 'EDIT_MASK');
+                }
+                source = bytes.toString('base64');
+            }
             const seed = config.seed === -1 ? randomInt(0, 4294967296) : config.seed;
             const payload = buildPayload(scene, config, seed);
-            record = { id: input.id, fingerprint, status: 'running', created: Date.now(), scene, config, seed };
+            if (edit) applyEdit(payload, edit, source, seed);
+            record = { id: input.id, fingerprint, status: 'running', created: Date.now(), scene, config, seed, ...(edit ? { edit: { mode: edit.mode, source: edit.source, strength: edit.strength, noise: edit.noise } } : {}) };
             // Persist intent BEFORE the paid request. A restart never silently replays it.
             await atomic(file, record);
             const timeout = setTimeout(() => controller.abort(), this.timeoutMs);

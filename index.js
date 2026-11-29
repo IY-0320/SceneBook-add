@@ -32,6 +32,7 @@ import { readAnalysisReply, readJsonReply, analysisLength, CUT_REPLY_HELP } from
 import { compileScene, readingOrder } from './src/prompt-order.mjs';
 import { PHOTO_PROMPT, photoMode, hidePhotoLines, readPhotos, photoScene, photoLabel } from './src/photos.mjs';
 import { captionFor } from './src/captions.mjs';
+import { retouchEditor } from './src/retouch.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
 import { PAGE_FORMATS, pageFormat, pagesAllowed, readPage, compilePage, cutMode, withCuts } from './src/comic.mjs';
 
@@ -340,6 +341,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
     const checked=scenes.map(s=>normalizeScene(scenePosition(s,target.snapshot,target.config.placement),c.model,target.snapshot.blocks.length));
     validateConfig(c);
     const health=await checkHealth();if(!health.hasKey)throw new Error('SillyTavern에서 NovelAI 키를 먼저 저장하세요.');
+    if(scenes.some(s=>s.edit)&&!serverAtLeast(health.version,0,5,3))throw new Error('그림 손보기에는 씬북 서버 플러그인 0.5.3 이상이 필요합니다. 서버 플러그인을 교체하고 SillyTavern을 재시작하세요.');
     // Only the references this model can use travel with the job.
     const references=usableReferences(c.model,c.references??[]);
     if(references.length){
@@ -379,7 +381,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await request('generate',{id,scene:sent,config:frozen});if(presetName)job.preset=presetName;if(pageScene)job.pageScene=pageScene;if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);setWorkflowStatus('삽화 생성 완료');
+            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});if(presetName)job.preset=presetName;if(pageScene)job.pageScene=pageScene;if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             if(inserted&&position===checked.length-1)notify(checked.length>1?`삽화 ${checked.length}장 생성 완료`:`삽화 생성 완료${label?` · ${label}`:''}`,{kind:'success'});
             }catch(e){if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
@@ -523,6 +525,22 @@ async function deleteImages(jobs){
     }
     return done;
 }
+// Retouching one picture (after Marinara Engine): inpainting where the user paints, or the whole
+// picture redrawn from itself. The result is a new version in the same place; the original stays.
+// Reference pictures are not sent with an edit.
+async function openRetouch(index,slot,job){
+    if(!safeImagePath(job.url)||!job.config?.width)throw new Error('손볼 그림을 찾을 수 없습니다.');
+    const health=await checkHealth();
+    if(!serverAtLeast(health.version,0,5,3))throw new Error(`그림 손보기에는 씬북 서버 플러그인 0.5.3 이상이 필요합니다(지금 ${health.version}). 서버 플러그인을 교체하고 SillyTavern을 재시작하세요.`);
+    // The prompt exactly as it was sent; a picture from before 0.6.2 has it put together again.
+    const base=job.scene?.finalPrompt?job.scene:compileScene(job.scene??{prompt:''},job.config),message=context().chat[index];
+    retouchEditor({imageUrl:job.url,width:job.config.width,height:job.config.height,prompt:base.prompt,seed:job.seed,onSubmit:async({edit,prompt,keepSeed})=>{
+        if(!prompt)throw new Error('프롬프트를 적어 주세요.');
+        const target=capture(context().chat.indexOf(message));
+        if(!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');
+        await enqueue(target,[{...base,prompt,finalPrompt:true,edit:{...edit,source:job.id}}],slot.id,{...job.config,references:[],seed:keepSeed&&Number.isInteger(job.seed)?job.seed:-1});
+    }});
+}
 // Favourites gather the pictures someone wants to keep, like the CG collection of a game.
 function setFavorite(ids,value){const latest=settings(),list=new Set(latest.galleryFavorites??[]);for(const id of ids)value?list.add(id):list.delete(id);saveSettings({...latest,galleryFavorites:[...list]});}
 const isFavorite=id=>(settings().galleryFavorites??[]).includes(id);
@@ -541,7 +559,8 @@ function openIllustration(index,slot) {
     const ensureCurrent=()=>{if(!current(target)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 이미지를 다시 열어 주세요.');return context().chat.indexOf(target.message);};
     // Every action works on the version on screen, which is also the one the chat shows.
     const describe=job=>({
-        actions:[{label:'수정',icon:'fa-pen',close:true,run:()=>{ensureCurrent();return openQuickEdit(index,slot);}},{label:'재생성',icon:'fa-rotate-right',close:true,run:()=>{ensureCurrent();return enqueue(target,[sourceScene(job)],slot.id,restyled(job));}}],
+        actions:[{label:'수정',icon:'fa-pen',close:true,run:()=>{ensureCurrent();return openQuickEdit(index,slot);}},{label:'재생성',icon:'fa-rotate-right',close:true,run:()=>{ensureCurrent();return enqueue(target,[sourceScene(job)],slot.id,restyled(job));}},
+            {label:'손보기',icon:'fa-paintbrush',close:true,run:()=>{const at=ensureCurrent();return openRetouch(at,slot,job);}}],
         more:[
             favoriteAction(job),
             ...(settings().captions&&!slot.photo&&!slot.cut?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
