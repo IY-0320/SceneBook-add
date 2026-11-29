@@ -370,6 +370,9 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
         // An ordinary scene is sent in SceneBook's own order (subject count first, no repeated
         // or contradicting tags); the scene as written stays with the picture for editing.
         else if(!scene.finalPrompt){plainScene=scene;sent=compileScene(scene,frozen);}
+        // Shared with the queue item: once the picture is back, its waiting place leaves in the same
+        // screen update that shows the picture (as DreamLand does), so the two are never seen together.
+        const arrival={landed:false},wait=photo?{anchor:photo.anchor,byText:true}:{anchor:validateAnchor(scene,target.snapshot,target.config.placement),byText:byParagraph(target.config.placement)};
         const added=queue.add(key,async()=>{
             let progress;
             try{
@@ -381,14 +384,14 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});if(presetName)job.preset=presetName;if(pageScene)job.pageScene=pageScene;if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);setWorkflowStatus('삽화 생성 완료');
+            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene)job.pageScene=pageScene;if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             if(inserted&&position===checked.length-1)notify(checked.length>1?`삽화 ${checked.length}장 생성 완료`:`삽화 생성 완료${label?` · ${label}`:''}`,{kind:'success'});
             }catch(e){if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
             finally{progress?.close();}
         },sceneHint(scene),{automatic:!!target.automaticCandidate,referenceIds:(frozen.references??[]).map(ref=>ref.id),
             // What the chat shows while it waits: the reply, the place and the canvas.
-            message:target.message,view:target.key,slotId,photo:photo?.id??'',width:frozen.width,height:frozen.height,cut:!!scenes[position].cut,
+            message:target.message,view:target.key,slotId,photo:photo?.id??'',width:frozen.width,height:frozen.height,cut:!!scenes[position].cut,arrival,...wait,
             // Tried again only when someone presses 다시 그리기 on the failed card: never automatically.
             retry:()=>enqueue({...target,automaticCandidate:null},[scenes[position]],slotId,overrideConfig)});
         if(!added)notice('이 위치의 그림은 이미 생성 중입니다.');else queued.push(key);
@@ -451,6 +454,8 @@ function openManual(index=lastIndex()){
         onEdit:()=>{if(!current(target))throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');return compose(context().chat.indexOf(target.message));}});
 }
 let queueShown='';
+// Pictures that came back in this session and have not been shown loaded yet.
+const freshJobs=new Set();
 function updateBadge() {
     document.dispatchEvent(new Event('scenebook-workflow-status'));
     // Places of pictures on their way follow the queue.
@@ -609,7 +614,7 @@ function renderMessage(index,shared=null) {
     }
     const key=sourceKey(m.mes,m.swipe_id??0),state=m.extra?.[KEY]?.views?.[key],config=shared??settings();
     // Photos the character sent, and pictures of this reply waiting in the queue.
-    const sent=photoMode(config)!=='off'?readPhotos(m.mes):[],pending=queue.items.filter(item=>(item.state==='waiting'||item.state==='running')&&item.message===m&&item.view===key);
+    const sent=photoMode(config)!=='off'?readPhotos(m.mes):[],pending=queue.items.filter(item=>(item.state==='waiting'||item.state==='running')&&!item.arrival?.landed&&item.message===m&&item.view===key);
     // Pictures that failed in this session (a photo's own card already offers to draw it again).
     const failed=queue.items.filter(item=>item.state==='failed'&&!item.cancelled&&!item.dismissed&&!item.photo&&item.retry&&item.message===m&&item.view===key);
     const signature=renderSignature(index,m,state,config)+JSON.stringify([sent.map(p=>p.id),pending.map(item=>[item.key,item.state]),failed.map(item=>item.key),queue.paused]);
@@ -641,7 +646,10 @@ function renderMessage(index,shared=null) {
         const job=slot.versions?.[slot.selected];if(!job||!safeImagePath(job.url))continue;
         // Small display: 360px at most, and two thirds of the column, so it shrinks on a phone too. A photo is phone sized.
         const figure=el('figure','ap2-figure');figure.style.maxWidth=slot.photo?photoWidth(config):figureWidth(config);if(slot.photo)figure.classList.add('ap2-photo');
-        const image=el('img');image.src=job.url;image.alt=sceneLabel(job.scene)||'삽화';image.loading='lazy';image.decoding='async';image.width=job.config.width;image.height=job.config.height;
+        const image=el('img');
+        // A picture that just arrived keeps the waiting look until its file is in, then fades in: no empty frame between.
+        if(freshJobs.has(job.id)){figure.classList.add('ap2-loading');const shown=()=>{figure.classList.remove('ap2-loading');freshJobs.delete(job.id);};image.addEventListener('load',shown,{once:true});image.addEventListener('error',shown,{once:true});}
+        image.src=job.url;image.alt=sceneLabel(job.scene)||'삽화';image.loading='lazy';image.decoding='async';image.width=job.config.width;image.height=job.config.height;
         const imageWrap=el('div','ap2-image-wrap'),overlay=el('div','ap2-image-actions');
         overlay.setAttribute('aria-label','삽화 도구');
         // On touch screens the buttons wait for a first tap; a second tap opens the picture.
@@ -682,8 +690,8 @@ function renderMessage(index,shared=null) {
         place(item?pendingFigure(item,config,true):photoCard(p,m,config),p.anchor,true,true);
     }
     // A new picture on its way: its place, the size it will have, below the reply.
-    for(const item of pending)if(!item.slotId&&!item.photo)place(pendingFigure(item,config,false),null,false);
-    for(const item of failed)place(failedFigure(item,config),null,false);
+    for(const item of pending)if(!item.slotId&&!item.photo)place(pendingFigure(item,config,false),item.anchor,item.byText);
+    for(const item of failed)place(failedFigure(item,config),item.anchor,item.byText);
 }
 function hidePhotoText(content){
     const walker=document.createTreeWalker(content,NodeFilter.SHOW_TEXT),found=[];

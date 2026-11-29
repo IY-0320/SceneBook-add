@@ -584,3 +584,8 @@ details.ap2-group[open] { padding-bottom: 12px; }
 .ap2-retouch-cursor { position: absolute; z-index: 1; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #0009; transform: translate(-50%, -50%); pointer-events: none; }
 .ap2-retouch-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .ap2-retouch-tools .ap2-button { --ap2-h: 34px; font-size: .86em; }
+/* A picture that just arrived: the waiting look stays until its file is in, then it fades in. */
+.ap2-figure .ap2-image-open img { transition: opacity .35s ease; }
+.ap2-figure.ap2-loading .ap2-image-wrap { background: linear-gradient(110deg, var(--ap2-1) 30%, var(--ap2-2) 50%, var(--ap2-1) 70%); background-size: 220% 100%; animation: ap2-shimmer 1.6s ease-in-out infinite; }
+.ap2-figure.ap2-loading .ap2-image-open img { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ap2-figure.ap2-loading .ap2-image-wrap { animation: none; } }
