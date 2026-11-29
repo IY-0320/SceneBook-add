@@ -67,6 +67,9 @@ export function retouchEditor({imageUrl,width,height,prompt,seed,onSubmit}){
         noise.wrap.hidden=painted;
     }
     body.append(stage,toolRow,size.wrap,status,text.wrap,strength.wrap,noise.wrap,keepSeed.wrap);update();
+    // The picture as wide as the window allows while all of it stays in view (in pixels, so a phone never overflows).
+    const fit=()=>{const room=Math.min(body.clientWidth||innerWidth,innerWidth)-4;stage.style.width=`${Math.max(120,Math.min(room,innerHeight*0.62*width/height))}px`;};
+    fit();requestAnimationFrame(fit);addEventListener('resize',fit);dialog.addEventListener('close',()=>removeEventListener('resize',fit),{once:true});
     const footer=el('footer','ap2-footer ap2-editor-footer'),right=el('div','ap2-actions');
     right.append(button('손보기',async()=>{
         // NovelAI takes up to 1 for inpainting and below 1 for a whole-picture edit.
