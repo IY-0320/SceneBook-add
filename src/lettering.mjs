@@ -5,7 +5,7 @@ import { safeImagePath } from '../plugin/core.mjs';
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
 export const shownUrl=job=>safeImagePath(job?.lettered)?job.lettered:job?.url;
 const BASE=new URL('./vendor/bubbles/',import.meta.url);
-const SIDE=640,MIN_SCORE=.45;
+const SIDE=640,MIN_SCORE=.45,MARK_SCORE=.15;
 let loading=null;
 async function detector(){
     loading??=(async()=>{
@@ -18,8 +18,9 @@ async function detector(){
     return loading;
 }
 const overlap=(a,b)=>{const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);if(w<=0||h<=0)return 0;const i=w*h;return i/((a.x1-a.x0)*(a.y1-a.y0)+(b.x1-b.x0)*(b.y1-b.y0)-i);};
-// Bubbles in reading order, each with the box of the writing found inside it.
-export async function findBubbles(source){
+// Bubbles in reading order, and `marks`: lettering outside any bubble, such as a sound effect.
+// A mark is only a guess, so nothing is done to one unless the user asks.
+export async function findLettering(source){
     const {ort,session}=await detector(),W=source.width,H=source.height;
     const small=document.createElement('canvas');small.width=small.height=SIDE;
     const sctx=small.getContext('2d',{willReadFrequently:true});sctx.imageSmoothingQuality='high';sctx.drawImage(source,0,0,SIDE,SIDE);
@@ -28,7 +29,7 @@ export async function findBubbles(source){
     const out=await session.run({images:new ort.Tensor('float32',input,[1,3,SIDE,SIDE]),orig_target_sizes:new ort.Tensor('int64',BigInt64Array.from([BigInt(SIDE),BigInt(SIDE)]),[1,2])});
     const labels=out.labels.data,boxes=out.boxes.data,scores=out.scores.data,found=[];
     for(let i=0;i<scores.length;i++){
-        if(scores[i]<MIN_SCORE)continue;
+        if(scores[i]<(Number(labels[i])===2?MARK_SCORE:MIN_SCORE))continue;
         const clamp=(v,max)=>Math.min(max,Math.max(0,Math.round(v)));
         found.push({kind:Number(labels[i]),score:scores[i],x0:clamp(boxes[i*4]/SIDE*W,W),y0:clamp(boxes[i*4+1]/SIDE*H,H),x1:clamp(boxes[i*4+2]/SIDE*W,W),y1:clamp(boxes[i*4+3]/SIDE*H,H)});
     }
@@ -41,9 +42,18 @@ export async function findBubbles(source){
         const cx=(text.x0+text.x1)/2,cy=(text.y0+text.y1)/2,home=bubbles.find(b=>cx>b.x0&&cx<b.x1&&cy>b.y0&&cy<b.y1);
         if(home)home.written=true;
     }
+    const marks=[],inside=(a,b)=>{const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);return w>0&&h>0?w*h/((a.x1-a.x0)*(a.y1-a.y0)):0;};
+    for(const box of found.filter(f=>f.kind===2).sort((a,b)=>b.score-a.score)){
+        const w=box.x1-box.x0,h=box.y1-box.y0;
+        if(w<10||h<10||w>W*.6||h>H*.3||marks.length>=8)continue;
+        if(bubbles.some(b=>inside(box,b)>.3)||marks.some(kept=>inside(box,kept)>.5||inside(kept,box)>.5))continue;
+        marks.push(box);
+    }
     // Top to bottom; bubbles on about the same level go left to right.
-    return bubbles.sort((a,b)=>{const ay=(a.y0+a.y1)/2,by=(b.y0+b.y1)/2;return Math.abs(ay-by)<Math.min(a.y1-a.y0,b.y1-b.y0)*.4?a.x0-b.x0:ay-by;}).map(({kind,...box})=>box);
+    const order=(a,b)=>{const ay=(a.y0+a.y1)/2,by=(b.y0+b.y1)/2;return Math.abs(ay-by)<Math.min(a.y1-a.y0,b.y1-b.y0)*.4?a.x0-b.x0:ay-by;},plain=({x0,y0,x1,y1})=>({x0,y0,x1,y1});
+    return{bubbles:bubbles.sort(order).map(plain),marks:marks.sort(order).map(plain)};
 }
+export const findBubbles=async source=>(await findLettering(source)).bubbles;
 
 // The inside of one bubble: which pixels are its paper, and the paper's colour.
 function bubbleInside(pixels,W,H,box){
@@ -183,10 +193,63 @@ function fit(ctx,inside,text,font,largest,smallest){
 }
 export const DEFAULT_FONT={family:'"Nanum Gothic","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',weight:700};
 // Writes `lines[i]` into `bubbles[i]` on the canvas. Bubbles with no line are wiped and left empty.
-export function letter(canvas,bubbles,lines,font=DEFAULT_FONT){
+// Takes lettering off the artwork itself. What stands out from its surroundings inside the box is
+// the lettering; it is filled from the colours around it, which suits soft backgrounds and leaves
+// a smear on detailed ones. Returns how light the place is, for the colour of what is written next.
+function clearMark(pixels,W,H,box){
+    const pad=8,x0=Math.max(0,box.x0-pad),y0=Math.max(0,box.y0-pad),x1=Math.min(W,box.x1+pad),y1=Math.min(H,box.y1+pad),w=x1-x0,h=y1-y0;
+    if(w<4||h<4)return 255;
+    const at=(x,y)=>((y0+y)*W+x0+x)*4,lum=i=>pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;
+    // The surroundings: the median colour around each point of a coarse grid.
+    const step=6,reach=12,gw=Math.ceil(w/step)+1,gh=Math.ceil(h/step)+1,grid=new Float32Array(gw*gh*3);
+    for(let gy=0;gy<gh;gy++)for(let gx=0;gx<gw;gx++){
+        const cx=Math.min(w-1,gx*step),cy=Math.min(h-1,gy*step),near=[];
+        for(let y=Math.max(0,cy-reach);y<=Math.min(h-1,cy+reach);y+=3)for(let x=Math.max(0,cx-reach);x<=Math.min(w-1,cx+reach);x+=3)near.push(at(x,y));
+        near.sort((a,b)=>lum(a)-lum(b));const mid=near[near.length>>1],g=(gy*gw+gx)*3;
+        grid[g]=pixels[mid];grid[g+1]=pixels[mid+1];grid[g+2]=pixels[mid+2];
+    }
+    const around=(x,y,c)=>{const fx=x/step,fy=y/step,ix=Math.min(gw-2,Math.floor(fx)),iy=Math.min(gh-2,Math.floor(fy)),tx=fx-ix,ty=fy-iy,g=(a,b)=>grid[((iy+b)*gw+ix+a)*3+c];return(g(0,0)*(1-tx)+g(1,0)*tx)*(1-ty)+(g(0,1)*(1-tx)+g(1,1)*tx)*ty;};
+    const mask=new Uint8Array(w*h),bx0=box.x0-x0-3,by0=box.y0-y0-3,bx1=box.x1-x0+3,by1=box.y1-y0+3;let light=0,count=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=at(x,y),r=around(x,y,0),g=around(x,y,1),b=around(x,y,2);light+=r*.299+g*.587+b*.114;count++;
+        if(x<bx0||y<by0||x>=bx1||y>=by1)continue;
+        const d=Math.abs(pixels[i]-r)+Math.abs(pixels[i+1]-g)+Math.abs(pixels[i+2]-b);
+        if(d>70)mask[y*w+x]=1;
+    }
+    const cover=new Uint8Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!mask[y*w+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const nx=x+dx,ny=y+dy;if(nx>0&&ny>0&&nx<w-1&&ny<h-1)cover[ny*w+nx]=1;}}
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(cover[y*w+x]){const i=at(x,y);for(let c=0;c<3;c++)pixels[i+c]=around(x,y,c);}
+    // Smooth the fill into what is left around it.
+    for(let pass=0;pass<50;pass++)for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+        if(!cover[y*w+x])continue;
+        const i=at(x,y),l=at(x-1,y),r=at(x+1,y),u=at(x,y-1),d=at(x,y+1);
+        for(let c=0;c<3;c++)pixels[i+c]=(pixels[l+c]+pixels[r+c]+pixels[u+c]+pixels[d+c])/4;
+    }
+    return count?light/count:255;
+}
+const EFFECT_FONT='"Gamja Flower"';
+// A sound effect in the box: hand-drawn letters, each a little off line and off angle, with an outline.
+function drawEffect(ctx,box,text,light,W){
+    const letters=[...text],n=letters.length,bw=box.x1-box.x0,bh=box.y1-box.y0,upright=n>1&&bh>bw*1.15;
+    const size=Math.round(Math.max(W*.035,Math.min(W*.12,upright?Math.min(bw*1.05,bh/n*1.1):Math.min(bh*1.05,bw/n*1.15))));
+    const dark=light<95,cx=(box.x0+box.x1)/2,cy=(box.y0+box.y1)/2;
+    ctx.save();ctx.font=`400 ${size}px ${EFFECT_FONT},${DEFAULT_FONT.family}`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+    ctx.lineWidth=Math.max(2,size*.24);ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.fillStyle=dark?'#ffffff':'#2b2222';
+    for(const [k,letter] of letters.entries()){
+        const along=(k-(n-1)/2)*size*(upright?1.02:.98),sway=(k%2?1:-1)*size*.1;
+        ctx.save();ctx.translate(upright?cx+sway:cx+along,upright?cy+along:cy+sway);ctx.rotate(-.1+(k%2?.14:-.06));
+        ctx.strokeText(letter,0,0);ctx.fillText(letter,0,0);ctx.restore();
+    }
+    ctx.restore();
+}
+// The face sound effects are written in, fetched like the bubble faces.
+export const effectFont=()=>({family:EFFECT_FONT,weight:400,web:'Gamja+Flower'});
+// `marks[i]` is left alone unless `effects[i]` asks for it: {erase:true} wipes it, {text} wipes it and writes that instead.
+export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[]){
     const ctx=canvas.getContext('2d',{willReadFrequently:true}),W=canvas.width,H=canvas.height,image=ctx.getImageData(0,0,W,H);
     const insides=bubbles.map(box=>bubbleInside(image.data,W,H,box));
     for(const inside of insides)if(inside)wipe(image.data,W,inside);
+    const wanted=marks.map((box,i)=>{const text=String(effects[i]?.text??'').replace(/\s+/g,'');return text||effects[i]?.erase?{box,text,light:clearMark(image.data,W,H,box)}:null;}).filter(Boolean);
     ctx.putImageData(image,0,0);
     const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
     const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest):null);
@@ -202,6 +265,7 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT){
         for(const [k,line] of placed.lines.entries())ctx.fillText(line,inside.x0+placed.cx,inside.y0+placed.top+(k+.5)*placed.lineHeight);
         done.push({size:placed.size,lines:placed.lines.length,loose:!!placed.loose});
     }
+    for(const mark of wanted)if(mark.text)drawEffect(ctx,mark.box,mark.text,mark.light,W);
     return done;
 }
 

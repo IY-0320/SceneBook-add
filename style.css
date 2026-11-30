@@ -601,3 +601,4 @@ details.ap2-group[open] { padding-bottom: 12px; }
 .ap2-bubble-peek { width: 96px; max-height: 120px; object-fit: contain; border: 1px solid var(--ap2-line); border-radius: var(--ap2-r); background: var(--ap2-1); }
 .ap2-bubble-spare { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ap2-line); }
 .ap2-bubble-spare p { margin: 2px 0; }
+.ap2-bubble-effect { display: grid; gap: 8px; min-width: 0; }

@@ -33,7 +33,7 @@ import { compileScene, readingOrder } from './src/prompt-order.mjs';
 import { PHOTO_PROMPT, photoMode, hidePhotoLines, readPhotos, photoScene, photoLabel } from './src/photos.mjs';
 import { captionFor } from './src/captions.mjs';
 import { retouchEditor } from './src/retouch.mjs';
-import { shownUrl, findBubbles, letter, pairLines, pictureCanvas, bubbleFont, readyFont, BUBBLE_FONTS } from './src/lettering.mjs';
+import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
@@ -558,8 +558,8 @@ async function removeFromChat(ids){
 }
 // The lettered copy of a picture is saved beside it, under a name of its own.
 async function saveLettered(canvas){
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('그림을 만들지 못했습니다.');
-    const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
+    // Encoded at once rather than through a callback, which a background tab may hold back.
+    const data=canvas.toDataURL('image/png').split(',')[1];if(!data)throw new Error('그림을 만들지 못했습니다.');
     const response=await fetch('/api/images/upload',{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify({image:data,format:'png',ch_name:'autopic2',filename:crypto.randomUUID()})});
     if(!response.ok)throw new Error('글자를 넣은 그림을 저장하지 못했습니다.');
     const url=`/${String((await response.json()).path??'').replaceAll('\\','/').replace(/^\//,'')}`;
@@ -573,13 +573,16 @@ async function dropLettered(jobs){
         delete job.lettered;
     }
 }
-// Typesets `texts` into the bubbles at `boxes` on a fresh copy of the picture as drawn.
-async function writeBubbles(job,boxes,texts,spare=[]){
+// Typesets `texts` into the bubbles at `boxes` on a fresh copy of the picture as drawn, and
+// rewrites or wipes the lettering outside bubbles that `effects` asks for.
+async function writeBubbles(job,boxes,texts,spare=[],marks=[],effects=[]){
     const font=bubbleFont(settings().bubbleFont,settings().bubbleFontName);await readyFont(font,texts.join(''));
-    const canvas=await pictureCanvas(job.url);letter(canvas,boxes,texts,font);
+    const words=effects.map(e=>e?.text??'').join('');if(words)await readyFont(effectFont(),words);
+    const canvas=await pictureCanvas(job.url);letter(canvas,boxes,texts,font,marks,effects);
     const url=await saveLettered(canvas);
     await dropLettered([job]);
-    job.lettered=url;job.letters={boxes:boxes.map(({x0,y0,x1,y1})=>({x0,y0,x1,y1})),texts,...(spare.length?{spare}:{})};
+    const box=({x0,y0,x1,y1})=>({x0,y0,x1,y1});
+    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text}:effects[i]?.erase?{erase:true}:{})};
 }
 // A page that has just been drawn: find its bubbles and write the planned lines into them.
 // The picture is kept as drawn when anything here fails.
@@ -587,31 +590,35 @@ async function letterNew(job,pageScene){
     const lines=pageLines(pageScene.page);if(!lines.length||!safeImagePath(job.url))return;
     setWorkflowStatus('말풍선에 대사 넣는 중');
     try{
-        const canvas=await pictureCanvas(job.url),boxes=await findBubbles(canvas);
-        if(!boxes.length){notice('말풍선을 찾지 못해 대사를 넣지 않았습니다. 그림의 더 보기 → 말풍선 대사에서 다시 찾을 수 있습니다.');return;}
+        const canvas=await pictureCanvas(job.url),{bubbles:boxes,marks}=await findLettering(canvas);
+        if(!boxes.length){notice('말풍선을 찾지 못해 대사를 넣지 않았습니다. 그림의 더 보기 → 말풍선 · 효과음에서 다시 찾을 수 있습니다.');return;}
         const {texts,spare}=pairLines(boxes,lines,pageCells(pageScene.page,pageScene.pageFormat),canvas.width,canvas.height);
-        await writeBubbles(job,boxes,texts,spare);
+        await writeBubbles(job,boxes,texts,spare,marks);
     }catch(error){console.warn('SceneBook lettering',error);notice(`말풍선에 대사를 넣지 못했습니다 · ${error.message}`,true);}
 }
 async function editBubbles(target,slot,job){
     const ensureCurrent=()=>{if(!current(target)||slot.deleted||!slot.versions.includes(job))throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
     ensureCurrent();if(!safeImagePath(job.url))throw new Error('그림을 찾을 수 없습니다.');
-    const canvas=await pictureCanvas(job.url);let boxes=job.letters?.boxes,texts=job.letters?.texts??[],spare=job.letters?.spare??[];
-    if(!boxes?.length){
-        const progress=progressNotice('말풍선 찾는 중');
-        try{boxes=await findBubbles(canvas);}finally{progress.close();}
-        if(!boxes.length){notice('이 그림에서 말풍선을 찾지 못했습니다.');return false;}
-        const lines=pageLines(job.pageScene?.page);
-        ({texts,spare}=pairLines(boxes,lines,job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas.width,canvas.height));
+    const canvas=await pictureCanvas(job.url);let boxes=job.letters?.boxes,texts=job.letters?.texts??[],spare=job.letters?.spare??[],marks=job.letters?.marks,effects=job.letters?.effects??[];
+    // A picture lettered before sound effects were looked for is searched once more for them.
+    if(!boxes||!marks){
+        const progress=progressNotice('말풍선과 효과음 찾는 중');let found;
+        try{found=await findLettering(canvas);}finally{progress.close();}
+        marks=found.marks;
+        if(!boxes){
+            boxes=found.bubbles;
+            ({texts,spare}=pairLines(boxes,pageLines(job.pageScene?.page),job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas.width,canvas.height));
+        }
+        if(!boxes.length&&!marks.length){notice('이 그림에서 말풍선이나 효과음을 찾지 못했습니다.');return false;}
     }
     return new Promise(resolve=>{
         let saved=false;
-        const dialog=bubbleEditor({canvas,boxes,texts,spare,onSave:async next=>{
+        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,onSave:async(next,sounds)=>{
             ensureCurrent();
             const before={lettered:job.lettered,letters:job.letters};
-            await writeBubbles(job,boxes,next,spare);
+            await writeBubbles(job,boxes,next,spare,marks,sounds);
             try{await saveMessage(target);}catch(error){await dropLettered([job]);Object.assign(job,before);if(!before.lettered)delete job.lettered;if(!before.letters)delete job.letters;throw error;}
-            saved=true;scheduleRender();notice('말풍선 대사를 바꿨습니다.');
+            saved=true;scheduleRender();notice('말풍선과 효과음을 바꿨습니다.');
         }});
         dialog.addEventListener('close',()=>resolve(saved),{once:true});
     });
@@ -669,7 +676,7 @@ function openIllustration(index,slot) {
         more:[
             favoriteAction(job),
             ...(settings().captions&&!slot.photo&&!slot.cut?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
-            ...(!slot.photo&&(job.pageScene||job.letters)?[{label:'말풍선 대사',icon:'fa-comment-dots',run:async()=>{const at=ensureCurrent();if(await editBubbles(target,slot,job)){view.dialog.close();openIllustration(at,slot);}}}]:[]),
+            ...(!slot.photo&&(job.pageScene||job.letters)?[{label:'말풍선 · 효과음',icon:'fa-comment-dots',run:async()=>{const at=ensureCurrent();if(await editBubbles(target,slot,job)){view.dialog.close();openIllustration(at,slot);}}}]:[]),
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>reviewImage(job)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(job)},
             ...(slot.versions.length>1?[{label:'버전 비교',icon:'fa-columns',run:()=>compareVersions(slot.versions,slot.selected)}]:[]),
