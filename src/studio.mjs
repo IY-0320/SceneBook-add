@@ -147,9 +147,79 @@ function homePage(page,{api,open,close,listen}){
     listen(['scenebook-workflow-status','scenebook-settings-changed','scenebook-visual-changed'],refresh);listen(['scenebook-context-changed'],()=>{if(page.hidden)stale=true;else void check();});
     flow.refresh();describe();show(limits,workflowEnabled(c));void check();
 }
+// A name for a preset, asked in a small window. Resolves with '' when closed.
+function askName(title,value=''){
+    return new Promise(resolve=>{
+        const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');
+        const name=field('프리셋 이름',value);body.append(name.wrap);
+        const footer=el('footer','ap2-footer');let done='';
+        const finish=()=>{const text=name.read().trim();if(!text)throw new Error('프리셋 이름을 입력하세요.');done=text;dialog.close();};
+        footer.append(button('취소',()=>dialog.close()),button('저장',finish,true,'fa-check'));dialog.append(footer);
+        name.input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();try{finish();}catch(e){notice(e.message,true);}}});
+        dialog.addEventListener('close',()=>resolve(done),{once:true});name.input.focus();name.input.select();
+    });
+}
+// What a preset holds, line by line, the way it will be sent.
+function presetLines(config){
+    const look=LOOKS.find(([id])=>id===(config.look??''))?.[1],refs=usableReferences(config.model,config.references??[]).length;
+    return [
+        ['그림체',look||'없음'],
+        ['메인 프롬프트',config.style?.trim()||'비어 있음'],
+        ['제외할 요소 (UC)',config.negative?.trim()||'비어 있음'],
+        ['품질 태그',config.quality?'자동으로 붙임':'붙이지 않음'],
+        ['모델',MODELS[config.model]?.label??config.model??''],
+        ['Steps · Guidance',`${config.steps??'?'} · ${config.scale??'?'}${config.cfgRescale?` · Rescale ${config.cfgRescale}`:''}`],
+        ['Sampler',[config.sampler,config.scheduler].filter(Boolean).join(' · ')],
+        ['참조 이미지',refs?`${refs}장`:'없음'],
+    ];
+}
+// Presets in one place, the same on the prompt tab and the picture tab: pick one and see what it
+// holds, save what is set now, rename, replace or delete, or start from a picture's own settings.
+function presetManager(page,{api,open},tab,pending=()=>({})){
+    const c=api.settings(),list=c.presets??[],applied=activePreset(c),reopen=()=>open(tab,true);
+    const box=section(page,'프리셋','그림체 · 메인 프롬프트 · UC · 모델 · Steps · 참조를 묶어 둔 것입니다. 고르면 그림체가 한 번에 바뀌고 크기와 시드는 그대로입니다.');
+    const now=()=>({...api.settings(),...pending()});
+    if(list.length)box.append(choiceChips('프리셋',list.map(p=>[p.name,p.name]),applied?.name??'',name=>{const p=api.settings().presets.find(x=>x.name===name);if(!p)return;api.saveSettings(inPresetStyle({...api.settings()},p));notice(`프리셋 “${name}” 적용 · 다시 그리기도 이 그림체로 그립니다.`);void reopen();}).wrap);
+    const detail=el('details','ap2-preset-detail'),summary=el('summary','',applied?`적용 중 · ${applied.name}`:list.length?'적용 중인 프리셋 없음 · 지금 설정':'저장한 프리셋 없음 · 지금 설정');
+    const lines=el('dl','ap2-preset-lines');
+    for(const [label,value]of presetLines(applied?.config??c))lines.append(el('dt','',label),el('dd','',value));
+    detail.append(summary,lines);detail.open=Boolean(applied);box.append(detail);
+    const save=list=>{api.saveSettings({...api.settings(),...pending(),presets:list});return reopen();};
+    const actions=el('div','ap2-actions');
+    actions.append(button('새 프리셋으로 저장',async()=>{
+        const name=await askName('새 프리셋');if(!name)return;
+        const latest=now(),all=[...(latest.presets??[])];
+        if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
+        all.push({name,config:{...latest,presets:undefined}});notice(`프리셋 “${name}”을 저장했습니다.`);return save(all);
+    },false,'fa-plus'));
+    if(applied){
+        actions.append(button('이름 바꾸기',async()=>{
+            const name=await askName('프리셋 이름 바꾸기',applied.name);if(!name||name===applied.name)return;
+            const all=api.settings().presets??[];
+            if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
+            return save(all.map(p=>p.name===applied.name?{...p,name}:p));
+        },false,'fa-pen'));
+    }else if(list.length){
+        actions.append(button('기존 프리셋에 덮어쓰기',()=>{
+            const {dialog,body}=modal('덮어쓸 프리셋');dialog.classList.add('ap2-compact');
+            body.append(el('p','ap2-muted','지금 설정으로 바꿀 프리셋을 고르세요. 이름은 그대로 둡니다.'));
+            for(const p of api.settings().presets??[])body.append(button(p.name,async()=>{
+                dialog.close();const latest=now();notice(`프리셋 “${p.name}”을 지금 설정으로 바꿨습니다.`);
+                return save((latest.presets??[]).map(item=>item.name===p.name?{name:p.name,config:{...latest,presets:undefined}}:item));
+            },false,'fa-floppy-disk'));
+        },false,'fa-floppy-disk'));
+    }
+    actions.append(button('이미지에서 가져오기',()=>imageImport(api,reopen),false,'fa-file-image'));
+    if(applied)actions.append(button('삭제',async()=>{
+        if(!await confirmAction('프리셋 삭제',`“${applied.name}”을 삭제할까요? 지금 설정은 그대로 남습니다.`))return;
+        return save((api.settings().presets??[]).filter(p=>p.name!==applied.name));
+    },false,'fa-trash-can'));
+    box.append(actions,el('p','ap2-muted',applied?'아래 설정을 고치면 이 프리셋과 달라져 적용 중 표시가 풀립니다. 그대로 두려면 고친 뒤 기존 프리셋에 덮어쓰세요.':'NovelAI에서 받은 원본 PNG의 프롬프트 · 설정을 가져온 뒤 새 프리셋으로 저장할 수 있습니다.'));
+}
 function promptPage(page,{api,open}){
     const c=api.settings(),fields={};
     page.append(el('p','ap2-lead','모든 그림에 공통으로 붙는 프롬프트입니다. 장면과 인물은 답변마다 AI가 따로 쓰므로 여기에는 항상 유지할 화풍·품질만 적으면 됩니다.'));
+    presetManager(page,{api,open},'prompt',()=>readFields(fields));
     const looks=section(page,'그림체','고르면 그 화풍의 태그를 메인 프롬프트 앞에 한 번 붙입니다. 쓰지 않아도 됩니다.'),tags=el('p','ap2-muted ap2-look-tags');
     let look=c.look;const showTags=()=>{const item=LOOKS.find(([id])=>id===look);tags.textContent=item?.[0]?`붙는 태그: ${item[2]}`:'';tags.hidden=!item?.[0];};
     looks.append(choiceChips('그림체',LOOKS.map(([id,label,text])=>[id,label,text]),look,value=>{look=value;showTags();page.dispatchEvent(new Event('input'));}).wrap,tags);showTags();
@@ -175,12 +245,7 @@ function promptPage(page,{api,open}){
 }
 function imagePage(page,{api,open}){
     const c=api.settings(),fields={};
-    // Saved presets switch the art style in one tap; size, seed and automatic illustration stay as they are.
-    const quick=section(page,'그림체 프리셋'),applied=activePreset(c);
-    if(c.presets?.length){
-        const chips=choiceChips('그림체 프리셋',c.presets.map(p=>[p.name,p.name]),applied?.name??'',name=>{const p=api.settings().presets.find(x=>x.name===name);if(!p)return;api.saveSettings(inPresetStyle({...api.settings()},p));notice(`그림체 프리셋 “${name}” 적용 · 다시 그리기도 이 그림체로 그립니다.`);void open('image',true);});
-        quick.append(chips.wrap,el('p','ap2-muted',applied?`적용 중 · ${applied.name}`:'적용 중인 프리셋 없음 · 지금 설정이 어느 프리셋과도 같지 않습니다.'));
-    }else quick.append(el('p','ap2-muted','아래 프리셋 · 백업에서 지금 설정을 프리셋으로 저장하면 여기서 한 번에 바꿀 수 있습니다.'));
+    presetManager(page,{api,open},'image',()=>readFields(fields));
     const modelBox=section(page,'모델'),modelHelp=el('p','ap2-muted');
     const model=addField(modelBox,fields,'model','NovelAI 모델',c.model,{choices:Object.entries(MODELS).map(([id,m])=>[id,m.label])});modelBox.append(modelHelp);
     const sizeBox=section(page,'크기');
@@ -262,11 +327,8 @@ function imagePage(page,{api,open}){
     analysis.append(lengthRow,lengthNumber.wrap,el('p','ap2-muted','자동은 16,000 토큰입니다. 생각하는 모델은 이 길이를 생각에 먼저 써서, 모자라면 결과가 잘립니다. 잘리면 직접 정하기로 24,000 이상을 주세요.'));
     analysis.append(button('마지막 답변 분석',()=>api.analyze(),false,'fa-wand-magic-sparkles'));
     saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));
-    const presets=foldout(page,'프리셋 · 백업');
-    presets.append(el('p','ap2-muted','프리셋은 모델·크기·프롬프트·참조를 묶어 저장합니다.'));
-    const presetName=field('새 프리셋 이름','');presetName.input.addEventListener('input',event=>event.stopPropagation());presets.append(presetName.wrap);
-    presets.append(button('프리셋 저장',()=>{const name=presetName.read().trim();if(!name)throw new Error('프리셋 이름을 입력하세요.');const latest={...api.settings(),...readFields(fields)},list=[...(latest.presets??[])];if(list.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');list.push({name,config:latest});api.saveSettings({...latest,presets:list});return open('image',true);},false,'fa-plus'));
-    for(const p of c.presets??[]){const row=el('div','ap2-preset-row');row.append(el('span','',p.name),button('적용',()=>{api.saveSettings({...api.settings(),...p.config,automatic:'off'});notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);}));presets.append(row);}
+    const presets=foldout(page,'백업');
+    presets.append(el('p','ap2-muted','모든 설정을 파일로 내보내거나 가져오고, 바꾸기 전의 설정으로 되돌립니다. 프리셋은 맨 위에서 다룹니다.'));
     const transfer=el('div','ap2-actions');presets.append(transfer);
     transfer.append(button('이전 설정',()=>{const entries=api.settingsHistory(),{dialog,body}=modal('이전 설정');if(!entries.length){body.append(el('p','','저장된 이전 설정이 없습니다. 다음 변경부터 자동 보관합니다.'));return;}for(const entry of entries){const row=el('div','ap2-card');row.append(el('strong','',`${new Date(entry.time).toLocaleString()} · ${entry.reason}`),el('p','ap2-muted',`${MODELS[entry.settings.model]?.label??entry.settings.model??'기존 설정'} · ${entry.settings.width??'?'} × ${entry.settings.height??'?'}`),button('복구',()=>{api.restoreSettings(entry.settings);dialog.close();return open('image',true);}));body.append(row);}},false,'fa-clock-rotate-left'));
     transfer.append(button('내보내기',()=>downloadJson({schema:1,settings:api.settings()},'scenebook-settings.json'),false,'fa-file-export'));
