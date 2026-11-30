@@ -5,7 +5,7 @@ import { safeImagePath } from '../plugin/core.mjs';
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
 export const shownUrl=job=>safeImagePath(job?.lettered)?job.lettered:job?.url;
 const BASE=new URL('./vendor/bubbles/',import.meta.url);
-const SIDE=640,MIN_SCORE=.45,MARK_SCORE=.15;
+const SIDE=640,MIN_SCORE=.45,MARK_SCORE=.1;
 let loading=null;
 async function detector(){
     loading??=(async()=>{
