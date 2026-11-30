@@ -375,7 +375,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
         if(page?.panels?.length){
             pageScene={...scene,page:structuredClone(page),pageFormat:scenes[position].pageFormat,bubbles:!!scenes[position].bubbles};
             pageScene.letter=pageScene.bubbles&&settings().bubbleLettering!==false;
-            const compiled=compilePage(pageScene,{...frozen,speechBubbles:pageScene.bubbles,lettering:pageScene.letter});sent=compiled.scene;frozen=generationConfig(compiled.config);
+            const compiled=compilePage(pageScene,{...frozen,speechBubbles:pageScene.bubbles});sent=compiled.scene;frozen=generationConfig(compiled.config);
         }
         // An ordinary scene is sent in SceneBook's own order (subject count first, no repeated
         // or contradicting tags); the scene as written stays with the picture for editing.

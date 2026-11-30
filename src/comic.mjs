@@ -56,7 +56,7 @@ const CONFLICTS={all:['multiple views','split screen','comic','4koma','panel','p
 function pageNegative(format,negative,bubbles){
     const drop=new Set([...CONFLICTS.all,...(format==='manga'?CONFLICTS.manga:[])]);
     const kept=String(negative??'').split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(t.toLowerCase()));
-    const extra=['panel numbers','page number','watermark','sound effects',...(bubbles?[]:['speech bubble','text']),...(format==='manga'?[]:['monochrome','greyscale'])];
+    const extra=['panel numbers','page number','watermark',...(bubbles?[]:['speech bubble','text','sound effects']),...(format==='manga'?[]:['monochrome','greyscale'])];
     return [...new Set([...kept,...extra])].join(', ');
 }
 
@@ -150,9 +150,7 @@ export function compilePage(scene,config,{look=''}={}){
     const page=scene.page,format=pageFormat({...config,pageFormat:scene.pageFormat??config.pageFormat});
     if(!page?.panels?.length||format==='single')return{scene,config};
     const count=page.panels.length,limit=MODELS[config.model].characters,cells=pageCells(page,format);
-    // With lettering, NovelAI draws the bubble empty and the line is typeset afterwards.
-    const spoken=c=>config.lettering&&SPOKEN.test(c.prompt??'')?{...c,prompt:String(c.prompt).replace(SPOKEN,', blank speech bubble').replace(/^,\s*/,'')}:c;
-    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...spoken(c),...toPage(c,cells[i])}:{...spoken(c)}));
+    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i])}:{...c}));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);

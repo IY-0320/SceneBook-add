@@ -1,4 +1,4 @@
-// Speech bubbles are drawn by the image model; the words inside are set here.
+// Speech bubbles are drawn by the image model, words and all; the words are set again here.
 // The detector finds each bubble, whatever is written inside is wiped, and the line is
 // typeset to the bubble's own shape.
 import { safeImagePath } from '../plugin/core.mjs';
