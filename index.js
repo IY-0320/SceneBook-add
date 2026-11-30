@@ -471,15 +471,17 @@ function updateBadge() {
     const label=analysisLocks.size?'분석 중':queue.running?`생성 중${waiting?` +${waiting}`:''}`:queue.paused?'일시정지':'';
     if(b.textContent!==label)b.textContent=label;
 }
-async function deleteIllustration(target,slot) {
+// Asks first: the picture on screen alone, or every version drawn for this place.
+async function deleteIllustration(target,slot,job) {
     const ensureCurrent=()=>{if(!current(target)||!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
     ensureCurrent();
-    const many=slot.versions.length>1;
-    const how=await chooseAction(many?'삽화 전체 삭제':'삽화 삭제',`이 삽화를 채팅에서 지웁니다.${many?` 이 자리의 버전 ${slot.versions.length}장이 모두 빠집니다.`:''} 파일까지 지우면 갤러리에서도 사라지고 되돌릴 수 없습니다.`,[['chat','채팅에서만 빼기',true],['file','파일까지 삭제']]);
+    const count=slot.versions.length,many=count>1&&slot.versions.includes(job),files={label:'갤러리의 이미지 파일도 삭제',on:false};
+    const how=await chooseAction('삽화 삭제',many?`이 자리에 그림이 ${count}장 있습니다. 보고 있는 ${slot.versions.indexOf(job)+1}번째 그림만 지울지, 전부 지울지 고르세요. 파일까지 지우면 되돌릴 수 없습니다.`:'이 삽화를 채팅에서 지웁니다. 파일까지 지우면 되돌릴 수 없습니다.',many?[['one','이 그림만 삭제',true],['all','스와이프 전체 삭제']]:[['all','삭제',true]],files);
     if(!how)return false;
     ensureCurrent();
+    if(how==='one'&&slot.versions.length>1&&slot.versions.includes(job))return removeVersion(target,slot,job,files.on);
     queue.cancelWaiting(item=>item.key===`${target.scope}:${target.id}:${target.key}:${slot.id}`);
-    if(how==='file'){
+    if(files.on){
         const all=[...slot.versions],done=await deleteImages(all);
         // A file that could not be removed still leaves the chat.
         if(!slot.deleted){slot.hidden=true;slot.deleted=true;await saveMessage(target);}
@@ -493,17 +495,11 @@ async function deleteIllustration(target,slot) {
     return true;
 }
 // One version out of several: the others stay where they are, and the one after it is shown.
-async function deleteVersion(target,slot,job) {
-    const ensureCurrent=()=>{if(!current(target)||!viewState(target,false)?.slots.includes(slot)||slot.deleted||!slot.versions.includes(job))throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
-    ensureCurrent();
-    if(slot.versions.length<2)return deleteIllustration(target,slot);
+async function removeVersion(target,slot,job,files) {
     const at=slot.versions.indexOf(job);
-    const how=await chooseAction('이 버전 삭제',`${slot.versions.length}장 가운데 ${at+1}번째 버전만 지웁니다. 나머지 버전은 그대로 남습니다. 파일까지 지우면 갤러리에서도 사라지고 되돌릴 수 없습니다.`,[['chat','채팅에서만 빼기',true],['file','파일까지 삭제']]);
-    if(!how)return false;
-    ensureCurrent();
-    if(how==='file'){
+    if(files){
         const done=await deleteImages([job]);
-        if(done.length){notice('이 버전과 이미지 파일을 삭제했습니다.');return true;}
+        if(done.length){notice('이 그림과 이미지 파일을 삭제했습니다.');return true;}
         notice('이미지 파일을 지우지 못해 채팅에서만 뺐습니다.',true);
     }
     const before=slot.versions,shown=before[slot.selected];
@@ -511,7 +507,7 @@ async function deleteVersion(target,slot,job) {
     slot.selected=shown&&shown!==job?slot.versions.indexOf(shown):Math.min(at,slot.versions.length-1);
     try{await saveMessage(target);}catch(error){slot.versions=before;slot.selected=before.indexOf(shown);scheduleRender();throw error;}
     scheduleRender();
-    if(how==='chat')notice('이 버전을 채팅에서 뺐습니다. 원본은 갤러리에 남아 있습니다.');
+    if(!files)notice('이 그림을 채팅에서 뺐습니다. 원본은 갤러리에 남아 있습니다.');
     return true;
 }
 // A slot keeps every picture drawn for one place; the chat shows the selected one.
@@ -610,8 +606,7 @@ function openIllustration(index,slot) {
             {label:'같은 시드로 생성',icon:'fa-rotate-right',run:()=>{ensureCurrent();return enqueue(target,[sourceScene(job)],slot.id,{...job.config,seed:job.seed});}},
             {label:'기본 시드로 저장',icon:'fa-thumbtack',run:()=>{saveSettings({...settings(),seed:job.seed});notice(`Seed ${job.seed} 저장됨`);}},
             // With several versions the bin takes out the one on screen; the whole place has its own entry.
-            ...(slot.versions.length>1?[{label:'이 버전 삭제',icon:'fa-trash-can',danger:true,run:async()=>{const at=ensureCurrent();if(await deleteVersion(target,slot,job)){view.dialog.close();if(!slot.deleted&&slot.versions.length)openIllustration(at,slot);}}}]:[]),
-            {label:slot.versions.length>1?'삽화 전체 삭제':'삭제',icon:slot.versions.length>1?'fa-layer-group':'fa-trash-can',danger:true,run:async()=>{if(await deleteIllustration(target,slot))view.dialog.close();}},
+            {label:'삭제',icon:'fa-trash-can',danger:true,run:async()=>{const at=ensureCurrent();if(await deleteIllustration(target,slot,job)){view.dialog.close();if(!slot.deleted&&slot.versions.length)openIllustration(at,slot);}}},
         ],
     });
     const view=openViewer({items:slot.versions,index:slot.selected,describe,onShow:job=>{const i=slot.versions.indexOf(job);if(i>=0&&i!==slot.selected&&!slot.deleted)chooseVersion(index,slot,i);}});

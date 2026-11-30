@@ -205,8 +205,9 @@ export function confirmAction(title,message,confirmLabel='삭제'){
     return new Promise(resolve=>{const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');body.append(el('p','',message));const footer=el('footer','ap2-footer');footer.append(button('취소',()=>dialog.close()),button(confirmLabel,()=>{dialog.returnValue='confirm';dialog.close();},true));dialog.append(footer);dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});footer.querySelector('button').focus();});
 }
 // Several ways to go on, or none: resolves with the chosen key, or '' when closed.
-export function chooseAction(title,message,choices){
-    return new Promise(resolve=>{const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');body.append(el('p','',message));const footer=el('footer','ap2-footer ap2-footer-wrap');footer.append(button('취소',()=>dialog.close()),...choices.map(([key,label,primary])=>button(label,()=>{dialog.returnValue=key;dialog.close();},primary===true)));dialog.append(footer);dialog.addEventListener('close',()=>resolve(choices.some(([key])=>key===dialog.returnValue)?dialog.returnValue:''),{once:true});footer.querySelector('button').focus();});
+// option adds one switch above the buttons and keeps its state in option.on.
+export function chooseAction(title,message,choices,option){
+    return new Promise(resolve=>{const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');body.append(el('p','',message));if(option){const tick=field(option.label,option.on,{type:'checkbox'});tick.input.addEventListener('change',()=>{option.on=tick.read();});body.append(tick.wrap);}const footer=el('footer','ap2-footer ap2-footer-wrap');footer.append(button('취소',()=>dialog.close()),...choices.map(([key,label,primary])=>button(label,()=>{dialog.returnValue=key;dialog.close();},primary===true)));dialog.append(footer);dialog.addEventListener('close',()=>resolve(choices.some(([key])=>key===dialog.returnValue)?dialog.returnValue:''),{once:true});footer.querySelector('button').focus();});
 }
 export function downloadJson(value, name) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
