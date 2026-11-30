@@ -56,7 +56,7 @@ const CONFLICTS={all:['multiple views','split screen','comic','4koma','panel','p
 function pageNegative(format,negative,bubbles){
     const drop=new Set([...CONFLICTS.all,...(format==='manga'?CONFLICTS.manga:[])]);
     const kept=String(negative??'').split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(t.toLowerCase()));
-    const extra=['panel numbers','page number','watermark',...(bubbles?[]:['speech bubble','text','sound effects']),...(format==='manga'?[]:['monochrome','greyscale'])];
+    const extra=['panel numbers','page number','watermark','sound effects',...(bubbles?[]:['speech bubble','text']),...(format==='manga'?[]:['monochrome','greyscale'])];
     return [...new Set([...kept,...extra])].join(', ');
 }
 
@@ -138,13 +138,21 @@ export function readPage(raw,compile=character=>character){
     return{layout:'',...(grid?{grid}:{}),local:true,panels};
 }
 
+// A bubble's line as the plan wrote it, at the end of a person's action.
+const SPOKEN=/,?\s*speech bubble,?\s*Text:\s*([\s\S]*?)\s*$/i;
+// The lines of a page in reading order, each with the panel it is spoken in.
+export function pageLines(page){
+    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',text:(String(c.prompt??'').match(SPOKEN)?.[1]??'').replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).filter(line=>line.text));
+}
 // The scene and settings NovelAI receives for a page. The whole prompt is built
 // here and sent as written; each character is drawn once per panel they are in.
 export function compilePage(scene,config,{look=''}={}){
     const page=scene.page,format=pageFormat({...config,pageFormat:scene.pageFormat??config.pageFormat});
     if(!page?.panels?.length||format==='single')return{scene,config};
     const count=page.panels.length,limit=MODELS[config.model].characters,cells=pageCells(page,format);
-    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i])}:{...c}));
+    // With lettering, NovelAI draws the bubble empty and the line is typeset afterwards.
+    const spoken=c=>config.lettering&&SPOKEN.test(c.prompt??'')?{...c,prompt:String(c.prompt).replace(SPOKEN,', blank speech bubble').replace(/^,\s*/,'')}:c;
+    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...spoken(c),...toPage(c,cells[i])}:{...spoken(c)}));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);

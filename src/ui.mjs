@@ -2,6 +2,7 @@ import { MODELS, safeImagePath } from '../plugin/core.mjs';
 import { HELP } from './guide.mjs';
 import { notice,placeNotices } from './notifications.mjs';
 import { sceneLabel } from './scene-label.mjs';
+import { shownUrl } from './lettering.mjs';
 export { notice } from './notifications.mjs';
 export { composer } from './editor.mjs';
 
@@ -224,7 +225,7 @@ export function compareVersions(versions,currentIndex){
     const grid=el('div','ap2-compare');body.append(grid);
     for(const [label,start]of [['이전 결과',currentIndex===0?1:currentIndex-1],['현재 결과',currentIndex]]){
         const pane=el('section'),select=field(label,String(start),{choices}),image=el('img','ap2-compare-image'),info=el('p','ap2-muted');
-        const show=()=>{const job=versions[Number(select.read())];if(!safeImagePath(job.url)){image.removeAttribute('src');info.textContent='이미지 경로를 확인할 수 없습니다.';return;}image.src=job.url;image.alt=sceneLabel(job.scene)||'삽화';info.textContent=`${MODELS[job.config.model]?.label??job.config.model} · ${job.config.width} × ${job.config.height} · ${job.config.steps} Steps`;};
+        const show=()=>{const job=versions[Number(select.read())];if(!safeImagePath(job.url)){image.removeAttribute('src');info.textContent='이미지 경로를 확인할 수 없습니다.';return;}image.src=shownUrl(job);image.alt=sceneLabel(job.scene)||'삽화';info.textContent=`${MODELS[job.config.model]?.label??job.config.model} · ${job.config.width} × ${job.config.height} · ${job.config.steps} Steps`;};
         select.input.addEventListener('change',show);show();pane.append(select.wrap,image,info);grid.append(pane);
     }
 }

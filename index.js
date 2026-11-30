@@ -33,9 +33,11 @@ import { compileScene, readingOrder } from './src/prompt-order.mjs';
 import { PHOTO_PROMPT, photoMode, hidePhotoLines, readPhotos, photoScene, photoLabel } from './src/photos.mjs';
 import { captionFor } from './src/captions.mjs';
 import { retouchEditor } from './src/retouch.mjs';
+import { shownUrl, findBubbles, letter, pairLines, pictureCanvas, bubbleFont, readyFont, BUBBLE_FONTS } from './src/lettering.mjs';
+import { bubbleEditor } from './src/lettering-ui.mjs';
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
-import { PAGE_FORMATS, pageFormat, pagesAllowed, readPage, compilePage, cutMode, withCuts } from './src/comic.mjs';
+import { PAGE_FORMATS, pageFormat, pagesAllowed, readPage, compilePage, cutMode, withCuts, pageCells, pageLines } from './src/comic.mjs';
 
 const KEY = 'autopic2';
 // SillyTavern: in-chat injection, depth 0, System role.
@@ -76,6 +78,9 @@ function cleanSettings(value,lenient=false) {
     if(!PAGE_FORMATS.some(([id])=>id===c.pageFormat))c.pageFormat='single';
     if(![0,2,3,4,5,6].includes(c.panelCount))c.panelCount=0;
     c.speechBubbles=c.speechBubbles===true;
+    c.bubbleLettering=c.bubbleLettering!==false;
+    if(!BUBBLE_FONTS.some(([id])=>id===c.bubbleFont))c.bubbleFont='plex';
+    c.bubbleFontName=typeof c.bubbleFontName==='string'?c.bubbleFontName.slice(0,100):'';
     if(!['story','stack'].includes(c.cutLayout))c.cutLayout='story';
     if(!['reply','separate'].includes(c.planSource))c.planSource='reply';
     c.separateProfileId=typeof c.separateProfileId==='string'?c.separateProfileId.slice(0,200):'';
@@ -369,7 +374,8 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
         const page=scenes[position].page;
         if(page?.panels?.length){
             pageScene={...scene,page:structuredClone(page),pageFormat:scenes[position].pageFormat,bubbles:!!scenes[position].bubbles};
-            const compiled=compilePage(pageScene,{...frozen,speechBubbles:pageScene.bubbles});sent=compiled.scene;frozen=generationConfig(compiled.config);
+            pageScene.letter=pageScene.bubbles&&settings().bubbleLettering!==false;
+            const compiled=compilePage(pageScene,{...frozen,speechBubbles:pageScene.bubbles,lettering:pageScene.letter});sent=compiled.scene;frozen=generationConfig(compiled.config);
         }
         // An ordinary scene is sent in SceneBook's own order (subject count first, no repeated
         // or contradicting tags); the scene as written stays with the picture for editing.
@@ -388,7 +394,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene)job.pageScene=pageScene;if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);setWorkflowStatus('삽화 생성 완료');
+            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             if(inserted&&position===checked.length-1)notify(checked.length>1?`삽화 ${checked.length}장 생성 완료`:`삽화 생성 완료${label?` · ${label}`:''}`,{kind:'success'});
             }catch(e){if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
@@ -489,6 +495,8 @@ async function deleteIllustration(target,slot,job) {
         return true;
     }
     const previousHidden=slot.hidden;
+    // The lettered copies are not in the gallery, so they go with the chat's picture.
+    await dropLettered(slot.versions);
     slot.hidden=true;slot.deleted=true;
     try{await saveMessage(target);}catch(error){slot.hidden=previousHidden;delete slot.deleted;scheduleRender();throw error;}
     notice('채팅에서 삽화를 삭제했습니다. 원본은 갤러리에 남아 있습니다.');
@@ -503,6 +511,7 @@ async function removeVersion(target,slot,job,files) {
         notice('이미지 파일을 지우지 못해 채팅에서만 뺐습니다.',true);
     }
     const before=slot.versions,shown=before[slot.selected];
+    await dropLettered([job]);
     slot.versions=before.filter(item=>item!==job);
     slot.selected=shown&&shown!==job?slot.versions.indexOf(shown):Math.min(at,slot.versions.length-1);
     try{await saveMessage(target);}catch(error){slot.versions=before;slot.selected=before.indexOf(shown);scheduleRender();throw error;}
@@ -540,12 +549,72 @@ async function removeFromChat(ids){
             for(const view of Object.values(extra?.[KEY]?.views??{}))for(const slot of view.slots??[]){
                 const versions=slot.versions??[],shown=versions[slot.selected],kept=versions.filter(job=>!gone.has(job.id));
                 if(kept.length===versions.length)continue;
-                changed=true;slot.versions=kept;slot.selected=Math.max(0,kept.includes(shown)?kept.indexOf(shown):kept.length-1);
+                changed=true;await dropLettered(versions.filter(job=>gone.has(job.id)));slot.versions=kept;slot.selected=Math.max(0,kept.includes(shown)?kept.indexOf(shown):kept.length-1);
                 if(!kept.length){slot.deleted=true;slot.hidden=true;}
             }
         }
     }
     if(changed){await persistChat();scheduleRender();}
+}
+// The lettered copy of a picture is saved beside it, under a name of its own.
+async function saveLettered(canvas){
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));if(!blob)throw new Error('그림을 만들지 못했습니다.');
+    const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
+    const response=await fetch('/api/images/upload',{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify({image:data,format:'png',ch_name:'autopic2',filename:crypto.randomUUID()})});
+    if(!response.ok)throw new Error('글자를 넣은 그림을 저장하지 못했습니다.');
+    const url=`/${String((await response.json()).path??'').replaceAll('\\','/').replace(/^\//,'')}`;
+    if(!safeImagePath(url))throw new Error('저장된 그림 경로를 확인할 수 없습니다.');
+    return url;
+}
+async function dropLettered(jobs){
+    for(const job of jobs){
+        if(!safeImagePath(job?.lettered))continue;
+        await fetch('/api/images/delete',{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify({path:job.lettered.replace(/^\//,'')})}).catch(()=>{});
+        delete job.lettered;
+    }
+}
+// Typesets `texts` into the bubbles at `boxes` on a fresh copy of the picture as drawn.
+async function writeBubbles(job,boxes,texts,spare=[]){
+    const font=bubbleFont(settings().bubbleFont,settings().bubbleFontName);await readyFont(font,texts.join(''));
+    const canvas=await pictureCanvas(job.url);letter(canvas,boxes,texts,font);
+    const url=await saveLettered(canvas);
+    await dropLettered([job]);
+    job.lettered=url;job.letters={boxes:boxes.map(({x0,y0,x1,y1})=>({x0,y0,x1,y1})),texts,...(spare.length?{spare}:{})};
+}
+// A page that has just been drawn: find its bubbles and write the planned lines into them.
+// The picture is kept as drawn when anything here fails.
+async function letterNew(job,pageScene){
+    const lines=pageLines(pageScene.page);if(!lines.length||!safeImagePath(job.url))return;
+    setWorkflowStatus('말풍선에 대사 넣는 중');
+    try{
+        const canvas=await pictureCanvas(job.url),boxes=await findBubbles(canvas);
+        if(!boxes.length){notice('말풍선을 찾지 못해 대사를 넣지 않았습니다. 그림의 더 보기 → 말풍선 대사에서 다시 찾을 수 있습니다.');return;}
+        const {texts,spare}=pairLines(boxes,lines,pageCells(pageScene.page,pageScene.pageFormat),canvas.width,canvas.height);
+        await writeBubbles(job,boxes,texts,spare);
+    }catch(error){console.warn('SceneBook lettering',error);notice(`말풍선에 대사를 넣지 못했습니다 · ${error.message}`,true);}
+}
+async function editBubbles(target,slot,job){
+    const ensureCurrent=()=>{if(!current(target)||slot.deleted||!slot.versions.includes(job))throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
+    ensureCurrent();if(!safeImagePath(job.url))throw new Error('그림을 찾을 수 없습니다.');
+    const canvas=await pictureCanvas(job.url);let boxes=job.letters?.boxes,texts=job.letters?.texts??[],spare=job.letters?.spare??[];
+    if(!boxes?.length){
+        const progress=progressNotice('말풍선 찾는 중');
+        try{boxes=await findBubbles(canvas);}finally{progress.close();}
+        if(!boxes.length){notice('이 그림에서 말풍선을 찾지 못했습니다.');return false;}
+        const lines=pageLines(job.pageScene?.page);
+        ({texts,spare}=pairLines(boxes,lines,job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas.width,canvas.height));
+    }
+    return new Promise(resolve=>{
+        let saved=false;
+        const dialog=bubbleEditor({canvas,boxes,texts,spare,onSave:async next=>{
+            ensureCurrent();
+            const before={lettered:job.lettered,letters:job.letters};
+            await writeBubbles(job,boxes,next,spare);
+            try{await saveMessage(target);}catch(error){await dropLettered([job]);Object.assign(job,before);if(!before.lettered)delete job.lettered;if(!before.letters)delete job.letters;throw error;}
+            saved=true;scheduleRender();notice('말풍선 대사를 바꿨습니다.');
+        }});
+        dialog.addEventListener('close',()=>resolve(saved),{once:true});
+    });
 }
 async function deleteImages(jobs){
     const done=[];
@@ -600,6 +669,7 @@ function openIllustration(index,slot) {
         more:[
             favoriteAction(job),
             ...(settings().captions&&!slot.photo&&!slot.cut?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
+            ...(!slot.photo&&(job.pageScene||job.letters)?[{label:'말풍선 대사',icon:'fa-comment-dots',run:async()=>{const at=ensureCurrent();if(await editBubbles(target,slot,job)){view.dialog.close();openIllustration(at,slot);}}}]:[]),
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>reviewImage(job)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(job)},
             ...(slot.versions.length>1?[{label:'버전 비교',icon:'fa-columns',run:()=>compareVersions(slot.versions,slot.selected)}]:[]),
@@ -628,7 +698,7 @@ function openQuickEdit(index,slot) {
 }
 // What a reply's pictures on screen depend on, without serializing the reply text or its stored plan.
 function renderSignature(index,m,state,config){
-    const slots=(state?.slots??[]).map(s=>{const job=s.versions?.[s.selected];return[s.id,!!s.hidden,!!s.deleted,s.selected,s.versions?.length??0,job?.id,job?.url,job?.config?.width,job?.config?.height,!!job?.cut,s.anchor?.index,sourceKey(s.anchor?.quote??''),!!s.cut,s.placement,s.photo??'',s.caption??null];});
+    const slots=(state?.slots??[]).map(s=>{const job=s.versions?.[s.selected];return[s.id,!!s.hidden,!!s.deleted,s.selected,s.versions?.length??0,job?.id,shownUrl(job),job?.config?.width,job?.config?.height,!!job?.cut,s.anchor?.index,sourceKey(s.anchor?.quote??''),!!s.cut,s.placement,s.photo??'',s.caption??null];});
     return JSON.stringify([index,m.swipe_id??0,sourceKey(m.mes,m.swipe_id??0),state?.source===m.mes,slots,config.compact,config.displayWidth,config.placement,config.imageTools,config.frame,config.frameWide,config.frameInk,config.customFrames?.length,config.captions,config.photos]);
 }
 function renderMessage(index,shared=null) {
@@ -681,7 +751,7 @@ function renderMessage(index,shared=null) {
         const image=el('img');
         // A picture that just arrived keeps the waiting look until its file is in, then fades in: no empty frame between.
         if(freshJobs.has(job.id)){figure.classList.add('ap2-loading');const shown=()=>{figure.classList.remove('ap2-loading');freshJobs.delete(job.id);};image.addEventListener('load',shown,{once:true});image.addEventListener('error',shown,{once:true});}
-        image.src=job.url;image.alt=sceneLabel(job.scene)||'삽화';image.loading='lazy';image.decoding='async';image.width=job.config.width;image.height=job.config.height;
+        image.src=shownUrl(job);image.alt=sceneLabel(job.scene)||'삽화';image.loading='lazy';image.decoding='async';image.width=job.config.width;image.height=job.config.height;
         const imageWrap=el('div','ap2-image-wrap'),overlay=el('div','ap2-image-actions');
         overlay.setAttribute('aria-label','삽화 도구');
         // On touch screens the buttons wait for a first tap; a second tap opens the picture.

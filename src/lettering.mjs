@@ -1,0 +1,246 @@
+// Speech bubbles are drawn by the image model; the words inside are set here.
+// The detector finds each bubble, whatever is written inside is wiped, and the line is
+// typeset to the bubble's own shape.
+import { safeImagePath } from '../plugin/core.mjs';
+// The picture to show: the lettered copy when there is one, else the picture as drawn.
+export const shownUrl=job=>safeImagePath(job?.lettered)?job.lettered:job?.url;
+const BASE=new URL('./vendor/bubbles/',import.meta.url);
+const SIDE=640,MIN_SCORE=.45;
+let loading=null;
+async function detector(){
+    loading??=(async()=>{
+        const ort=await import(new URL('ort.wasm.min.mjs',BASE).href);
+        ort.env.wasm.wasmPaths=BASE.href;ort.env.wasm.numThreads=1;ort.env.wasm.proxy=true;
+        const session=await ort.InferenceSession.create(new URL('detector.onnx',BASE).href,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
+        return{ort,session};
+    })();
+    loading.catch(()=>{loading=null;});
+    return loading;
+}
+const overlap=(a,b)=>{const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0);if(w<=0||h<=0)return 0;const i=w*h;return i/((a.x1-a.x0)*(a.y1-a.y0)+(b.x1-b.x0)*(b.y1-b.y0)-i);};
+// Bubbles in reading order, each with the box of the writing found inside it.
+export async function findBubbles(source){
+    const {ort,session}=await detector(),W=source.width,H=source.height;
+    const small=document.createElement('canvas');small.width=small.height=SIDE;
+    const sctx=small.getContext('2d',{willReadFrequently:true});sctx.imageSmoothingQuality='high';sctx.drawImage(source,0,0,SIDE,SIDE);
+    const {data}=sctx.getImageData(0,0,SIDE,SIDE),plane=SIDE*SIDE,input=new Float32Array(plane*3);
+    for(let i=0;i<plane;i++){input[i]=data[i*4]/255;input[plane+i]=data[i*4+1]/255;input[plane*2+i]=data[i*4+2]/255;}
+    const out=await session.run({images:new ort.Tensor('float32',input,[1,3,SIDE,SIDE]),orig_target_sizes:new ort.Tensor('int64',BigInt64Array.from([BigInt(SIDE),BigInt(SIDE)]),[1,2])});
+    const labels=out.labels.data,boxes=out.boxes.data,scores=out.scores.data,found=[];
+    for(let i=0;i<scores.length;i++){
+        if(scores[i]<MIN_SCORE)continue;
+        const clamp=(v,max)=>Math.min(max,Math.max(0,Math.round(v)));
+        found.push({kind:Number(labels[i]),score:scores[i],x0:clamp(boxes[i*4]/SIDE*W,W),y0:clamp(boxes[i*4+1]/SIDE*H,H),x1:clamp(boxes[i*4+2]/SIDE*W,W),y1:clamp(boxes[i*4+3]/SIDE*H,H)});
+    }
+    const bubbles=[];
+    for(const box of found.filter(f=>f.kind===0).sort((a,b)=>b.score-a.score)){
+        if(box.x1-box.x0<12||box.y1-box.y0<12||bubbles.some(kept=>overlap(kept,box)>.5))continue;
+        bubbles.push(box);
+    }
+    for(const text of found.filter(f=>f.kind===1)){
+        const cx=(text.x0+text.x1)/2,cy=(text.y0+text.y1)/2,home=bubbles.find(b=>cx>b.x0&&cx<b.x1&&cy>b.y0&&cy<b.y1);
+        if(home)home.written=true;
+    }
+    // Top to bottom; bubbles on about the same level go left to right.
+    return bubbles.sort((a,b)=>{const ay=(a.y0+a.y1)/2,by=(b.y0+b.y1)/2;return Math.abs(ay-by)<Math.min(a.y1-a.y0,b.y1-b.y0)*.4?a.x0-b.x0:ay-by;}).map(({kind,...box})=>box);
+}
+
+// The inside of one bubble: which pixels are its paper, and the paper's colour.
+function bubbleInside(pixels,W,H,box){
+    const x0=Math.max(0,box.x0-2),y0=Math.max(0,box.y0-2),x1=Math.min(W,box.x1+2),y1=Math.min(H,box.y1+2),w=x1-x0,h=y1-y0;
+    const at=(x,y)=>((y0+y)*W+x0+x)*4;
+    // The commonest colour in the middle of the bubble is its paper.
+    const bins=new Map(),mx0=Math.floor(w*.2),mx1=Math.ceil(w*.8),my0=Math.floor(h*.2),my1=Math.ceil(h*.8);
+    for(let y=my0;y<my1;y++)for(let x=mx0;x<mx1;x++){const i=at(x,y),key=(pixels[i]>>4)<<8|(pixels[i+1]>>4)<<4|pixels[i+2]>>4;const bin=bins.get(key)??[0,0,0,0];bin[0]++;bin[1]+=pixels[i];bin[2]+=pixels[i+1];bin[3]+=pixels[i+2];bins.set(key,bin);}
+    const top=[...bins.values()].sort((a,b)=>b[0]-a[0])[0];if(!top)return null;
+    const paper=[top[1]/top[0],top[2]/top[0],top[3]/top[0]];
+    const near=(x,y,limit)=>{const i=at(x,y),r=pixels[i]-paper[0],g=pixels[i+1]-paper[1],b=pixels[i+2]-paper[2];return r*r+g*g+b*b<limit;};
+    // 1 = paper reached from the middle, 2 = something enclosed by paper (writing), 0 = outside.
+    const mask=new Uint8Array(w*h),stack=[];
+    for(let y=my0;y<my1;y++)for(let x=mx0;x<mx1;x++)if(near(x,y,900)){mask[y*w+x]=1;stack.push(y*w+x);}
+    while(stack.length){
+        const p=stack.pop(),px=p%w,py=(p-px)/w;
+        for(const [nx,ny] of [[px+1,py],[px-1,py],[px,py+1],[px,py-1]]){
+            if(nx<0||ny<0||nx>=w||ny>=h||mask[ny*w+nx]||!near(nx,ny,3600))continue;
+            mask[ny*w+nx]=1;stack.push(ny*w+nx);
+        }
+    }
+    const outside=new Uint8Array(w*h);
+    const seed=(x,y)=>{const p=y*w+x;if(!mask[p]&&!outside[p]){outside[p]=1;stack.push(p);}};
+    for(let x=0;x<w;x++){seed(x,0);seed(x,h-1);}for(let y=0;y<h;y++){seed(0,y);seed(w-1,y);}
+    while(stack.length){
+        const p=stack.pop(),px=p%w,py=(p-px)/w;
+        for(const [nx,ny] of [[px+1,py],[px-1,py],[px,py+1],[px,py-1]])if(nx>=0&&ny>=0&&nx<w&&ny<h)seed(nx,ny);
+    }
+    let area=0;for(let p=0;p<mask.length;p++){if(!mask[p]&&!outside[p])mask[p]=2;if(mask[p])area++;}
+    if(area<w*h*.15)return null;
+    return{x0,y0,w,h,mask,paper,area};
+}
+// Wipes what is written inside: enclosed marks and the soft edge around them take the paper's colour.
+function wipe(pixels,W,inside){
+    const {x0,y0,w,h,mask}=inside,grow=2,marks=[];
+    for(let p=0;p<mask.length;p++)if(mask[p]===2)marks.push(p);
+    if(!marks.length)return;
+    const cover=new Uint8Array(w*h);
+    for(const p of marks){const px=p%w,py=(p-px)/w;for(let dy=-grow;dy<=grow;dy++)for(let dx=-grow;dx<=grow;dx++){const nx=px+dx,ny=py+dy;if(nx>=0&&ny>=0&&nx<w&&ny<h&&mask[ny*w+nx])cover[ny*w+nx]=1;}}
+    // Each covered run takes the paper colours at its two ends, so a shaded bubble keeps its shading.
+    for(let y=0;y<h;y++){
+        let x=0;
+        while(x<w){
+            if(!cover[y*w+x]){x++;continue;}
+            let end=x;while(end<w&&cover[y*w+end])end++;
+            const pick=at=>at>=0&&at<w&&mask[y*w+at]===1?((y0+y)*W+x0+at)*4:-1,a=pick(x-1),b=pick(end);
+            for(let k=x;k<end;k++){
+                const i=((y0+y)*W+x0+k)*4,t=end-x>1?(k-x)/(end-x-1):0;
+                for(let c=0;c<3;c++){const left=a>=0?pixels[a+c]:b>=0?pixels[b+c]:inside.paper[c],right=b>=0?pixels[b+c]:left;pixels[i+c]=Math.round(left+(right-left)*t);}
+            }
+            x=end;
+        }
+    }
+}
+// For every row, the stretch of bubble around its middle column.
+function rows(inside){
+    const {w,h,mask}=inside,xs=[],ys=[];
+    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2)if(mask[y*w+x]){xs.push(x);ys.push(y);}
+    xs.sort((a,b)=>a-b);ys.sort((a,b)=>a-b);
+    const cx=xs[xs.length>>1],cy=ys[ys.length>>1],left=new Int32Array(h).fill(-1),right=new Int32Array(h).fill(-1);
+    for(let y=0;y<h;y++){
+        if(!mask[y*w+cx])continue;
+        let l=cx,r=cx;while(l>0&&mask[y*w+l-1])l--;while(r<w-1&&mask[y*w+r+1])r++;
+        left[y]=l;right[y]=r;
+    }
+    return{cx,cy,left,right};
+}
+const words=text=>text.trim().split(/\s+/).filter(Boolean);
+// Lines of at most `limit(k)` wide, or null when the text needs more than `count` lines.
+function wrap(tokens,measure,limit,count,cap=Infinity){
+    const lines=[];let line='';
+    for(const token of tokens){
+        const max=Math.min(cap,limit(lines.length)),next=line?`${line} ${token}`:token;
+        if(measure(next)<=max){line=next;continue;}
+        if(!line||lines.length+1>=count)return null;
+        lines.push(line);line=token;
+        if(measure(line)>Math.min(cap,limit(lines.length)))return null;
+    }
+    if(line)lines.push(line);
+    return lines.length<=count?lines:null;
+}
+// The largest type at which the line sits inside the bubble, as evenly filled lines.
+function fit(ctx,inside,text,font,largest,smallest){
+    const {cx,cy,left,right}=rows(inside),{h}=inside;
+    const attempt=(size,tokens)=>{
+        ctx.font=`${font.weight} ${size}px ${font.family}`;
+        const measure=value=>ctx.measureText(value).width,lineHeight=size*1.24,pad=Math.max(3,size*.45);
+        for(let count=1;count<=8;count++){
+            const top=cy-count*lineHeight/2;if(top<0||top+count*lineHeight>h)break;
+            const room=k=>{
+                let half=Infinity;
+                for(let y=Math.floor(top+k*lineHeight);y<Math.ceil(top+(k+1)*lineHeight);y++){if(left[y]<0)return 0;half=Math.min(half,cx-left[y],right[y]-cx);}
+                return Math.max(0,half*2-pad*2);
+            };
+            let lines=wrap(tokens,measure,room,count);if(!lines)continue;
+            // Narrow the lines while the count holds, so the last one is not left with a single word.
+            let low=Math.max(...tokens.map(measure)),high=Math.max(...lines.map(measure));
+            for(let i=0;i<7&&high-low>2;i++){const mid=(low+high)/2,tried=wrap(tokens,measure,room,count,mid);if(tried){lines=tried;high=mid;}else low=mid;}
+            return{size,lineHeight,lines,top};
+        }
+        return null;
+    };
+    const tokens=words(text);
+    for(let size=largest;size>=smallest;size-=Math.max(1,size*.06)){const done=attempt(Math.round(size),tokens);if(done)return{...done,cx};}
+    // A word too long for the bubble is broken wherever it has to be.
+    return{...(attempt(smallest,[...text.replace(/\s+/g,' ').trim()].map(ch=>ch))??{size:smallest,lineHeight:smallest*1.24,lines:[text],top:cy-smallest*.62}),cx,loose:true};
+}
+export const DEFAULT_FONT={family:'"Nanum Gothic","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',weight:700};
+// Writes `lines[i]` into `bubbles[i]` on the canvas. Bubbles with no line are wiped and left empty.
+export function letter(canvas,bubbles,lines,font=DEFAULT_FONT){
+    const ctx=canvas.getContext('2d',{willReadFrequently:true}),W=canvas.width,H=canvas.height,image=ctx.getImageData(0,0,W,H);
+    const insides=bubbles.map(box=>bubbleInside(image.data,W,H,box));
+    for(const inside of insides)if(inside)wipe(image.data,W,inside);
+    ctx.putImageData(image,0,0);
+    const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
+    const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest):null);
+    // One page, one type size: the commonest fit, and smaller only where a bubble is tight.
+    const sizes=set.filter(Boolean).map(s=>s.size).sort((a,b)=>a-b),page=sizes.length?sizes[sizes.length>>1]:0;
+    const done=[];
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(const [i,inside] of insides.entries()){
+        let placed=set[i];if(!inside||!placed){done.push(null);continue;}
+        if(placed.size>page)placed=fit(ctx,inside,lines[i],font,page,smallest);
+        const dark=inside.paper[0]*.299+inside.paper[1]*.587+inside.paper[2]*.114<110;
+        ctx.font=`${font.weight} ${placed.size}px ${font.family}`;ctx.fillStyle=dark?'#f4f4f4':'#141414';
+        for(const [k,line] of placed.lines.entries())ctx.fillText(line,inside.x0+placed.cx,inside.y0+placed.top+(k+.5)*placed.lineHeight);
+        done.push({size:placed.size,lines:placed.lines.length,loose:!!placed.loose});
+    }
+    return done;
+}
+
+const centre=box=>[(box.x0+box.x1)/2,(box.y0+box.y1)/2];
+// Which line goes into which bubble. Bubbles and lines both run in reading order, so the
+// pairing never crosses; a bubble far from its line's panel is left empty instead.
+// `cells` are the planned panel boxes as fractions of the page, when the page has them.
+export function pairLines(bubbles,lines,cells,W,H){
+    const texts=bubbles.map(()=>''),spare=[];
+    if(!bubbles.length)return{texts,spare:lines.map(line=>line.text)};
+    const cellOf=box=>{if(!cells)return 0;const [x,y]=centre(box);let best=0,far=Infinity;cells.forEach((c,i)=>{const dx=Math.max(c.x0*W-x,0,x-c.x1*W)/W,dy=Math.max(c.y0*H-y,0,y-c.y1*H)/H,d=Math.hypot(dx,dy);if(d<far){far=d;best=i;}});return best;};
+    const order=bubbles.map((box,i)=>({i,box,cell:cellOf(box)})).sort((a,b)=>a.cell-b.cell||0);
+    const gap=(entry,line)=>{
+        const c=cells?.[line.panel];if(!c)return 0;
+        const [x,y]=centre(entry.box);return Math.hypot(Math.max(c.x0*W-x,0,x-c.x1*W)/W,Math.max(c.y0*H-y,0,y-c.y1*H)/H);
+    };
+    const n=order.length,m=lines.length,SKIP_BUBBLE=.3,SKIP_LINE=.45;
+    const cost=Array.from({length:n+1},()=>new Float64Array(m+1)),step=Array.from({length:n+1},()=>new Uint8Array(m+1));
+    for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
+        if(!i&&!j)continue;
+        let best=Infinity,how=0;
+        if(i&&j){const v=cost[i-1][j-1]+gap(order[i-1],lines[j-1]);if(v<best){best=v;how=1;}}
+        if(i){const v=cost[i-1][j]+SKIP_BUBBLE;if(v<best){best=v;how=2;}}
+        if(j){const v=cost[i][j-1]+SKIP_LINE;if(v<best){best=v;how=3;}}
+        cost[i][j]=best;step[i][j]=how;
+    }
+    for(let i=n,j=m;i||j;){
+        const how=step[i][j];
+        if(how===1){texts[order[i-1].i]=lines[j-1].text;i--;j--;}else if(how===2)i--;else{spare.unshift(lines[j-1].text);j--;}
+    }
+    return{texts,spare};
+}
+export async function pictureCanvas(url){
+    const response=await fetch(url);if(!response.ok)throw new Error('그림을 읽을 수 없습니다.');
+    const image=await createImageBitmap(await response.blob());
+    try{const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;canvas.getContext('2d',{willReadFrequently:true}).drawImage(image,0,0);return canvas;}
+    finally{image.close();}
+}
+// Typefaces for bubbles: id, name shown, family, weight, the Google Fonts name it is fetched by,
+// and how much larger a face with small letters is set.
+export const BUBBLE_FONTS=[
+    ['plex','깔끔한 고딕','"IBM Plex Sans KR"',600,'IBM+Plex+Sans+KR:wght@600',1],
+    ['gothic','굵은 고딕','"Gothic A1"',700,'Gothic+A1:wght@700',1],
+    ['gowun','부드러운 고딕','"Gowun Dodum"',400,'Gowun+Dodum',1],
+    ['jua','둥글고 굵게','"Jua"',400,'Jua',1],
+    ['dohyeon','각지고 굵게','"Do Hyeon"',400,'Do+Hyeon',1],
+    ['gaegu','손글씨','"Gaegu"',700,'Gaegu:wght@700',1.2],
+    ['gamja','만화 손글씨','"Gamja Flower"',400,'Gamja+Flower',1.25],
+    ['poor','동글한 손글씨','"Poor Story"',400,'Poor+Story',1.15],
+    ['pen','펜글씨','"Nanum Pen Script"',400,'Nanum+Pen+Script',1.45],
+    ['system','기기 기본 글꼴','',700,'',1],
+    ['custom','직접 입력','',700,'',1],
+];
+const quoted=name=>`"${String(name).replace(/["\\;{}]/g,'').trim()}"`;
+// The typeface for a setting: one of the list, or a family the user named.
+export function bubbleFont(id,custom=''){
+    const [key,,family,weight,web,scale]=BUBBLE_FONTS.find(([name])=>name===id)??BUBBLE_FONTS[0];
+    if(key==='custom'&&custom.trim())return{family:`${quoted(custom)},${DEFAULT_FONT.family}`,weight:700,scale:1};
+    return{family:family?`${family},${DEFAULT_FONT.family}`:DEFAULT_FONT.family,weight,web,scale};
+}
+const sheets=new Map();
+// A web font has to be in before a canvas can draw with it; without it the device's own gothic is used.
+export async function readyFont(font,sample){
+    try{
+        if(font.web&&!sheets.has(font.web)){
+            const link=document.createElement('link');link.rel='stylesheet';link.href=`https://fonts.googleapis.com/css2?family=${font.web}&display=swap`;
+            sheets.set(font.web,new Promise(resolve=>{link.onload=link.onerror=resolve;document.head.append(link);setTimeout(resolve,8000);}));
+        }
+        await sheets.get(font.web);
+        await Promise.race([document.fonts.load(`${font.weight} 20px ${font.family}`,sample||'가'),new Promise(resolve=>setTimeout(resolve,10000))]);
+    }catch{/* the next font in the list is used */}
+}

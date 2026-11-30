@@ -132,7 +132,7 @@ export function composer({context,scenes,config,onAnalyze,onGenerate,onDraft,pre
         const preset=activePreset(config);if(preset)content.append(el('p','ap2-muted',`그림체 프리셋 · ${preset.name}`));
         let payload,pageCharacters=null;try{
             let sent=scene(),settings={...withLook(config,config.look??''),references:usableReferences(config.model,config.references??[])};
-            if(sent.page?.panels?.length){({scene:sent,config:settings}=compilePage(sent,{...settings,speechBubbles:!!sent.bubbles}));pageCharacters=sent.characters;}
+            if(sent.page?.panels?.length){({scene:sent,config:settings}=compilePage(sent,{...settings,speechBubbles:!!sent.bubbles,lettering:!!sent.letter}));pageCharacters=sent.characters;}
             else sent=compileScene(sent,settings);
             payload=buildPayload(sent,settings,config.seed===-1?0:config.seed);
         }catch(e){content.append(el('p','ap2-muted',e.message));return;}

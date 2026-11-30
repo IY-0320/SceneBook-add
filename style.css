@@ -596,3 +596,8 @@ details.ap2-group[open] { padding-bottom: 12px; }
 .ap2-figure.ap2-loading .ap2-image-wrap { background: linear-gradient(110deg, var(--ap2-1) 30%, var(--ap2-2) 50%, var(--ap2-1) 70%); background-size: 220% 100%; animation: ap2-shimmer 1.6s ease-in-out infinite; }
 .ap2-figure.ap2-loading .ap2-image-open img { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .ap2-figure.ap2-loading .ap2-image-wrap { animation: none; } }
+.ap2-bubble-list { display: grid; gap: 12px; }
+.ap2-bubble-row { display: grid; grid-template-columns: 96px minmax(0,1fr); gap: 12px; align-items: start; }
+.ap2-bubble-peek { width: 96px; max-height: 120px; object-fit: contain; border: 1px solid var(--ap2-line); border-radius: var(--ap2-r); background: var(--ap2-1); }
+.ap2-bubble-spare { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ap2-line); }
+.ap2-bubble-spare p { margin: 2px 0; }
