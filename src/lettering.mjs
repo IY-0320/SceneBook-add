@@ -76,23 +76,53 @@ function bubbleInside(pixels,W,H,box){
     if(area<w*h*.15)return null;
     return{x0,y0,w,h,mask,paper,area};
 }
-// Wipes what is written inside: enclosed marks and the soft edge around them take the paper's colour.
+// Wipes what is written inside. A bubble of one flat colour is repainted whole, up to a thin
+// rim beside its outline, so no smudge of the old letters is left; a shaded bubble has only
+// the marks and their soft edges covered, with the colours beside them carried across.
 function wipe(pixels,W,inside){
-    const {x0,y0,w,h,mask}=inside,grow=2,marks=[];
-    for(let p=0;p<mask.length;p++)if(mask[p]===2)marks.push(p);
-    if(!marks.length)return;
-    const cover=new Uint8Array(w*h);
-    for(const p of marks){const px=p%w,py=(p-px)/w;for(let dy=-grow;dy<=grow;dy++)for(let dx=-grow;dx<=grow;dx++){const nx=px+dx,ny=py+dy;if(nx>=0&&ny>=0&&nx<w&&ny<h&&mask[ny*w+nx])cover[ny*w+nx]=1;}}
-    // Each covered run takes the paper colours at its two ends, so a shaded bubble keeps its shading.
+    const {x0,y0,w,h,mask,paper}=inside,index=p=>((y0+(p-p%w)/w)*W+x0+p%w)*4;
+    let count=0,sum=[0,0,0],square=0;
+    for(let p=0;p<mask.length;p++){
+        if(mask[p]!==1)continue;
+        const i=index(p),r=pixels[i]-paper[0],g=pixels[i+1]-paper[1],b=pixels[i+2]-paper[2];
+        if(r*r+g*g+b*b>400)continue;
+        count++;sum[0]+=pixels[i];sum[1]+=pixels[i+1];sum[2]+=pixels[i+2];square+=r*r+g*g+b*b;
+    }
+    const flat=count>inside.area*.55&&Math.sqrt(square/Math.max(1,count))<9,fill=count?sum.map(v=>Math.round(v/count)):paper;
+    // How far each inside pixel is from the outline, up to `rim`.
+    const rim=3,depth=new Uint8Array(w*h);let ring=[];
+    for(let p=0;p<mask.length;p++){
+        if(!mask[p])continue;
+        const px=p%w,py=(p-px)/w;
+        if(px===0||py===0||px===w-1||py===h-1||!mask[p-1]||!mask[p+1]||!mask[p-w]||!mask[p+w]){depth[p]=1;ring.push(p);}
+    }
+    for(let d=2;d<=rim;d++){
+        const next=[];
+        for(const p of ring){const px=p%w;for(const n of [px>0?p-1:-1,px<w-1?p+1:-1,p-w,p+w])if(n>=0&&n<mask.length&&mask[n]&&!depth[n]){depth[n]=d;next.push(n);}}
+        ring=next;
+    }
+    const grow=flat?3:2,cover=new Uint8Array(w*h);
+    for(let p=0;p<mask.length;p++){
+        if(flat&&mask[p]&&!depth[p])cover[p]=1;
+        if(mask[p]!==2)continue;
+        const px=p%w,py=(p-px)/w;
+        for(let dy=-grow;dy<=grow;dy++)for(let dx=-grow;dx<=grow;dx++){const nx=px+dx,ny=py+dy;if(nx>=0&&ny>=0&&nx<w&&ny<h&&mask[ny*w+nx])cover[ny*w+nx]=1;}
+    }
+    if(flat){
+        // The rim keeps the outline's own soft edge; only what is clearly lettering there is covered.
+        for(let p=0;p<mask.length;p++)if(cover[p]){const i=index(p);pixels[i]=fill[0];pixels[i+1]=fill[1];pixels[i+2]=fill[2];}
+        return;
+    }
     for(let y=0;y<h;y++){
         let x=0;
         while(x<w){
             if(!cover[y*w+x]){x++;continue;}
             let end=x;while(end<w&&cover[y*w+end])end++;
-            const pick=at=>at>=0&&at<w&&mask[y*w+at]===1?((y0+y)*W+x0+at)*4:-1,a=pick(x-1),b=pick(end);
+            // Two pixels clear of the run, where the paper is clean again.
+            const pick=at=>at>=0&&at<w&&mask[y*w+at]===1?((y0+y)*W+x0+at)*4:-1,a=pick(x-3)>=0?pick(x-3):pick(x-1),b=pick(end+2)>=0?pick(end+2):pick(end);
             for(let k=x;k<end;k++){
-                const i=((y0+y)*W+x0+k)*4,t=end-x>1?(k-x)/(end-x-1):0;
-                for(let c=0;c<3;c++){const left=a>=0?pixels[a+c]:b>=0?pixels[b+c]:inside.paper[c],right=b>=0?pixels[b+c]:left;pixels[i+c]=Math.round(left+(right-left)*t);}
+                const i=((y0+y)*W+x0+k)*4,s=end-x>1?(k-x)/(end-x-1):0;
+                for(let c=0;c<3;c++){const left=a>=0?pixels[a+c]:b>=0?pixels[b+c]:paper[c],right=b>=0?pixels[b+c]:left;pixels[i+c]=Math.round(left+(right-left)*s);}
             }
             x=end;
         }
@@ -188,7 +218,7 @@ export function pairLines(bubbles,lines,cells,W,H){
         const c=cells?.[line.panel];if(!c)return 0;
         const [x,y]=centre(entry.box);return Math.hypot(Math.max(c.x0*W-x,0,x-c.x1*W)/W,Math.max(c.y0*H-y,0,y-c.y1*H)/H);
     };
-    const n=order.length,m=lines.length,SKIP_BUBBLE=.3,SKIP_LINE=.45;
+    const n=order.length,m=lines.length,SKIP_BUBBLE=.3,SKIP_LINE=.45,pairs=[];
     const cost=Array.from({length:n+1},()=>new Float64Array(m+1)),step=Array.from({length:n+1},()=>new Uint8Array(m+1));
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
         if(!i&&!j)continue;
@@ -200,8 +230,18 @@ export function pairLines(bubbles,lines,cells,W,H){
     }
     for(let i=n,j=m;i||j;){
         const how=step[i][j];
-        if(how===1){texts[order[i-1].i]=lines[j-1].text;i--;j--;}else if(how===2)i--;else{spare.unshift(lines[j-1].text);j--;}
+        if(how===1){pairs.push([order[i-1],lines[j-1]]);i--;j--;}else if(how===2)i--;else{spare.unshift(lines[j-1].text);j--;}
     }
+    // Two people speaking in one panel: each line goes to the bubble nearer its speaker,
+    // since the order they were written in says nothing about left and right.
+    const reach=(entry,line)=>{const c=cells[line.panel],[x,y]=centre(entry.box);return Math.hypot((c.x0+line.x*(c.x1-c.x0))*W-x,(c.y0+line.y*(c.y1-c.y0))*H-y);};
+    for(const panel of new Set(pairs.map(([,line])=>line.panel))){
+        const group=pairs.filter(([,line])=>line.panel===panel);
+        if(group.length!==2||!cells?.[panel])continue;
+        const [[a,la],[b,lb]]=group;
+        if(reach(a,lb)+reach(b,la)<reach(a,la)+reach(b,lb)){group[0][1]=lb;group[1][1]=la;}
+    }
+    for(const [entry,line] of pairs)texts[entry.i]=line.text;
     return{texts,spare};
 }
 export async function pictureCanvas(url){
