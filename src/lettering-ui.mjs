@@ -1,5 +1,5 @@
 import { el, button, field, modal } from './ui.mjs';
-import { EFFECT_FONTS } from './lettering.mjs';
+import { EFFECT_FONTS, EFFECT_SIZES } from './lettering.mjs';
 const peekAt=(canvas,box)=>{
     const peek=el('canvas','ap2-bubble-peek'),pad=8,x=Math.max(0,box.x0-pad),y=Math.max(0,box.y0-pad),w=Math.min(canvas.width,box.x1+pad)-x,h=Math.min(canvas.height,box.y1+pad)-y;
     peek.width=w;peek.height=h;peek.getContext('2d').drawImage(canvas,x,y,w,h,0,0,w,h);return peek;
@@ -27,9 +27,9 @@ export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],on
         const row=el('div','ap2-bubble-row'),side=el('div','ap2-bubble-effect');
         const word=field(own?'표시한 자리':'효과음 후보',effect?.text??'',{placeholder:'예: 훌쩍'}),wipe=field('지우기만',!!effect?.erase&&!effect?.text,{type:'checkbox'});
         // A new word takes the face chosen last in this window.
-        const face=field('글씨',effect?.face??sounds.at(-1)?.face.read()??EFFECT_FONTS[0][0],{choices:EFFECT_FONTS.map(([id,label])=>[id,label])}),entry={box,word,wipe,face};
+        const face=field('글씨',effect?.face??sounds.at(-1)?.face.read()??EFFECT_FONTS[0][0],{choices:EFFECT_FONTS.map(([id,label])=>[id,label])}),size=field('크기',effect?.size??'',{choices:EFFECT_SIZES.map(([id,label])=>[id,label])}),entry={box,word,wipe,face,size};
         face.input.addEventListener('change',()=>{for(const other of sounds)if(!other.word.read().trim())other.face.input.value=face.read();showName();});
-        word.input.maxLength=8;side.append(word.wrap,face.wrap,wipe.wrap);
+        word.input.maxLength=8;side.append(word.wrap,face.wrap,size.wrap,wipe.wrap);
         if(own)side.append(button('이 자리 빼기',()=>{sounds.splice(sounds.indexOf(entry),1);row.remove();showName();}));
         row.append(peekAt(canvas,box),side);rows.append(row);sounds.push(entry);showName();return entry;
     };
@@ -58,7 +58,7 @@ export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],on
     const footer=el('footer','ap2-footer'),save=button('적용',async()=>{
         save.disabled=true;
         try{
-            await onSave(inputs.map(input=>input.read().replace(/\s+/g,' ').trim()),sounds.map(({word,wipe,face})=>{const text=word.read().replace(/\s+/g,'').slice(0,8);return text?{text,face:face.read(),...(face.read()==='custom'?{named:named.read().trim()}:{})}:wipe.read()?{erase:true}:{};}),sounds.map(s=>s.box));
+            await onSave(inputs.map(input=>input.read().replace(/\s+/g,' ').trim()),sounds.map(({word,wipe,face,size})=>{const text=word.read().replace(/\s+/g,'').slice(0,8);return text?{text,face:face.read(),...(size.read()?{size:size.read()}:{}),...(face.read()==='custom'?{named:named.read().trim()}:{})}:wipe.read()?{erase:true}:{};}),sounds.map(s=>s.box));
             dialog.close();
         }finally{save.disabled=false;}
     },true);

@@ -33,7 +33,7 @@ import { compileScene, readingOrder } from './src/prompt-order.mjs';
 import { PHOTO_PROMPT, photoMode, hidePhotoLines, readPhotos, photoScene, photoLabel } from './src/photos.mjs';
 import { captionFor } from './src/captions.mjs';
 import { retouchEditor } from './src/retouch.mjs';
-import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS } from './src/lettering.mjs';
+import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
@@ -582,7 +582,7 @@ async function writeBubbles(job,boxes,texts,spare=[],marks=[],effects=[]){
     const url=await saveLettered(canvas);
     await dropLettered([job]);
     const box=({x0,y0,x1,y1})=>({x0,y0,x1,y1});
-    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
+    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].size&&EFFECT_SIZES.some(([id])=>id===effects[i].size)?{size:effects[i].size}:{}),...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
 }
 // A page that has just been drawn: find its bubbles and write the planned lines into them.
 // The picture is kept as drawn when anything here fails.

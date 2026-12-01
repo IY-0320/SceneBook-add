@@ -198,7 +198,7 @@ export const DEFAULT_FONT={family:'"Nanum Gothic","Noto Sans KR","Apple SD Gothi
 // a smear on detailed ones. Returns how light the place is, for the colour of what is written next.
 function clearMark(pixels,W,H,box){
     const pad=8,x0=Math.max(0,box.x0-pad),y0=Math.max(0,box.y0-pad),x1=Math.min(W,box.x1+pad),y1=Math.min(H,box.y1+pad),w=x1-x0,h=y1-y0;
-    if(w<4||h<4)return 255;
+    if(w<4||h<4)return{light:255,was:box};
     const at=(x,y)=>((y0+y)*W+x0+x)*4,lum=i=>pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;
     // The surroundings: the median colour around each point of a coarse grid.
     const step=6,reach=12,gw=Math.ceil(w/step)+1,gh=Math.ceil(h/step)+1,grid=new Float32Array(gw*gh*3);
@@ -256,7 +256,11 @@ function clearMark(pixels,W,H,box){
         const i=at(x,y),l=at(x-1,y),r=at(x+1,y),u=at(x,y-1),d=at(x,y+1);
         for(let c=0;c<3;c++)pixels[i+c]=(pixels[i+c]*2+pixels[l+c]+pixels[r+c]+pixels[u+c]+pixels[d+c])/6;
     }
-    return count?light/count:255;
+    // Where the lettering itself was, so that what is written next is the size of what was there.
+    let tx0=w,ty0=h,tx1=0,ty1=0;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(mask[y*w+x]){if(x<tx0)tx0=x;if(x>tx1)tx1=x;if(y<ty0)ty0=y;if(y>ty1)ty1=y;}
+    const was=tx1-tx0>=6&&ty1-ty0>=6?{x0:x0+tx0,y0:y0+ty0,x1:x0+tx1+1,y1:y0+ty1+1}:box;
+    return{light:count?light/count:255,was};
 }
 // Faces for sound effects: id, name shown, family, Google Fonts name, and how much larger a small face is set.
 // A face that is not on Google Fonts gives the address of its font file instead of a name there.
@@ -282,6 +286,8 @@ export const EFFECT_FONTS=[
     ['hand','가는 손글씨','"Gamja Flower"','Gamja+Flower',1.1],
     ['custom','직접 입력','','',1],
 ];
+// How large a word is written, against the lettering it replaces.
+export const EFFECT_SIZES=[['','원래 크기',1],['small','작게',.75],['large','크게',1.35],['huge','아주 크게',1.8]];
 // `named` is a face already on the device, for the 직접 입력 choice.
 export function effectFont(id,named=''){
     if(id==='custom'&&String(named).trim())return{family:`${quoted(named)},${DEFAULT_FONT.family}`,weight:400,web:'',scale:1};
@@ -292,13 +298,13 @@ export function effectFont(id,named=''){
 // thin outline. The word is set as large as the box it replaces, each letter as wide as it is
 // drawn, so that it covers what was wiped and a mark like ! does not stand apart.
 // `plain` is for a word inside its own small bubble: no outline, and kept within the bubble.
-function drawEffect(ctx,box,text,light,W,face,plain=false){
+function drawEffect(ctx,box,text,light,W,face,plain=false,grow=1){
     const letters=[...text],n=letters.length,bw=box.x1-box.x0,bh=box.y1-box.y0,upright=n>1&&bh>bw*1.15;
     const font=size=>`${face.weight} ${size}px ${face.family}`;
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     ctx.font=font(100);const wide=letters.map(letter=>Math.min(1.1,Math.max(.32,ctx.measureText(letter).width/100)));
     const along=upright?n*.92:wide.reduce((sum,w)=>sum+w,0)*.94,across=upright?Math.max(...wide):1;
-    const size=Math.round(Math.max(plain?9:W*.045,Math.min(W*.15,(upright?bh:bw)*(plain?.8:1.1)/along,(upright?bw:bh)*(plain?.8:1.3)/across))*(plain?1:(face.scale??1)**.5));
+    const size=Math.round(Math.max(plain?9:W*.026,Math.min(W*.15,plain?Infinity:Math.sqrt(bw*bh)*.6,(upright?bh:bw)*(plain?.8:1)/along,(upright?bw:bh)*(plain?.8:1)/across))*(plain?1:(face.scale??1)**.5)*grow);
     const dark=light<95,cx=(box.x0+box.x1)/2,cy=(box.y0+box.y1)/2,places=[];let at=-along*size/2;
     for(const [k,letter] of letters.entries()){
         const step=(upright?.92:wide[k]*.94)*size,own=Math.round(size*(1+((k*7)%3-1)*.07)),sway=(k%2?1:-1)*size*.07,mid=at+step/2;at+=step;
@@ -308,7 +314,7 @@ function drawEffect(ctx,box,text,light,W,face,plain=false){
     for(const fill of plain?[true]:[false,true])for(const {letter,own,x,y,turn} of places){
         ctx.font=font(own);ctx.save();ctx.translate(x,y);ctx.rotate(turn);
         if(fill){ctx.fillStyle=dark?'#ffffff':'#1c1717';ctx.fillText(letter,0,0);}
-        else{ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.lineWidth=Math.max(2,own*.1);ctx.strokeText(letter,0,0);}
+        else{ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.lineWidth=Math.max(2.5,own*.1);ctx.strokeText(letter,0,0);}
         ctx.restore();
     }
     ctx.restore();
@@ -322,7 +328,8 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
         // A sound effect drawn in a small bubble of its own keeps the bubble: only the writing in it goes.
         const own=bubbleInside(image.data,W,H,box),held=own&&own.area>own.w*own.h*.5&&own.mask.includes(2);
         if(held)wipe(image.data,W,own);
-        return{box,text,held,face:effectFont(effects[i]?.face,effects[i]?.named),light:held?own.paper[0]*.299+own.paper[1]*.587+own.paper[2]*.114:clearMark(image.data,W,H,box)};
+        const cleared=held?{light:own.paper[0]*.299+own.paper[1]*.587+own.paper[2]*.114,was:box}:clearMark(image.data,W,H,box);
+        return{box:cleared.was,text,held,grow:EFFECT_SIZES.find(([id])=>id===effects[i]?.size)?.[2]??1,face:effectFont(effects[i]?.face,effects[i]?.named),light:cleared.light};
     }).filter(Boolean);
     ctx.putImageData(image,0,0);
     const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
@@ -339,7 +346,7 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
         for(const [k,line] of placed.lines.entries())ctx.fillText(line,inside.x0+placed.cx,inside.y0+placed.top+(k+.5)*placed.lineHeight);
         done.push({size:placed.size,lines:placed.lines.length,loose:!!placed.loose});
     }
-    for(const mark of wanted)if(mark.text)drawEffect(ctx,mark.box,mark.text,mark.light,W,mark.face,mark.held);
+    for(const mark of wanted)if(mark.text)drawEffect(ctx,mark.box,mark.text,mark.light,W,mark.face,mark.held,mark.grow);
     return done;
 }
 
