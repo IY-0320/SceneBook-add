@@ -335,6 +335,8 @@ export async function pictureCanvas(url){
 // and how much larger a face with small letters is set.
 export const BUBBLE_FONTS=[
     ['plex','깔끔한 고딕','"IBM Plex Sans KR"',600,'IBM+Plex+Sans+KR:wght@600',1],
+    ['plexthin','가는 고딕','"IBM Plex Sans KR"',400,'IBM+Plex+Sans+KR:wght@400',1],
+    ['plexlight','아주 가는 고딕','"IBM Plex Sans KR"',300,'IBM+Plex+Sans+KR:wght@300',1],
     ['gothic','굵은 고딕','"Gothic A1"',700,'Gothic+A1:wght@700',1],
     ['gowun','부드러운 고딕','"Gowun Dodum"',400,'Gowun+Dodum',1],
     ['jua','둥글고 굵게','"Jua"',400,'Jua',1],
