@@ -263,8 +263,19 @@ function clearMark(pixels,W,H,box){
     return{light:count?light/count:255,was};
 }
 // Faces for sound effects: id, name shown, family, Google Fonts name, and how much larger a small face is set.
+// Hand-drawn faces come first, since a sound effect is scrawled more often than it is typeset.
 // A face that is not on Google Fonts gives the address of its font file instead of a name there.
 export const EFFECT_FONTS=[
+    ['dokdo','굵은 붓','"Dokdo"','Dokdo',1.2],
+    ['dry','거친 붓','"East Sea Dokdo"','East+Sea+Dokdo',1.4],
+    ['brush','붓글씨','"Nanum Brush Script"','Nanum+Brush+Script',1.4],
+    ['rough','거친 마커','"Black And White Picture"','Black+And+White+Picture',1],
+    ['marker','굵은 마커','"Kirang Haerang"','Kirang+Haerang',1],
+    ['hand','가는 손글씨','"Gamja Flower"','Gamja+Flower',1.1],
+    ['sehyun','어비 세현체 (손글씨)','"UhBee Se_hyun"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_five@.2.0/UhBeeSe_hyun.woff',.5],
+    ['star','빛나는별 (손글씨)','"Cafe24 Shiningstar"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_twelve@1.1/Cafe24Shiningstar.woff',1.25],
+    ['serif','붓명조','"Yeon Sung"','Yeon+Sung',1],
+    ['myeongjo','굵은 명조','"Noto Serif KR"','Noto+Serif+KR:wght@900',1,900],
     ['monsori','몬소리 (굵고 둥글게)','"Tmon Monsori"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/TmonMonsori.woff',1],
     ['jalnan','잘난체 (굵고 힘있게)','"Jalnan"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff',1],
     ['aggro','어그로체 (굵은 고딕)','"SB Aggro B"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2108@1.1/SBAggroB.woff',1],
@@ -272,18 +283,10 @@ export const EFFECT_FONTS=[
     ['ssurround','카페24 써라운드','"Cafe24 Ssurround"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2105_2@1.0/Cafe24Ssurround.woff',1],
     ['hanna','한나체','"BM Hanna Pro"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_seven@1.0/BMHANNAPro.woff',1],
     ['gong','이사만루 고딕','"Gong Gothic Medium"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-10@1.0/GongGothicMedium.woff',1],
-    ['marker','굵은 마커','"Kirang Haerang"','Kirang+Haerang',1],
-    ['rough','거친 마커','"Black And White Picture"','Black+And+White+Picture',1],
-    ['brush','붓글씨','"Nanum Brush Script"','Nanum+Brush+Script',1.4],
-    ['dry','거친 붓','"East Sea Dokdo"','East+Sea+Dokdo',1.4],
-    ['dokdo','굵은 붓','"Dokdo"','Dokdo',1.2],
-    ['serif','붓명조','"Yeon Sung"','Yeon+Sung',1],
-    ['myeongjo','굵은 명조','"Noto Serif KR"','Noto+Serif+KR:wght@900',1,900],
     ['gothic','굵은 고딕','"Noto Sans KR"','Noto+Sans+KR:wght@900',1,900],
     ['fat','통통하게','"Bagel Fat One"','Bagel+Fat+One',1],
     ['heavy','묵직하게','"Black Han Sans"','Black+Han+Sans',1],
     ['block','각지고 세게','"Gasoek One"','Gasoek+One',.95],
-    ['hand','가는 손글씨','"Gamja Flower"','Gamja+Flower',1.1],
     ['custom','직접 입력','','',1],
 ];
 // How large a word is written, against the lettering it replaces.
