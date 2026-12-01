@@ -246,18 +246,27 @@ export function effectFont(id,named=''){
     const [,,family,web,scale]=EFFECT_FONTS.find(([name])=>name===id&&name!=='custom')??EFFECT_FONTS[0];
     return{family:`${family},${DEFAULT_FONT.family}`,weight:400,web,scale};
 }
-// A sound effect in the box: letters each a little off line, off angle and off size, with a thin outline.
+// A sound effect in the box: letters each a little off line, off angle and off size, with a
+// heavy outline. The word is set as large as the box it replaces, each letter as wide as it is
+// drawn, so that it covers what was wiped and a mark like ! does not stand apart.
 function drawEffect(ctx,box,text,light,W,face){
     const letters=[...text],n=letters.length,bw=box.x1-box.x0,bh=box.y1-box.y0,upright=n>1&&bh>bw*1.15;
-    const size=Math.round(Math.max(W*.032,Math.min(W*.08,upright?Math.min(bw*1.05,bh/n*1.1):Math.min(bh*1.05,bw/n*1.15)))*(face.scale??1));
-    const dark=light<95,cx=(box.x0+box.x1)/2,cy=(box.y0+box.y1)/2;
+    const font=size=>`${face.weight} ${size}px ${face.family}`;
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-    ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.fillStyle=dark?'#ffffff':'#231c1c';
+    ctx.font=font(100);const wide=letters.map(letter=>Math.min(1.1,Math.max(.32,ctx.measureText(letter).width/100)));
+    const along=upright?n*.92:wide.reduce((sum,w)=>sum+w,0)*.94,across=upright?Math.max(...wide):1;
+    const size=Math.round(Math.max(W*.045,Math.min(W*.15,(upright?bh:bw)*1.1/along,(upright?bw:bh)*1.3/across))*(face.scale??1)**.5);
+    const dark=light<95,cx=(box.x0+box.x1)/2,cy=(box.y0+box.y1)/2,places=[];let at=-along*size/2;
     for(const [k,letter] of letters.entries()){
-        const own=Math.round(size*(1+((k*7)%3-1)*.07)),along=(k-(n-1)/2)*size*(upright?.98:.92),sway=(k%2?1:-1)*size*.09;
-        ctx.font=`${face.weight} ${own}px ${face.family}`;ctx.lineWidth=Math.max(2,own*.13);
-        ctx.save();ctx.translate(upright?cx+sway:cx+along,upright?cy+along:cy+sway);ctx.rotate(-.09+(k%2?.13:-.05));
-        ctx.strokeText(letter,0,0);ctx.fillText(letter,0,0);ctx.restore();
+        const step=(upright?.92:wide[k]*.94)*size,own=Math.round(size*(1+((k*7)%3-1)*.07)),sway=(k%2?1:-1)*size*.07,mid=at+step/2;at+=step;
+        places.push({letter,own,x:upright?cx+sway:cx+mid,y:upright?cy+mid:cy+sway,turn:-.09+(k%2?.13:-.05)});
+    }
+    // Every outline first, so that none is laid over the letter beside it.
+    for(const fill of [false,true])for(const {letter,own,x,y,turn} of places){
+        ctx.font=font(own);ctx.save();ctx.translate(x,y);ctx.rotate(turn);
+        if(fill){ctx.fillStyle=dark?'#ffffff':'#1c1717';ctx.fillText(letter,0,0);}
+        else{ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.lineWidth=Math.max(4,own*.24);ctx.strokeText(letter,0,0);}
+        ctx.restore();
     }
     ctx.restore();
 }
