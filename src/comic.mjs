@@ -1,5 +1,5 @@
 import { MODELS } from '../plugin/core.mjs';
-import { withoutConflicts, splitTags } from './prompt-order.mjs';
+import { withoutConflicts, splitTags, spelled } from './prompt-order.mjs';
 
 // Multi-panel pages: one NovelAI picture laid out as a manga or comic page.
 // Only V5 reads the sentences that describe a page and its panels well enough,
@@ -167,13 +167,13 @@ export function compilePage(scene,config,{look=''}={}){
     const page=scene.page,format=pageFormat({...config,pageFormat:scene.pageFormat??config.pageFormat});
     if(!page?.panels?.length||format==='single')return{scene,config};
     const count=page.panels.length,limit=MODELS[config.model].characters,cells=pageCells(page,format);
-    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i])}:{...c}));
+    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i]),prompt:spelled(c.prompt)}:{...c,prompt:spelled(c.prompt)}));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
-    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${panel.text.replace(/[.,\s]+$/,'')}`).join('. ');
+    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${spelled(panel.text).replace(/[.,\s]+$/,'')}`).join('. ');
     const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
-    const prompt=[header(format,count),withoutRefusals(config.style,format,config.speechBubbles),withoutRefusals(scene.prompt,format,config.speechBubbles),layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
+    const prompt=[header(format,count),withoutRefusals(config.style,format,config.speechBubbles),withoutRefusals(spelled(scene.prompt),format,config.speechBubbles),layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{
         scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),config.style),finalPrompt:true,characters},
         config:{...config,useCoords:perPanel,...pageSize(format,page,config)},

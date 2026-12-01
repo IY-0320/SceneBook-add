@@ -8,7 +8,8 @@ import { MODELS } from '../plugin/core.mjs';
 const COUNT=/^(?:\d+\s*(?:girls?|boys?|others?)|no humans|multiple (?:girls|boys|others))$/i;
 const VIEWS=['from side','three quarter view','from above','from below','from behind','straight-on','pov'];
 // NovelAI knows the view as "three quarter view"; earlier rules taught the hyphenated spelling.
-const spelled=value=>String(value??'').replace(/\bthree-quarter view\b/gi,'three quarter view');
+// "red ears" is drawn as red animal ears; ears red from a blush are "flushed ears".
+export const spelled=value=>String(value??'').replace(/\bthree-quarter view\b/gi,'three quarter view').replace(/\b(?:red|reddened|blushing|pink) ears?\b/gi,'flushed ears');
 // Commas inside braces, brackets, parentheses or a weight span (1.2::a, b::) do not split.
 export function splitTags(value){
     const text=String(value??''),parts=[];let depth=0,weight=false,start=0;
@@ -78,7 +79,7 @@ export function compileScene(scene,config){
         if(shot&&SHOTS.includes(key)&&key!==shot)continue;
         rest.push(tag);
     }
-    const characters=(scene.characters??[]).map(c=>({...c,prompt:tidyCharacter(c.prompt)}));
+    const characters=(scene.characters??[]).map(c=>({...c,prompt:tidyCharacter(spelled(c.prompt))}));
     const quality=config.quality?MODELS[config.model]?.quality??'':'';
     const prompt=[fittedCounts(counts,characters).join(', '),style,camera,rest.join(', '),quality,config.transparent?'transparent background, has alpha':''].filter(Boolean).join(', ');
     return{...scene,characters,prompt,negative:withoutConflicts([config.negative,scene.negative].filter(Boolean).join(', '),style),camera:'',finalPrompt:true};
