@@ -216,24 +216,66 @@ function clearMark(pixels,W,H,box){
         const d=Math.abs(pixels[i]-r)+Math.abs(pixels[i+1]-g)+Math.abs(pixels[i+2]-b);
         if(d>70)mask[y*w+x]=1;
     }
+    // Hand lettering is ink with a white edge, or white with an ink edge. Where the box holds
+    // that, only ink beside white and white beside ink is taken, and the drawing under and
+    // around the letters is left as it is.
+    const ink=new Uint8Array(w*h),white=new Uint8Array(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=at(x,y),l=lum(i),spread=Math.max(pixels[i],pixels[i+1],pixels[i+2])-Math.min(pixels[i],pixels[i+1],pixels[i+2]);if(l<75)ink[y*w+x]=1;else if(l>205&&spread<45)white[y*w+x]=1;}
+    const beside=(from,reach)=>{const out=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!from[y*w+x])continue;for(let dy=-reach;dy<=reach;dy++)for(let dx=-reach;dx<=reach;dx++){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<w&&ny<h)out[ny*w+nx]=1;}}return out;};
+    // White that runs out of the box is the drawing: a gutter, a bright wall. Ink is taken only
+    // beside the white that is left, so a panel edge or a line of hair away from the letters stays.
+    const leave=kind=>{
+        const stack=[],seed=(x,y)=>{const p=y*w+x;if(kind[p]===1){kind[p]=2;stack.push(p);}};
+        for(let x=0;x<w;x++){seed(x,0);seed(x,h-1);}for(let y=0;y<h;y++){seed(0,y);seed(w-1,y);}
+        while(stack.length){const p=stack.pop(),px=p%w,py=(p-px)/w;if(px>0)seed(px-1,py);if(px<w-1)seed(px+1,py);if(py>0)seed(px,py-1);if(py<h-1)seed(px,py+1);}
+        for(let p=0;p<kind.length;p++)kind[p]=kind[p]===1?1:0;
+    };
+    leave(white);
+    const byWhite=beside(white,6),byInk=beside(ink,6),pair=new Uint8Array(w*h);let paired=0;
+    for(let p=0;p<mask.length;p++)if((ink[p]&&byWhite[p])||(white[p]&&byInk[p])){pair[p]=1;paired++;}
+    if(paired>(box.x1-box.x0)*(box.y1-box.y0)*.04)mask.set(pair);
     const cover=new Uint8Array(w*h);
     for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!mask[y*w+x])continue;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const nx=x+dx,ny=y+dy;if(nx>0&&ny>0&&nx<w-1&&ny<h-1)cover[ny*w+nx]=1;}}
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(cover[y*w+x]){const i=at(x,y);for(let c=0;c<3;c++)pixels[i+c]=around(x,y,c);}
-    // Smooth the fill into what is left around it.
-    for(let pass=0;pass<50;pass++)for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+    // Filled from the rim inwards, each pixel from the neighbours already known, so the colours
+    // come from the drawing right beside the letter and not from an average of the whole place.
+    const todo=cover.slice();let rim=[];
+    for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++)if(todo[y*w+x])rim.push(y*w+x);
+    for(let round=0;rim.length&&round<200;round++){
+        const next=[],done=[];
+        for(const p of rim){
+            const px=p%w,py=(p-px)/w;let n=0,r=0,g=0,b=0;
+            for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const q=(py+dy)*w+px+dx;if(todo[q])continue;const i=at(px+dx,py+dy),k=dx&&dy?1:2;n+=k;r+=pixels[i]*k;g+=pixels[i+1]*k;b+=pixels[i+2]*k;}
+            if(n<3){next.push(p);continue;}
+            const i=at(px,py);pixels[i]=r/n;pixels[i+1]=g/n;pixels[i+2]=b/n;done.push(p);
+        }
+        if(!done.length){for(const p of next){const i=at(p%w,(p-p%w)/w);for(let c=0;c<3;c++)pixels[i+c]=around(p%w,(p-p%w)/w,c);}break;}
+        for(const p of done)todo[p]=0;rim=next;
+    }
+    for(let pass=0;pass<3;pass++)for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
         if(!cover[y*w+x])continue;
         const i=at(x,y),l=at(x-1,y),r=at(x+1,y),u=at(x,y-1),d=at(x,y+1);
-        for(let c=0;c<3;c++)pixels[i+c]=(pixels[l+c]+pixels[r+c]+pixels[u+c]+pixels[d+c])/4;
+        for(let c=0;c<3;c++)pixels[i+c]=(pixels[i+c]*2+pixels[l+c]+pixels[r+c]+pixels[u+c]+pixels[d+c])/6;
     }
     return count?light/count:255;
 }
 // Faces for sound effects: id, name shown, family, Google Fonts name, and how much larger a small face is set.
+// A face that is not on Google Fonts gives the address of its font file instead of a name there.
 export const EFFECT_FONTS=[
+    ['monsori','몬소리 (굵고 둥글게)','"Tmon Monsori"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_two@1.0/TmonMonsori.woff',1],
+    ['jalnan','잘난체 (굵고 힘있게)','"Jalnan"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_four@1.2/JalnanOTF00.woff',1],
+    ['aggro','어그로체 (굵은 고딕)','"SB Aggro B"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2108@1.1/SBAggroB.woff',1],
+    ['gmarket','지마켓 산스 (굵게)','"Gmarket Sans Bold"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff',1],
+    ['ssurround','카페24 써라운드','"Cafe24 Ssurround"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2105_2@1.0/Cafe24Ssurround.woff',1],
+    ['hanna','한나체','"BM Hanna Pro"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_seven@1.0/BMHANNAPro.woff',1],
+    ['gong','이사만루 고딕','"Gong Gothic Medium"','https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_20-10@1.0/GongGothicMedium.woff',1],
     ['marker','굵은 마커','"Kirang Haerang"','Kirang+Haerang',1],
     ['rough','거친 마커','"Black And White Picture"','Black+And+White+Picture',1],
     ['brush','붓글씨','"Nanum Brush Script"','Nanum+Brush+Script',1.4],
     ['dry','거친 붓','"East Sea Dokdo"','East+Sea+Dokdo',1.4],
+    ['dokdo','굵은 붓','"Dokdo"','Dokdo',1.2],
     ['serif','붓명조','"Yeon Sung"','Yeon+Sung',1],
+    ['myeongjo','굵은 명조','"Noto Serif KR"','Noto+Serif+KR:wght@900',1,900],
+    ['gothic','굵은 고딕','"Noto Sans KR"','Noto+Sans+KR:wght@900',1,900],
     ['fat','통통하게','"Bagel Fat One"','Bagel+Fat+One',1],
     ['heavy','묵직하게','"Black Han Sans"','Black+Han+Sans',1],
     ['block','각지고 세게','"Gasoek One"','Gasoek+One',.95],
@@ -243,29 +285,30 @@ export const EFFECT_FONTS=[
 // `named` is a face already on the device, for the 직접 입력 choice.
 export function effectFont(id,named=''){
     if(id==='custom'&&String(named).trim())return{family:`${quoted(named)},${DEFAULT_FONT.family}`,weight:400,web:'',scale:1};
-    const [,,family,web,scale]=EFFECT_FONTS.find(([name])=>name===id&&name!=='custom')??EFFECT_FONTS[0];
-    return{family:`${family},${DEFAULT_FONT.family}`,weight:400,web,scale};
+    const [,,family,web,scale,weight=400]=EFFECT_FONTS.find(([name])=>name===id&&name!=='custom')??EFFECT_FONTS[0];
+    return{family:`${family},${DEFAULT_FONT.family}`,weight,web,scale};
 }
 // A sound effect in the box: letters each a little off line, off angle and off size, with a
-// heavy outline. The word is set as large as the box it replaces, each letter as wide as it is
+// thin outline. The word is set as large as the box it replaces, each letter as wide as it is
 // drawn, so that it covers what was wiped and a mark like ! does not stand apart.
-function drawEffect(ctx,box,text,light,W,face){
+// `plain` is for a word inside its own small bubble: no outline, and kept within the bubble.
+function drawEffect(ctx,box,text,light,W,face,plain=false){
     const letters=[...text],n=letters.length,bw=box.x1-box.x0,bh=box.y1-box.y0,upright=n>1&&bh>bw*1.15;
     const font=size=>`${face.weight} ${size}px ${face.family}`;
     ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
     ctx.font=font(100);const wide=letters.map(letter=>Math.min(1.1,Math.max(.32,ctx.measureText(letter).width/100)));
     const along=upright?n*.92:wide.reduce((sum,w)=>sum+w,0)*.94,across=upright?Math.max(...wide):1;
-    const size=Math.round(Math.max(W*.045,Math.min(W*.15,(upright?bh:bw)*1.1/along,(upright?bw:bh)*1.3/across))*(face.scale??1)**.5);
+    const size=Math.round(Math.max(plain?9:W*.045,Math.min(W*.15,(upright?bh:bw)*(plain?.8:1.1)/along,(upright?bw:bh)*(plain?.8:1.3)/across))*(plain?1:(face.scale??1)**.5));
     const dark=light<95,cx=(box.x0+box.x1)/2,cy=(box.y0+box.y1)/2,places=[];let at=-along*size/2;
     for(const [k,letter] of letters.entries()){
         const step=(upright?.92:wide[k]*.94)*size,own=Math.round(size*(1+((k*7)%3-1)*.07)),sway=(k%2?1:-1)*size*.07,mid=at+step/2;at+=step;
         places.push({letter,own,x:upright?cx+sway:cx+mid,y:upright?cy+mid:cy+sway,turn:-.09+(k%2?.13:-.05)});
     }
     // Every outline first, so that none is laid over the letter beside it.
-    for(const fill of [false,true])for(const {letter,own,x,y,turn} of places){
+    for(const fill of plain?[true]:[false,true])for(const {letter,own,x,y,turn} of places){
         ctx.font=font(own);ctx.save();ctx.translate(x,y);ctx.rotate(turn);
         if(fill){ctx.fillStyle=dark?'#ffffff':'#1c1717';ctx.fillText(letter,0,0);}
-        else{ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.lineWidth=Math.max(4,own*.24);ctx.strokeText(letter,0,0);}
+        else{ctx.strokeStyle=dark?'#1b1616':'#ffffff';ctx.lineWidth=Math.max(2,own*.1);ctx.strokeText(letter,0,0);}
         ctx.restore();
     }
     ctx.restore();
@@ -275,7 +318,12 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
     const ctx=canvas.getContext('2d',{willReadFrequently:true}),W=canvas.width,H=canvas.height,image=ctx.getImageData(0,0,W,H);
     const insides=bubbles.map(box=>bubbleInside(image.data,W,H,box));
     for(const inside of insides)if(inside)wipe(image.data,W,inside);
-    const wanted=marks.map((box,i)=>{const text=String(effects[i]?.text??'').replace(/\s+/g,'');return text||effects[i]?.erase?{box,text,face:effectFont(effects[i]?.face,effects[i]?.named),light:clearMark(image.data,W,H,box)}:null;}).filter(Boolean);
+    const wanted=marks.map((box,i)=>{const text=String(effects[i]?.text??'').replace(/\s+/g,'');if(!text&&!effects[i]?.erase)return null;
+        // A sound effect drawn in a small bubble of its own keeps the bubble: only the writing in it goes.
+        const own=bubbleInside(image.data,W,H,box),held=own&&own.area>own.w*own.h*.5&&own.mask.includes(2);
+        if(held)wipe(image.data,W,own);
+        return{box,text,held,face:effectFont(effects[i]?.face,effects[i]?.named),light:held?own.paper[0]*.299+own.paper[1]*.587+own.paper[2]*.114:clearMark(image.data,W,H,box)};
+    }).filter(Boolean);
     ctx.putImageData(image,0,0);
     const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
     const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest):null);
@@ -291,7 +339,7 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
         for(const [k,line] of placed.lines.entries())ctx.fillText(line,inside.x0+placed.cx,inside.y0+placed.top+(k+.5)*placed.lineHeight);
         done.push({size:placed.size,lines:placed.lines.length,loose:!!placed.loose});
     }
-    for(const mark of wanted)if(mark.text)drawEffect(ctx,mark.box,mark.text,mark.light,W,mark.face);
+    for(const mark of wanted)if(mark.text)drawEffect(ctx,mark.box,mark.text,mark.light,W,mark.face,mark.held);
     return done;
 }
 
@@ -368,6 +416,10 @@ const sheets=new Map();
 // A web font has to be in before a canvas can draw with it; without it the device's own gothic is used.
 export async function readyFont(font,sample){
     try{
+        if(font.web?.startsWith('https://')&&!sheets.has(font.web)){
+            const face=new FontFace(font.family.split(',')[0].replace(/"/g,''),`url(${font.web})`,{weight:String(font.weight)});
+            sheets.set(font.web,Promise.race([face.load().then(loaded=>{document.fonts.add(loaded);},()=>{}),new Promise(resolve=>setTimeout(resolve,15000))]));
+        }
         if(font.web&&!sheets.has(font.web)){
             const link=document.createElement('link');link.rel='stylesheet';link.href=`https://fonts.googleapis.com/css2?family=${font.web}&display=swap`;
             sheets.set(font.web,new Promise(resolve=>{link.onload=link.onerror=resolve;document.head.append(link);setTimeout(resolve,8000);}));
