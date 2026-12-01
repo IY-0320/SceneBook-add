@@ -8,8 +8,11 @@ import { MODELS } from '../plugin/core.mjs';
 const COUNT=/^(?:\d+\s*(?:girls?|boys?|others?)|no humans|multiple (?:girls|boys|others))$/i;
 const VIEWS=['from side','three quarter view','from above','from below','from behind','straight-on','pov'];
 // NovelAI knows the view as "three quarter view"; earlier rules taught the hyphenated spelling.
-// "red ears" is drawn as red animal ears; ears red from a blush are "flushed ears".
-export const spelled=value=>String(value??'').replace(/\bthree-quarter view\b/gi,'three quarter view').replace(/\b(?:red|reddened|blushing|pink) ears?\b/gi,'flushed ears');
+const spelled=value=>String(value??'').replace(/\bthree-quarter view\b/gi,'three quarter view');
+// "red ears" is drawn as red animal ears; ears red from a blush are "flushed ears". Someone who
+// does have animal ears keeps the tag as written: there it may be the colour of the ears.
+const BEAST=/\b(?:animal|cat|fox|wolf|dog|rabbit|bunny|bear|mouse|tiger|lion|horse|cow|deer|sheep|goat|raccoon|squirrel|panda|dragon|bat|kemono)\s+ears?\b|\bkemonomimi\b|\banimal ear fluff\b|\b(?:cat|fox|wolf|dog|rabbit|bunny|tiger|lion)\s*(?:boy|girl)\b|\bfurry\b/i;
+export const blushEars=(value,around=value)=>BEAST.test(String(around??''))?String(value??''):String(value??'').replace(/\b(?:red|reddened|blushing) ears?\b/gi,'flushed ears');
 // Commas inside braces, brackets, parentheses or a weight span (1.2::a, b::) do not split.
 export function splitTags(value){
     const text=String(value??''),parts=[];let depth=0,weight=false,start=0;
@@ -70,7 +73,8 @@ export function compileScene(scene,config){
     // The camera field holds one shot size; another in the scene would pull the framing apart.
     const shot=SHOTS.find(name=>splitTags(camera).some(tag=>tagKey(tag)===name));
     const counts=[],rest=[],seen=new Set();
-    for(const tag of splitTags(spelled(scene.prompt))){
+    const everyone=[scene.prompt,...(scene.characters??[]).map(c=>c.prompt)].join(', ');
+    for(const tag of splitTags(blushEars(spelled(scene.prompt),everyone))){
         const key=tagKey(tag);
         if(seen.has(key))continue;seen.add(key);
         if(COUNT.test(key)){counts.push(tag);continue;}
@@ -79,7 +83,7 @@ export function compileScene(scene,config){
         if(shot&&SHOTS.includes(key)&&key!==shot)continue;
         rest.push(tag);
     }
-    const characters=(scene.characters??[]).map(c=>({...c,prompt:tidyCharacter(spelled(c.prompt))}));
+    const characters=(scene.characters??[]).map(c=>({...c,prompt:tidyCharacter(blushEars(c.prompt))}));
     const quality=config.quality?MODELS[config.model]?.quality??'':'';
     const prompt=[fittedCounts(counts,characters).join(', '),style,camera,rest.join(', '),quality,config.transparent?'transparent background, has alpha':''].filter(Boolean).join(', ');
     return{...scene,characters,prompt,negative:withoutConflicts([config.negative,scene.negative].filter(Boolean).join(', '),style),camera:'',finalPrompt:true};
