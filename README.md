@@ -4,7 +4,11 @@ SillyTavern 채팅에 NovelAI 삽화를 생성하고 삽입하는 확장입니�
 
 이 확장은 **깡통 커뮤니티에서 배포된 SillyTavern용 오토픽(AutoPic) 확장**을 참고하여 제작했습니다. 원작자의 허락을 받아 참고했으며, 오토픽 제작자에게 감사드립니다.
 
-버전 **0.6.26** · Node.js 20 이상 · SillyTavern 1.13.3 이상
+버전 **0.6.27** · Node.js 20 이상 · SillyTavern 1.13.3 이상
+
+0.6.27은 만화 페이지 · 세로 웹툰 · 웹툰 컷을 NovelAI에 보낼 때 연출 문장 한 줄을 함께 보냅니다: `expressive facial acting, natural body language, consistent geography and strong visual continuity between panels, cinematic composition, not every panel a facial close-up`. 전에는 팁으로만 적어 두고 직접 넣게 했던 문장입니다. 메인 프롬프트에 이미 넣어 두었다면 지워도 됩니다.
+
+서버 플러그인 교체는 필요 없습니다.
 
 0.6.26은 0.6.16에서 넣은 **웹툰다운 컷 구성** 지시를 뺍니다. 세로 웹툰과 웹툰 컷의 컷 배치가 0.6.15 때와 같아집니다. 말하는 칸마다 말풍선을 넣는 것과 대사를 씬북이 써넣는 것은 그대로입니다.
 

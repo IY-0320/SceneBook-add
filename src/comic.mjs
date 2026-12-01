@@ -159,7 +159,9 @@ export function compilePage(scene,config,{look=''}={}){
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
     const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${panel.text.replace(/[.,\s]+$/,'')}`).join('. ');
     const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
-    const prompt=[header(format,count),config.style,scene.prompt,layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
+    // Plain sentences V5 follows for how a page is acted and held together.
+    const direction='expressive facial acting, natural body language, consistent geography and strong visual continuity between panels, cinematic composition, not every panel a facial close-up';
+    const prompt=[header(format,count),config.style,scene.prompt,layoutSentence(page,format,cells),direction,panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{
         scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),config.style),finalPrompt:true,characters},
         config:{...config,useCoords:perPanel,...pageSize(format,page,config)},
