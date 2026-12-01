@@ -191,6 +191,28 @@ function fit(ctx,inside,text,font,largest,smallest){
     // A word too long for the bubble is broken wherever it has to be.
     return{...(attempt(smallest,[...text.replace(/\s+/g,' ').trim()].map(ch=>ch))??{size:smallest,lineHeight:smallest*1.24,lines:[text],top:cy-smallest*.62}),cx,loose:true};
 }
+// A plain oval bubble around the line, centred on the bubble it replaces and kept on the page.
+function ownBubble(ctx,box,inside,text,font,size,W,H){
+    ctx.font=`${font.weight} ${size}px ${font.family}`;
+    const measure=value=>ctx.measureText(value).width,tokens=words(text),lineHeight=size*1.24,widest=Math.max(...tokens.map(measure)),whole=measure(tokens.join(' '));
+    // The wrap whose block is nearest a comfortable oval, a little under twice as wide as high.
+    let best=null;
+    for(let limit=widest;limit<=whole+1;limit+=Math.max(4,size*.5)){
+        const lines=wrap(tokens,measure,()=>limit,12);if(!lines)continue;
+        const w=Math.max(...lines.map(measure)),h=lines.length*lineHeight,off=Math.abs(Math.log(w/h/1.8))+(w>W*.7?2:0);
+        if(!best||off<best.off)best={lines,w,h,off};
+    }
+    best??={lines:[text],w:whole,h:lineHeight};
+    const rx=Math.min(W/2-4,Math.max(best.w/2*1.42+size*.3,(box.x1-box.x0)/2+3)),ry=Math.min(H/2-4,Math.max(best.h/2*1.42+size*.3,(box.y1-box.y0)/2+3));
+    const cx=Math.min(W-rx-4,Math.max(rx+4,(box.x0+box.x1)/2)),cy=Math.min(H-ry-4,Math.max(ry+4,(box.y0+box.y1)/2));
+    const paper=inside?.paper??[255,255,255],dark=paper[0]*.299+paper[1]*.587+paper[2]*.114<110;
+    ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
+    ctx.fillStyle=`rgb(${paper.map(Math.round).join(',')})`;ctx.fill();ctx.lineWidth=Math.max(2,W*.0035);ctx.strokeStyle=dark?'#f4f4f4':'#141414';ctx.stroke();
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=dark?'#f4f4f4':'#141414';
+    for(const [k,line] of best.lines.entries())ctx.fillText(line,cx,cy-best.h/2+(k+.5)*lineHeight);
+    ctx.restore();
+    return{size,lines:best.lines.length,loose:false,redrawn:true};
+}
 export const DEFAULT_FONT={family:'"Nanum Gothic","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',weight:700};
 // Writes `lines[i]` into `bubbles[i]` on the canvas. Bubbles with no line are wiped and left empty.
 // Takes lettering off the artwork itself. What stands out from its surroundings inside the box is
@@ -338,11 +360,14 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
     const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
     const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest):null);
     // One page, one type size: the commonest fit, and smaller only where a bubble is tight.
-    const sizes=set.filter(Boolean).map(s=>s.size).sort((a,b)=>a-b),page=sizes.length?sizes[sizes.length>>1]:0;
+    const sizes=set.filter(s=>s&&!s.loose).map(s=>s.size).sort((a,b)=>a-b),page=sizes.length?sizes[sizes.length>>1]:Math.round(W*.03*scale);
     const done=[];
     ctx.textAlign='center';ctx.textBaseline='middle';
     for(const [i,inside] of insides.entries()){
-        let placed=set[i];if(!inside||!placed){done.push(null);continue;}
+        let placed=set[i];
+        // A bubble drawn too small for its line gets a bubble of the size the line needs, over the old one.
+        if(lines[i]?.trim()&&(!inside||placed?.loose)){done.push(ownBubble(ctx,bubbles[i],inside,lines[i],font,page,W,H));ctx.textAlign='center';ctx.textBaseline='middle';continue;}
+        if(!inside||!placed){done.push(null);continue;}
         if(placed.size>page)placed=fit(ctx,inside,lines[i],font,page,smallest);
         const dark=inside.paper[0]*.299+inside.paper[1]*.587+inside.paper[2]*.114<110;
         ctx.font=`${font.weight} ${placed.size}px ${font.family}`;ctx.fillStyle=dark?'#f4f4f4':'#141414';

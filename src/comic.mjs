@@ -1,5 +1,5 @@
 import { MODELS } from '../plugin/core.mjs';
-import { withoutConflicts } from './prompt-order.mjs';
+import { withoutConflicts, splitTags } from './prompt-order.mjs';
 
 // Multi-panel pages: one NovelAI picture laid out as a manga or comic page.
 // Only V5 reads the sentences that describe a page and its panels well enough,
@@ -52,10 +52,27 @@ function header(format,count){
     return `a ${n}-panel full color comic page, clean lineart, cel shading, clean panel borders with thin white gutters`;
 }
 // Tags that fight a page: a heavy UC removes multiple views, screentone and halftone.
-const CONFLICTS={all:['multiple views','split screen','comic','4koma','panel','panels','manga'],manga:['monochrome','greyscale','grayscale','screentone','halftone','limited palette']};
+const CONFLICTS={all:['multiple views','split screen','comic','comics','4koma','panel','panels','manga','toon','cartoon','webtoon','manhwa','manhua','comic strip','panel border','border','borders','frame','framed'],text:['text','texts','speech bubble','speech bubbles','thought bubble','dialogue','dialog','sound effects','sound effect','english text','korean text','japanese text','chinese text','text focus','caption','captions','lettering','letters','hangul'],manga:['monochrome','greyscale','grayscale','screentone','halftone','limited palette']};
+const bare=tag=>String(tag).toLowerCase().replace(/[{}\[\]()]/g,'').replace(/_/g,' ').trim();
+// What a page may not be told to avoid: being a comic at all, and, with bubbles on, any writing.
+const refused=(format,bubbles)=>new Set([...CONFLICTS.all,...(bubbles?CONFLICTS.text:[]),...(format==='manga'?CONFLICTS.manga:[])]);
+// The same tags asked against in a prompt, as a negative weight (-1::text ::), are taken out of it.
+function withoutRefusals(prompt,format,bubbles){
+    const drop=refused(format,bubbles);
+    return String(prompt??'').replace(/(-[\d.]+)::([\s\S]*?)::\s*,?/g,(all,weight,inner)=>{
+        const kept=inner.split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(bare(t)));
+        return kept.length===inner.split(',').filter(t=>t.trim()).length?all:kept.length?`${weight}::${kept.join(', ')}::, `:'';
+    }).replace(/\s*,(\s*,)+/g,',').replace(/ {2,}/g,' ').replace(/^[\s,]+|[\s,]+$/g,'');
+}
 function pageNegative(format,negative,bubbles){
-    const drop=new Set([...CONFLICTS.all,...(format==='manga'?CONFLICTS.manga:[])]);
-    const kept=String(negative??'').split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(t.toLowerCase()));
+    const drop=refused(format,bubbles);
+    // A weight span in the UC (1.3::text, logo::) loses only the tags that fight the page.
+    const kept=splitTags(negative).map(tag=>{
+        const span=tag.match(/^(-?[\d.]+::)([\s\S]*?)(::)?$/);
+        if(!span)return drop.has(bare(tag))?'':tag;
+        const inner=span[2].split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(bare(t)));
+        return inner.length?`${span[1]}${inner.join(', ')}::`:'';
+    }).filter(Boolean);
     const extra=['panel numbers','page number','watermark',...(bubbles?[]:['speech bubble','text','sound effects']),...(format==='manga'?[]:['monochrome','greyscale'])];
     return [...new Set([...kept,...extra])].join(', ');
 }
@@ -156,7 +173,7 @@ export function compilePage(scene,config,{look=''}={}){
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
     const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${panel.text.replace(/[.,\s]+$/,'')}`).join('. ');
     const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
-    const prompt=[header(format,count),config.style,scene.prompt,layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
+    const prompt=[header(format,count),withoutRefusals(config.style,format,config.speechBubbles),withoutRefusals(scene.prompt,format,config.speechBubbles),layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{
         scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),config.style),finalPrompt:true,characters},
         config:{...config,useCoords:perPanel,...pageSize(format,page,config)},
