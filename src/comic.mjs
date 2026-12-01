@@ -108,10 +108,7 @@ export function pageRules(config,format='text'){
     if(cutMode(config))return`${cutRules(config)}\n${pageRules({...config,pageFormat:'webtoon'},format)}`;
     const label={manga:'black and white manga page',comic:'full color comic page',webtoon:'vertical webtoon strip'}[kind];
     const fixed=pagePanels(config),counts=fixed?[fixed]:[2,3,4],count=fixed?`exactly ${fixed}`:'2 to 4';
-    // The words are set again after the picture is drawn, so a bubble can hold more than a few letters.
-    const bubbles=!config.speechBubbles?'No speech bubbles, captions, sound effects, numbers or other text anywhere.'
-        :config.bubbleLettering===false?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last). Never add other text.'
-        :'Dialogue: a panel in which someone speaks carries that person\'s bubble. One bubble a panel is the rule; a second person in the same panel may answer in a few words. Take the words from the reply in its original language: the line that carries the beat, one or two short sentences of about 30 characters; shorten a long line instead of dropping it, and never invent one. In a stretch full of talk most panels carry a bubble; leave a panel silent when a look, a touch or an action says more, and a quiet stretch may have none. End that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last). Never add other text.';
+    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last). Never add other text.':'No speech bubbles, captions, sound effects, numbers or other text anywhere.';
     const grids=counts.flatMap(n=>PAGE_GRIDS[n].map(([id,,desc])=>`${id} (${desc})`)).join('; ');
     const layout=kind==='webtoon'
         ?'Layout: panels stack in one column from top to bottom. Give each panel a height: short for a pause, a glance or a small reaction; medium; tall for the decisive beat, a full-body action or a wide view of the place. Never make every panel the same height.'
@@ -159,9 +156,7 @@ export function compilePage(scene,config,{look=''}={}){
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
     const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${panel.text.replace(/[.,\s]+$/,'')}`).join('. ');
     const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
-    // Plain sentences V5 follows for how a page is acted and held together.
-    const direction='expressive facial acting, natural body language, consistent geography and strong visual continuity between panels, cinematic composition, not every panel a facial close-up';
-    const prompt=[header(format,count),config.style,scene.prompt,layoutSentence(page,format,cells),direction,panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
+    const prompt=[header(format,count),config.style,scene.prompt,layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{
         scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),config.style),finalPrompt:true,characters},
         config:{...config,useCoords:perPanel,...pageSize(format,page,config)},
