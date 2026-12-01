@@ -602,3 +602,7 @@ details.ap2-group[open] { padding-bottom: 12px; }
 .ap2-bubble-spare { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--ap2-line); }
 .ap2-bubble-spare p { margin: 2px 0; }
 .ap2-bubble-effect { display: grid; gap: 8px; min-width: 0; }
+.ap2-mark-board { position: relative; margin-top: 10px; line-height: 0; }
+.ap2-mark-view { width: 100%; height: auto; border: 1px solid var(--ap2-line); border-radius: var(--ap2-r); }
+.ap2-mark-board.is-armed .ap2-mark-view { touch-action: none; cursor: crosshair; outline: 2px solid var(--ap2-fg); outline-offset: 1px; }
+.ap2-mark-band { position: absolute; border: 2px dashed #e5484d; background: rgba(229,72,77,.18); pointer-events: none; }

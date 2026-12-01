@@ -582,7 +582,7 @@ async function writeBubbles(job,boxes,texts,spare=[],marks=[],effects=[]){
     const url=await saveLettered(canvas);
     await dropLettered([job]);
     const box=({x0,y0,x1,y1})=>({x0,y0,x1,y1});
-    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
+    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
 }
 // A page that has just been drawn: find its bubbles and write the planned lines into them.
 // The picture is kept as drawn when anything here fails.
@@ -600,23 +600,24 @@ async function editBubbles(target,slot,job){
     const ensureCurrent=()=>{if(!current(target)||slot.deleted||!slot.versions.includes(job))throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
     ensureCurrent();if(!safeImagePath(job.url))throw new Error('그림을 찾을 수 없습니다.');
     const canvas=await pictureCanvas(job.url);let boxes=job.letters?.boxes,texts=job.letters?.texts??[],spare=job.letters?.spare??[],marks=job.letters?.marks,effects=job.letters?.effects??[];
-    // A picture lettered before sound effects were looked for is searched once more for them.
-    if(!boxes||!marks){
+    // A picture lettered before sound effects were looked for as they are now is searched once
+    // more; what it already has stays, and newly found places are added after them.
+    if(!boxes||!marks||job.letters?.scan!==2){
         const progress=progressNotice('말풍선과 효과음 찾는 중');let found;
         try{found=await findLettering(canvas);}finally{progress.close();}
-        marks=found.marks;
+        const apart=(a,b)=>Math.min(a.x1,b.x1)<=Math.max(a.x0,b.x0)||Math.min(a.y1,b.y1)<=Math.max(a.y0,b.y0);
+        marks=marks?[...marks,...found.marks.filter(mark=>marks.every(kept=>apart(kept,mark)))]:found.marks;
         if(!boxes){
             boxes=found.bubbles;
             ({texts,spare}=pairLines(boxes,pageLines(job.pageScene?.page),job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas.width,canvas.height));
         }
-        if(!boxes.length&&!marks.length){notice('이 그림에서 말풍선이나 효과음을 찾지 못했습니다.');return false;}
     }
     return new Promise(resolve=>{
         let saved=false;
-        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,onSave:async(next,sounds)=>{
+        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,onSave:async(next,sounds,places)=>{
             ensureCurrent();
             const before={lettered:job.lettered,letters:job.letters};
-            await writeBubbles(job,boxes,next,spare,marks,sounds);
+            await writeBubbles(job,boxes,next,spare,places,sounds);
             try{await saveMessage(target);}catch(error){await dropLettered([job]);Object.assign(job,before);if(!before.lettered)delete job.lettered;if(!before.letters)delete job.letters;throw error;}
             saved=true;scheduleRender();notice('말풍선과 효과음을 바꿨습니다.');
         }});
