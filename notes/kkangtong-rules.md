@@ -60,6 +60,14 @@
 - 격자는 `grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))`, 글자 크기는 `clamp()`.
 
 
+## 사진 넣기 (12-03 사용자 요청)
+
+- 배치: **짝수 장이라 한 줄이 꽉 차면 나란히**(`.sbp-pair`, 600px 이상에서 2열, 휴대폰은 아래로), 아니면 아래로 쭉(`.sbp-one`, 가운데), **많으면 옆으로 밀어 보기**(`.sbp-shots`: flex nowrap + `overflow-x:auto` + 스크롤바 숨김 + scroll-snap, 사진 폭 `min(220px,62vw)`, 위에 '옆으로 밀어 더 보기 →' 안내).
+- 화면 사진은 세로로 길어서 `height:auto`(잘라 내지 않음). 휴대폰 사진은 최대 300px 폭.
+- 주소: `https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/<이름>.webp` (공개 저장소 기본 브랜치). `width`/`height`/`loading="lazy"`/`alt`(무슨 화면인지) 꼭 넣기.
+- 찍기: `notes/post/shots.cjs` (Pixel 7 크기 412×860 ×2, PC 1100×760, 밝은 테마 'Paper Light', webp로 줄임).
+- 미리보기 스크린샷은 등장 효과를 꺼야 빈칸이 안 생김(`.sbp-reveal{animation:none}`).
+
 ## 업데이트 글꾸 (사용자가 기억해 두라고 함)
 
 - 파일: 원본 `notes/post/updates-src.html` → 완성본 `notes/post/kkangtong-updates.html`.

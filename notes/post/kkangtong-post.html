@@ -168,6 +168,30 @@ body{background:#f4f4f5;}
   background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);word-break:break-all;color:#e4e4e7;color:#e4e4e7 !important;}
 .sbp .sbp-dl .sbp-warn{margin-top:12px;font-size:.85em;color:#9a9aa6;color:#9a9aa6 !important;}
 
+/* ───── 화면 사진: 2장은 PC에서 나란히 · 휴대폰에서 아래로, 1장은 가운데, 여러 장은 옆으로 밀어 보기 ───── */
+.sbp .sbp-show{margin-top:22px;}
+.sbp .sbp-show .sbp-h3{margin:0 2px 2px;}
+.sbp .sbp-show .sbp-sub{font-size:.9em;margin:0 2px 12px;}
+.sbp .sbp-shot{margin:0;}
+.sbp .sbp-shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #e4e4e7;background:#ffffff;
+  box-shadow:0 10px 24px -16px rgba(0,0,0,.35);transition:transform .3s ease;}
+.sbp .sbp-shot:hover img{transform:scale(1.02);}
+.sbp .sbp-shot figcaption{font-size:.8em;text-align:center;margin-top:7px;color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-pair{display:grid;grid-template-columns:1fr;gap:16px;justify-items:center;}
+.sbp .sbp-pair .sbp-shot{width:100%;max-width:300px;}
+.sbp .sbp-pc .sbp-shot{max-width:none;}
+.sbp .sbp-one{display:grid;justify-items:center;}
+.sbp .sbp-one .sbp-shot{width:100%;max-width:300px;}
+.sbp .sbp-wide .sbp-shot{max-width:460px;}
+.sbp .sbp-hint{font-size:.78em;font-weight:600;text-align:right;margin:14px 2px 6px;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-shots{display:flex;flex-wrap:nowrap;gap:14px;overflow-x:auto;padding:4px 2px 12px;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.sbp .sbp-shots::-webkit-scrollbar{display:none;}
+.sbp .sbp-shots .sbp-shot{flex:none;width:min(220px,62vw);scroll-snap-align:start;}
+@media (min-width:600px){
+  .sbp .sbp-pair{grid-template-columns:1fr 1fr;align-items:start;}
+}
+
 @media (max-width:420px){
   .sbp .sbp-card{min-height:260px;}
   .sbp .sbp-notice{grid-template-columns:1fr;}
@@ -184,10 +208,11 @@ body{background:#f4f4f5;}
       <p class="sbp-lead" style="color:#c9c9cf;color:#c9c9cf !important;-webkit-text-fill-color:#c9c9cf !important;">원본 씬북 0.6.31에 편의 기능을 더한 개조판입니다.<br>삽화를 문단 사이에 넣고, 크게 보고, 갤러리에서 정리할 수 있습니다.</p>
       <div class="sbp-chips">
         <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">문단 사이 자동 배치</span>
-        <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">그림체 프리셋</span>
+        <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">프리셋 고르기 창</span>
         <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">확대 · 넘겨 보기</span>
         <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">갤러리 정리</span>
         <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">지시문 세트</span>
+        <span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">구역 접기 · 순서 바꾸기</span>
       </div>
     </div>
   </header>
@@ -224,17 +249,20 @@ body{background:#f4f4f5;}
     </article>
 
     <article class="sbp-card g2 sbp-reveal" tabindex="0">
-      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">✦</p><p class="sbp-ctitle" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">그림체 프리셋</p><p class="sbp-cdesc" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">저장해 둔 그림체를 바로 고르고 확인합니다.</p></div><span class="sbp-tap" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">눌러서 보기</span></div>
+      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">✦</p><p class="sbp-ctitle" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">프리셋 고르기 창</p><p class="sbp-cdesc" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">검색하고 ★ 즐겨찾기로 그림체를 바로 고릅니다.</p></div><span class="sbp-tap" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">눌러서 보기</span></div>
       <div class="sbp-inner">
-        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">02</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">프리셋으로 그림체를 빠르게 바꿉니다</h3>
+        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">02</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">프리셋을 찾고, 고르고, 정리합니다</h3>
         <ul class="sbp-list">
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">프리셋 이름이나 옆의 목록 아이콘을 누르면 고르기 창이 열립니다. 이름 · 프롬프트로 검색하고, ★를 누르면 즐겨찾기로 맨 위에 둡니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">프리셋은 개수 제한 없이 저장합니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">프리셋 · 백업은 ‘새로 저장’ 버튼과 ⋯ 메뉴(전체 보기 · 이전 설정 · 내보내기 · 가져오기), 줄마다 ⋮ 메뉴(적용 · 삭제)로 정리합니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">시작 탭의 프리셋 빠른 선택에서 바로 고르고, 적용 중인 프리셋에 표시가 붙습니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">재생성하면 지금 설정된 그림체로 다시 그립니다. 크기와 시드는 그대로입니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">그림 위 연필(그림 고치기)에서 고른 그림체와 프리셋은 앞으로 그릴 그림에도 그대로 적용됩니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">큰 그림 제목에 어떤 프리셋이 쓰였는지 보입니다.</li>
-          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">이미지에서 설정 읽기로 불러온 PNG를 파일 이름 그대로 프리셋으로 저장할 수 있습니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">이미지에서 설정 읽기로 불러온 PNG를 파일 이름 그대로 프리셋으로 저장할 수 있습니다. 투명 배경을 켜고 끄고(V5 모델), ‘프리셋 삭제’로 여러 개를 골라 지울 수도 있습니다.</li>
         </ul>
-        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">시작 탭 · 그림 고치기 · 이미지 읽기</span>
+        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">시작 탭 · 프리셋 · 백업 · 그림 고치기 · 이미지 읽기</span>
       </div>
     </article>
 
@@ -252,16 +280,16 @@ body{background:#f4f4f5;}
     </article>
 
     <article class="sbp-card g4 sbp-reveal" tabindex="0">
-      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">▦</p><p class="sbp-ctitle" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">갤러리 정리</p><p class="sbp-cdesc" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">필요 없는 그림을 골라서 지웁니다.</p></div><span class="sbp-tap" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">눌러서 보기</span></div>
+      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">▦</p><p class="sbp-ctitle" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">갤러리 정리</p><p class="sbp-cdesc" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">필요 없는 그림을 빼거나 지웁니다.</p></div><span class="sbp-tap" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">눌러서 보기</span></div>
       <div class="sbp-inner">
-        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">04</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">두 가지 방법으로 지웁니다</h3>
+        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">04</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">빼거나, 완전히 지웁니다</h3>
         <ul class="sbp-list">
-          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">실리에서만 삭제</b> · 갤러리에서만 숨깁니다. 그림 파일은 남습니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">갤러리에서 빼기</b> · 갤러리에만 숨깁니다. 채팅과 그림 파일은 그대로입니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">완전히 삭제</b> · 그림 파일까지 지웁니다. 되돌릴 수 없습니다.</li>
-          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">지울 그림을 눌러 체크 표시로 고릅니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">뺀 그림은 범위 칸의 ‘숨긴 그림’에서 모아 보고, 다시 보이게 할 수 있습니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">그림 형식 칸에서 삽화 · 웹툰 컷 · 만화만 골라 봅니다. 이 채팅 또는 전체 삽화와 함께 고를 수 있습니다.</li>
         </ul>
-        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">갤러리 → ⋯ → 삭제 · 그림 형식</span>
+        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">갤러리 → 범위 · 그림 형식 · 큰 그림 ⋯</span>
       </div>
     </article>
 
@@ -278,16 +306,20 @@ body{background:#f4f4f5;}
     </article>
 
     <article class="sbp-card g6 sbp-reveal" tabindex="0">
-      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">◎</p><p class="sbp-ctitle" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">작은 편의 기능</p><p class="sbp-cdesc" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">자주 쓰는 동작을 편하게 쓸 수 있습니다.</p></div><span class="sbp-tap" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">눌러서 보기</span></div>
+      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">◎</p><p class="sbp-ctitle" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">보기 편한 화면</p><p class="sbp-cdesc" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">접고, 끌어 옮기고, 한눈에 봅니다.</p></div><span class="sbp-tap" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">눌러서 보기</span></div>
       <div class="sbp-inner">
-        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">06</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">자주 쓰는 동작을 편하게</h3>
+        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">06</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">화면을 손에 맞게 씁니다</h3>
         <ul class="sbp-list">
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">구역 접기</b> · 굵은 제목 구역을 눌러 접고 펼칩니다. 접힌 구역은 제목 옆에 지금 값이 흐리게 보이고, 펼쳐 둔 구역은 다음에도 펼쳐져 있습니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">꾹 눌러 순서 바꾸기</b> · 메뉴 탭과 인물 카드를 꾹 누른 채 끌면 순서가 바뀝니다. 탭 순서는 기억되고, 인물 순서는 바로 저장됩니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">깔끔한 화면</b> · 메뉴 탭은 둥근 탭 한 줄로 놓이고 옆으로 밀어 봅니다. 갤러리 위쪽도 검색 칸과 범위 · 형식 칸 한 줄로 정리했습니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">씬북 선택창</b> · 휴대폰에서 선택 칸을 누르면 화면 가운데에 선택창이 뜨고, 고른 항목에 ✓가 붙습니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">휴대폰에서는 그림을 한 번 눌러야 수정·재생성 아이콘이 보입니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">갤러리에서 그림을 닫으면 보던 갤러리로 돌아갑니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">이미지에서 설정 읽기로 불러온 메인 · UC 프롬프트를 그 자리에서 고칠 수 있습니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">씬북+를 업데이트하면 페이지가 자동으로 새로고침됩니다.</li>
         </ul>
-        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">채팅 · 갤러리 · 확장 관리</span>
+        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">씬북 창 · 확장 칸 · 채팅 · 갤러리</span>
       </div>
     </article>
 
@@ -301,6 +333,18 @@ body{background:#f4f4f5;}
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">지시문 뒤에 붙는 출력 규칙도 직접 고칠 수 있고, 기본 규칙으로 언제든 돌아갑니다.</li>
         </ul>
         <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프롬프트 → AI 지시문 · 프롬프트 공유</span>
+      </div>
+    </article>
+
+    <article class="sbp-card g2 sbp-reveal" tabindex="0">
+      <div class="sbp-cover"><div><p class="sbp-icon" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">↻</p><p class="sbp-ctitle" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">다시 그릴 때 그림 형식</p><p class="sbp-cdesc" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">바꾼 형식으로 다시 그립니다.</p></div><span class="sbp-tap" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">눌러서 보기</span></div>
+      <div class="sbp-inner">
+        <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">08</p><h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">형식을 바꿔 다시 그립니다</h3>
+        <ul class="sbp-list">
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">그림 설정의 그림 형식(삽화 · 웹툰 컷 · 흑백 만화 · 컬러 만화 · 세로 웹툰)을 바꾸고 재생성하면 바꾼 형식으로 그립니다.</li>
+          <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">그림 고치기(연필)의 그림 형식 칸에서는 이 그림만 다른 형식으로 다시 그립니다.</li>
+        </ul>
+        <span class="sbp-where" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림 설정 · 그림 고치기(연필)</span>
       </div>
     </article>
 
@@ -318,6 +362,61 @@ body{background:#f4f4f5;}
     <div class="sbp-bar"><span style="color:#f4f4f5;color:#f4f4f5 !important;-webkit-text-fill-color:#f4f4f5 !important;">✎ 수정</span><span style="color:#f4f4f5;color:#f4f4f5 !important;-webkit-text-fill-color:#f4f4f5 !important;">↻ 재생성</span><span style="color:#f4f4f5;color:#f4f4f5 !important;-webkit-text-fill-color:#f4f4f5 !important;">⇩ 저장</span><span style="color:#f4f4f5;color:#f4f4f5 !important;-webkit-text-fill-color:#f4f4f5 !important;">⋯ 더 보기</span></div>
   </div>
   <p class="sbp-mute" style="text-align:center;font-size:.8em;margin-top:8px;color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">큰 그림 보기 화면 예시입니다. 제목 옆에 쓰인 그림체가 함께 보입니다.</p>
+
+  <div class="sbp-head sbp-reveal">
+    <div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">SCREENS</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">화면으로 보기</h2></div>
+    <p class="sbp-headnote" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">휴대폰과 PC에서 찍은 화면입니다</p>
+  </div>
+
+  <div class="sbp-show sbp-reveal">
+    <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">채팅 삽화와 큰 그림</h3>
+    <p class="sbp-sub" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">답변 문단 뒤에 삽화가 들어가고, 누르면 크게 봅니다.</p>
+    <div class="sbp-pair">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/chat.webp" width="412" height="860" loading="lazy" alt="채팅 답변 문단 뒤에 들어간 삽화 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">문단 뒤에 들어간 삽화</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/viewer.webp" width="412" height="860" loading="lazy" alt="큰 그림 보기 화면, 제목에 프리셋 이름 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">큰 그림 보기 · 제목에 프리셋 이름</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-show sbp-reveal">
+    <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">프리셋 고르기 창 · 프리셋 · 백업</h3>
+    <p class="sbp-sub" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">검색과 ★ 즐겨찾기로 고르고, 백업 메뉴에서 정리합니다.</p>
+    <div class="sbp-pair">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/picker.webp" width="412" height="860" loading="lazy" alt="프리셋 고르기 창, 검색 칸과 즐겨찾기 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프리셋 고르기 창</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/backup.webp" width="412" height="860" loading="lazy" alt="프리셋 · 백업 구역, 새로 저장 버튼과 즐겨찾기 목록 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프리셋 · 백업</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-show sbp-reveal">
+    <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">다시 그릴 때 그림 형식</h3>
+    <p class="sbp-sub" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림 고치기(연필)에서 이 그림만 다른 형식으로 다시 그립니다.</p>
+    <div class="sbp-one">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/pencil-format.webp" width="412" height="860" loading="lazy" alt="그림 고치기 창의 그림 형식 칸 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림 고치기 · 그림 형식 칸</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-show sbp-reveal">
+    <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">보기 편한 화면</h3>
+    <p class="sbp-sub" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">메뉴 탭은 꾹 누른 채 끌어 순서를 바꿉니다.</p>
+    <div class="sbp-one sbp-wide">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/drag-tab.webp" width="412" height="158" loading="lazy" alt="메뉴 탭 갤러리를 꾹 눌러 끄는 모습 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">탭을 꾹 눌러 끌기</figcaption></figure>
+    </div>
+    <p class="sbp-hint" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">옆으로 밀어 더 보기 →</p>
+    <div class="sbp-shots">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/fold.webp" width="412" height="512" loading="lazy" alt="구역이 접힌 시작 탭, 제목 옆에 지금 값 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">구역 접기</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/drag-people.webp" width="412" height="860" loading="lazy" alt="인물 카드를 꾹 눌러 끄는 모습 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">인물 카드 끌어 옮기기</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/select-sheet.webp" width="412" height="860" loading="lazy" alt="화면 가운데 뜬 씬북 선택창 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">씬북 선택창</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/gallery.webp" width="412" height="860" loading="lazy" alt="갤러리 위쪽 검색 칸과 범위 · 형식 칸 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">갤러리 위쪽 한 줄 정리</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-show sbp-reveal">
+    <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">PC 큰 창</h3>
+    <p class="sbp-sub" style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">PC에서도 같은 기능을 넓은 창에서 씁니다.</p>
+    <div class="sbp-pair sbp-pc">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/pc-studio.webp" width="1100" height="760" loading="lazy" alt="PC 씬북 창 시작 탭 (PC)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">시작 탭</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/pc-prompt.webp" width="1100" height="760" loading="lazy" alt="PC 씬북 창 프롬프트 탭, 접힌 구역 (PC)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프롬프트 탭 · 접힌 구역</figcaption></figure>
+    </div>
+  </div>
 
   <div class="sbp-head sbp-reveal">
     <div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">INSTALL</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">설치는 세 단계면 됩니다</h2></div>
@@ -339,9 +438,13 @@ body{background:#f4f4f5;}
     <details class="sbp-reveal" open=""><summary style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">재생성했는데 그림체가 그대로입니다</summary><div>
       <p class="sbp-ans" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">재생성은 지금 씬북 창에 설정된 그림체로 그립니다. 시작 탭의 <b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">프리셋 빠른 선택</b>이 ‘사용 안 함’이면 그 그림의 원래 그림체로 다시 그리니, 원하는 프리셋을 골라 주세요.</p></div></details>
     <details class="sbp-reveal" open=""><summary style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">원본 씬북으로 돌아갈 수 있나요?</summary><div>
-      <p class="sbp-ans" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">네. 씬북+를 끄고 원본 씬북을 켜면 됩니다. 설정과 삽화는 같은 곳에 저장되어 그대로 보입니다. 그림 위치가 원하는 대로 보이지 않으면 표시 탭에서 다시 골라 주세요.</p></div></details>
+      <p class="sbp-ans" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">네. 씬북+를 끄고 원본 씬북을 켜면 됩니다. 설정과 삽화는 같은 곳에 저장되어 그대로 보입니다. 그림 위치가 원하는 대로 보이지 않으면 표시 탭에서 다시 골라 주세요. <b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">주의</b> · 프리셋이 30개를 넘으면 원래 씬북으로 바꿀 때 프리셋 목록이 비워집니다. 바꾸기 전에 프리셋 · 백업의 내보내기로 꼭 백업해 두세요.</p></div></details>
     <details class="sbp-reveal" open=""><summary style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">원본 씬북이 업데이트되면 어떻게 되나요?</summary><div>
       <p class="sbp-ans" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">원본의 새 버전을 씬북+에 합친 뒤 씬북+ 버전을 올립니다. 확장 관리에서 씬북+를 업데이트하면 원본의 새 기능과 씬북+ 기능을 함께 받습니다.</p></div></details>
+    <details class="sbp-reveal" open=""><summary style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">설정 칸이 접혀 있어요</summary><div>
+      <p class="sbp-ans" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">굵은 제목 줄을 누르면 펼쳐집니다. 접힌 구역은 제목 옆에 지금 값이 흐리게 보이고, 펼쳐 둔 구역은 다음에 열 때도 펼쳐져 있습니다.</p></div></details>
+    <details class="sbp-reveal" open=""><summary style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">탭 순서를 바꾸고 싶어요</summary><div>
+      <p class="sbp-ans" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">메뉴 탭을 꾹 누른 채 원하는 자리로 끌어 놓으면 됩니다. PC에서는 마우스로 꾹 누른 채 끕니다. 탭 순서는 기억되고, 인물 탭의 인물 카드도 같은 방법으로 옮기면 바로 저장됩니다.</p></div></details>
   </div>
 
   <div class="sbp-head sbp-reveal">
