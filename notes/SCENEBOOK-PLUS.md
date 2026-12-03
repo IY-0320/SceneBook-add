@@ -53,8 +53,18 @@
   - **그림 형식 따르기**(`regen-format.mjs`, index.js `plusRedraw`): 재생성·같은 시드·채팅 재생성 버튼이 지금 그림 설정 형식을 따름(사진은 제외). 같으면 그대로, →삽화는 칸 정보 빼고 바로(웹툰 띠 크기면 설정 크기로), →만화·웹툰은 `analyze`로 그 장면 하나 다시 씀(AI 1번, 그릴 모델 기준, V5만). 연필 창 '그림 형식' 칸(그림체 프리셋 아래, 이 그림만).
   - **프리셋 · 백업 목록**(`backupPresetList`, 사용자 요청): 평소 ★ + 적용 중만, 검색은 전체, '전체 보기 (N개)'/'즐겨찾기만 보기'('프리셋 저장' 버튼 옆, studio.mjs `presetsAll`로 유지), 줄마다 ★ 버튼. 즐겨찾기가 바뀌면 `ap2-plus-favorites` 이벤트로 열린 목록을 다시 그림(탭 캐시 때문에 팝업에서 바꾼 ★가 안 보이던 것). 줄 이름은 `:scope > span`(★ 버튼 안에도 span 있음).
   - 확인 `st-plus-features.cjs <폴더> <NovelAI PNG>` (PNG는 tEXt Comment JSON으로 만들 수 있음). style·qe·merge·merge31은 팝업에 맞춰 `choose()` 도우미로 고침.
+- **12-03 2·3차 수정 (사용자 신고·요청, 버전 그대로 `0.6.31-add.1.2.0`, 커밋 993ef63·c2680fb)**:
+  - **채팅 삽화 연필·재생성 아이콘 40% 투명**(`chat-helpers.mjs` CSS `.ap2-figure .ap2-image-actions .ap2-button{opacity:.6}`).
+  - **큰 그림 한 번 톡 → 제목·아래 정보·확대 버튼 숨김/보임**(`zoom.mjs` `enableZoom(area,img,makeButton,onTap)`: 한 번 톡은 330ms 기다려 두 번 톡톡과 구분, `viewer.mjs`가 창에 `.ap2-plus-bare` 토글).
+  - **프리셋 빠른 선택·연필 프리셋은 그림체 항목만 적용**(`applyStylePreset`: STYLE_KEYS+transparent+look). 예전엔 프리셋 안 설정 통째로 덮어 표시·형식이 바뀌어 모든 그림이 글 끝으로 갔음.
+  - **문단 뒤(자동)+만화·웹툰**: 칸 형식 지시에 'quote 줄은 prompt 줄 바로 뒤' 안내(`auto-placement.mjs` `pageNote`, `placement-rules.mjs` [add]가 config 넘김). 그래야 그림이 AI가 고른 문단에 붙음.
+  - **연필에서 고른 형식 기억**: `slot.plusFormat`에 저장(고르자마자 저장), 채팅·큰 그림 재생성이 그 형식(`pickedFormat`). 사진은 그 그림 형식 그대로.
+  - **형식 바꿀 때 예전 지시 불러오기**: 같은 자리에 그 형식 예전 버전이 있으면(`latestOf`) 연필 창에서 형식을 바꾸는 순간 그 버전으로 연필 창을 다시 열어 채움(알림 '예전 ○○ 지시를 불러왔습니다…', 사용자 선택 '연필 창에 바로 채우기'). 재생성도 예전 버전이 있으면 AI 없이 그 장면을 씀.
+  - 칸 있는 그림→삽화도 AI로 다시 씀(칸에만 인물이 있어 그냥 빼면 이상한 그림). 웹툰 컷은 같은 형식 재생성 때 `cut:true`를 붙임.
+  - **갤러리를 원본 0.6.31 '고르기' 방식으로**(사용자 선택 '원본 고르기 방식 + 보강'): `gallery-ui.mjs`를 `upstream/main`에서 다시 만들고 [add]로 씬북+ 큰 그림·형식 칸·전체 선택 (N)·선택 해제·숨긴 기록 합치기·'파일 없음' 연결. ⋯ 메뉴는 새로고침·채팅 내보내기만. api `deleteImages`는 원본 함수(첫 줄 [add]가 씬북+ 파일 지우기).
+  - 사용자 질문 "갤러리에서 빼기 하면 챗에서도 빠져?" → **아니오.** 갤러리에서만 안 보이고 채팅·파일 그대로. 그래서 사용자가 씬북+ 예전 '삭제'(갤러리·채팅에서 빼고 파일은 남김)를 살려 달라고 함 → 9번 '다음 할 일'.
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
-- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.31'), 업데이트 기록 최신 상자는 버전 이름·날짜만 `0.6.31-add.1.2.0 · 2026. 12. 03`으로 바꿈. **12-03 새 기능은 노트에 아직 안 적음**(사용자가 요청하면 씀. 그때 메모: 숨긴 그림, 프리셋 고르기 팝업·검색·★·개수 제한 없음, 프리셋 · 백업은 ★만, 이미지 읽기 프리셋 삭제·투명 배경, 재생성·연필 그림 형식, 그리고 **'원본으로 돌아가면 30개 넘는 프리셋이 지워짐' 경고 강조**).
+- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.31'), 업데이트 기록 최신 상자는 버전 이름·날짜만 `0.6.31-add.1.2.0 · 2026. 12. 03`으로 바꿈. **12-03 새 기능은 노트에 아직 안 적음**(사용자가 요청하면 씀. 그때 메모: 숨긴 그림, 프리셋 고르기 팝업·검색·★·개수 제한 없음, 프리셋 · 백업은 ★만, 이미지 읽기 프리셋 삭제·투명 배경, 재생성·연필 그림 형식(고른 형식 기억·예전 지시 불러오기), 아이콘 반투명·큰 그림 톡 숨김, 프리셋은 그림체만 적용, 갤러리 고르기·전체 선택·선택 해제, 9번 '다음 할 일'로 바뀌는 것들, 그리고 **'원본으로 돌아가면 30개 넘는 프리셋이 지워짐' 경고 강조**).
   - 업데이트 기록 완성본은 `notes/post/kkangtong-updates.html`(본문과 따로 붙이는 블록). 0.6.5-add.1.2.0 때 둘 다 사용자에게 줬음.
 - **다음에 할 수 있는 것**: 9번 참고.
 
@@ -67,7 +77,7 @@
 - **병합 원칙 (사용자 결정, 0.6.2 병합 때):** 원본 0.5.4가 씬북+ 기능 거의 전부를 원본 방식으로 넣었음. **겹치는 기능은 씬북+ 코드를 쓰고, 원본에서는 새 기능만 가져온다.**
   - 처음엔 원본 방식으로 바꾼 0.6.2-add.1을 올렸다가 사용자가 되돌리라고 해서 0.6.2-add.2로 다시 만듦. add.1을 설치했던 사람을 위해 `src/addon/migrate.mjs`가 원본 자리(`galleryHidden`, `analysisLength`)의 값을 씬북+ 자리로 되돌림.
   - 원본에서 가져온 새 기능: 만화 페이지·웹툰 컷(comic.mjs), 답변 후 보조 모델(planSource 'separate'), 다른 탭 생성(persistChat), 구도 순서·시점 교정(viewpoint.mjs), 프롬프트 순서(prompt-order.mjs), 지시문 정리, 최대 응답 길이 안내.
-  - 원본의 겹치는 구현은 지우지 않고 연결만 씬북+ 쪽으로 바꿈(병합이 쉽도록): `src/viewer.mjs`(안 씀), `presets.mjs`의 activePreset(원본 enqueue의 프리셋 기록에만), `analysis-reply.mjs`(안 씀), 원본 `chooseVersion`·`revealTools`·`deleteImages`·`hideFromGallery`·`reloadAfterSceneBookUpdate`(안 씀), 표시 탭의 '터치 화면의 그림 위 버튼'(숨김).
+  - 원본의 겹치는 구현은 지우지 않고 연결만 씬북+ 쪽으로 바꿈(병합이 쉽도록): `src/viewer.mjs`(안 씀), `presets.mjs`의 activePreset(원본 enqueue의 프리셋 기록에만), `analysis-reply.mjs`(안 씀), 원본 `chooseVersion`·`revealTools`·`reloadAfterSceneBookUpdate`(안 씀). (`deleteImages`·`hideFromGallery`는 12-03부터 갤러리 고르기가 씀: `deleteImages` 첫 줄 [add]가 씬북+ 파일 지우기), 표시 탭의 '터치 화면의 그림 위 버튼'(숨김).
   - 웹툰 컷은 내부적으로 placement 'auto'를 씀 → 컷일 때는 원본 지시문(CUT_ORDER)을 그대로, 그 밖의 'auto'는 씬북+ 지시문(`placement-rules.mjs`의 [add] 줄).
 - **왜 애드온/스크립트가 아니라 개조판인가:** 원본 index.js는 아무것도 export하지 않아 바깥에서 핵심 동작(문단 자동 배치, 재생성 그림체 등)을 바꿀 수 없음. 그래서 원본 전체 + 추가 코드 구조로 만들고, 원본 업데이트는 git 병합으로 따라감.
 - **원본과 동시에 켜면 안 됨.** 같은 저장 키(`autopic2`), 같은 명령어(`/scenebook`, `/scenegen`), 같은 화면 요소를 씀. 대신 설정·프리셋·삽화가 그대로 이어짐.
@@ -76,7 +86,7 @@
 ## 2. 코드 구조 원칙
 
 - 추가 기능 코드는 **`src/addon/`** 에 모으고, 원본 파일에는 **`[add]` 표시가 붙은 짧은 연결 줄만** 넣음.
-- 원본 파일 중 연결 줄이 있는 곳: `index.js`, `src/context.mjs`, `src/placement-rules.mjs`, `src/editor.mjs`, `src/studio.mjs`, `src/gallery-ui.mjs`(씬북+ 0.5.3판 + 원본 0.5.6·0.6.2 수정), `src/notifications.mjs`, `src/quick-edit.mjs`, `src/import-ui.mjs`, `src/prompt-ui.mjs`, `src/injection.mjs`, `src/prompts.mjs`, `style.css`(탭 버튼 한 줄), `manifest.json`, `README.md`(맨 위 안내 두 줄).
+- 원본 파일 중 연결 줄이 있는 곳: `index.js`, `src/context.mjs`, `src/placement-rules.mjs`, `src/editor.mjs`, `src/studio.mjs`, `src/gallery-ui.mjs`(12-03부터 원본 0.6.31판 + [add] 줄: 큰 그림·형식 칸·전체 선택·선택 해제·숨긴 기록 합치기), `src/notifications.mjs`, `src/quick-edit.mjs`, `src/import-ui.mjs`, `src/prompt-ui.mjs`, `src/injection.mjs`, `src/prompts.mjs`, `style.css`(탭 버튼 한 줄), `manifest.json`, `README.md`(맨 위 안내 두 줄).
 - **`style.css`는 되도록 건드리지 않음** (원본이 자주 고치는 파일). 예외: 탭 버튼 `transition:none` [add] 한 줄. 씬북+ 전용 CSS는 addon 모듈에서 `<style>`로 넣음(`chat-helpers.mjs`, `import-preset.mjs` 등).
 - 원본 설정 정리 함수(`cleanSettings`)는 DEFAULTS에 없는 키를 지움 → 씬북+ 전용 값은 `extensionSettings`의 별도 키에 저장:
   - `autopic2_hidden_jobs` (갤러리에서 숨긴 그림), `autopic2_analysis_length` (분석 답 길이)
@@ -90,19 +100,19 @@
 |---|---|
 | `host.mjs` | 원본 index.js의 함수(settings, saveSettings, scheduleRender, notice, KEY, safeImagePath)를 addon에서 쓰기 위한 연결점. `initialize()`에서 `connect()` |
 | `info.mjs` | 화면 이름 `씬북+`, 버전 `${CLIENT_VERSION}-add.1.2.0` |
-| `viewer.mjs` | 큰 그림 보기(원본 openViewer와 같은 모양으로 부름). 예전엔 ui.mjs의 viewer를 고쳐 썼으나 원본이 viewer를 src/viewer.mjs로 옮겨서 addon으로 가져옴 |
+| `viewer.mjs` | 큰 그림 보기(원본 openViewer와 같은 모양으로 부름). 한 번 톡이면 `.ap2-plus-bare`로 정보·버튼 숨김. 예전엔 ui.mjs의 viewer를 고쳐 썼으나 원본이 viewer를 src/viewer.mjs로 옮겨서 addon으로 가져옴 |
 | `migrate.mjs` | 0.6.2-add.1이 원본 자리로 옮긴 갤러리 숨김·분석 답 길이를 씬북+ 자리로 되돌림 |
-| `auto-placement.mjs` | 문단 뒤(자동): `autoPosition`(인용문→문단번호→2-gram 유사도), AI 지시 규칙, 번역 화면용 `anchorByOrder`(문단 수가 같을 때만) |
-| `style-presets.mjs` | 프리셋 빠른 선택(시작 탭, '고르기' → 팝업), 적용 중 표시, `restyle`(재생성은 지금 그림체 설정, '사용 안 함'이면 그림 원래 그림체), `pinQuickStyle`(연필에서 고른 그림체 고정), 그림 고치기의 프리셋 칸, 최종 확인의 확인용 표시, 큰 그림 제목용 `styleName` |
-| `gallery-delete.mjs` | 갤러리 삭제(실리에서만 숨기기 / 이미지 파일까지 완전 삭제, 모든 스와이프 기록 정리, 채팅 바뀌면 손대지 않음), 완전 삭제 기록(`rememberRemoved`), 숨긴 그림 되살리기(`restoreHidden`) |
+| `auto-placement.mjs` | 문단 뒤(자동): `autoPosition`(인용문→문단번호→2-gram 유사도), AI 지시 규칙(`autoPlacementRule(format,inlineRule,config)`), 칸 형식이면 quote 줄 안내 `pageNote`, 번역 화면용 `anchorByOrder`(문단 수가 같을 때만) |
+| `style-presets.mjs` | 프리셋 빠른 선택(시작 탭, '고르기' → 팝업, `applyStylePreset`은 그림체 항목만), 적용 중 표시, `restyle`(재생성은 지금 그림체 설정, '사용 안 함'이면 그림 원래 그림체), `pinQuickStyle`(연필에서 고른 그림체 고정), 그림 고치기의 프리셋 칸, 최종 확인의 확인용 표시, 큰 그림 제목용 `styleName` |
+| `gallery-delete.mjs` | 갤러리 삭제(실리에서만 숨기기 / 이미지 파일까지 완전 삭제, 모든 스와이프 기록 정리, 채팅 바뀌면 손대지 않음), 완전 삭제 기록(`rememberRemoved`), 숨긴 그림 되살리기(`restoreHidden`). 12-03부터 갤러리는 원본 고르기: 완전 삭제는 원본 `deleteImages` → `deleteIllustrationImages(jobs,true)`, 다시 보이기는 `restoreHidden`도 부름, 숨긴 목록은 `deletedJobs`·`removedFiles` |
 | `viewer-swipe.mjs` | 큰 그림 좌우 넘기기·←/→ 키, 끝에서 처음으로 순환, 확대 중엔 넘기지 않음 |
-| `zoom.mjs` | 큰 그림 확대(두 손가락·두 번 톡톡·휠·더블클릭·끌기·버튼·+/−/0 키) |
-| `chat-helpers.mjs` | 씬북+ CSS, 터치 화면에서 도구 아이콘 탭해야 보이기, 버전 ‹ › 바로 넘기기 + 자체 저장 큐 |
+| `zoom.mjs` | 큰 그림 확대(두 손가락·두 번 톡톡·휠·더블클릭·끌기·버튼·+/−/0 키), 한 번 톡 `onTap`(330ms 기다려 두 번 톡톡과 구분) |
+| `chat-helpers.mjs` | 씬북+ CSS(삽화 아이콘 opacity .6), 터치 화면에서 도구 아이콘 탭해야 보이기, 버전 ‹ › 바로 넘기기 + 자체 저장 큐 |
 | `analysis-response.mjs` | AI가 장면 쓰기 응답 읽기 보강(설명 문장·`<think>`·코드블록 섞여도), 분석 답 길이 설정(자동/직접 입력) |
 | `update-reload.mjs` | manifest `hooks.update`로 업데이트 뒤 자동 새로고침(답변 받는 중엔 대기, 입력창에 글 있으면 안 함) |
 | `import-preset.mjs` | 이미지 읽기의 '프리셋 빠른 저장' 버튼과 예/아니오 창, '프리셋 삭제'(팝업 여러 개 골라 삭제), 읽은 뒤 '투명 배경' 스위치(V5만) |
 | `preset-picker.mjs` | 프리셋 고르기 팝업(검색·★·여러 개 고르기 모드), '이름 + 고르기' 칸(`presetChooser`), ★ 기록, 프리셋 · 백업 목록(`backupPresetList`: 평소 ★·적용 중만, 검색·전체 보기, ★ 바뀌면 `ap2-plus-favorites` 이벤트로 다시 그림) |
-| `regen-format.mjs` | 재생성·같은 시드·연필이 그림 형식을 따르게(`formatScenes`: 같으면 그대로, →삽화는 바로, →만화·웹툰은 `analyze`로 장면 다시 쓰기 AI 1번), 연필 창 '그림 형식' 칸 |
+| `regen-format.mjs` | 재생성·같은 시드·연필이 그림 형식을 따르게. `formatScenes`: 같으면 그대로(웹툰 컷은 `cut:true`) → 이미 맞으면(`fits`) 그대로 → 같은 자리 예전 버전(`latestOf`)이 있으면 그 장면(AI 0번) → 칸→삽화·→만화·웹툰은 `analyze`로 다시 쓰기(AI 1번). `pickedFormat`(연필에서 고른 `slot.plusFormat` 먼저), `sceneOf`, 연필 창 '그림 형식' 칸 `formatField({initial,onPick})` |
 | `gallery-format.mjs` | 갤러리 '그림 형식' 칸, 그림 형식 기록·짐작 |
 | `output-rules.mjs` · `output-rules-store.mjs` | 지시문 편집 창의 출력 규칙 고치기(칸·기본 규칙으로), 저장소(원본 injection/prompts가 읽음) |
 | `prompt-presets.mjs` | 저장한 지시문(지시문 편집 창 탭마다) · 지시문 세트(프롬프트 탭 'AI 지시문 · 프롬프트 공유' 칸) |
@@ -116,7 +126,7 @@
 4. **갤러리 고르기·삭제 (12-03부터 원본 0.6.31 '고르기' 방식):** 고르기 → 이 쪽 모두 / 전체 선택(걸러진 모든 쪽, 씬북+) / 선택 해제(씬북+) → 갤러리에서 빼기 · 완전히 삭제. 숨긴 그림은 원본 `galleryHidden` + 씬북+ `autopic2_hidden_jobs`를 합쳐 보이고, 다시 보이기는 둘 다에서 뺌. 파일까지 지운 그림(`autopic2_deleted_files`)은 숨긴 그림에 안 나옴. 완전 삭제는 원본 `deleteImages` → 씬북+ `deleteIllustrationImages`. 고른 그림엔 체크 표시만(테두리 없음).
 5. **AI 장면 쓰기:** 그림 설정 → 수동 분석 → 분석 답 길이(자동/직접 입력). 빈 답이면 안내.
 11. **프리셋 고르기 팝업:** 시작 탭·맨 위 프리셋 칸·그림 고치기에서 '고르기' → 검색·★ 즐겨찾기. 프리셋 개수 제한 없음. 프리셋 · 백업은 평소 ★만, 검색·전체 보기, 줄마다 ★.
-12. **이미지 읽기 프리셋 삭제·투명 배경**, 13. **갤러리 숨긴 그림**(범위 칸 '숨긴 그림' → 갤러리에 다시 보이기), 14. **그림 형식 따르기**(그림 설정 형식을 바꾸고 재생성하면 그 형식으로, 연필 창 '그림 형식' 칸은 그 그림만, 고른 형식은 `slot.plusFormat`에 남아 그 자리 재생성도 그 형식. 형식이 바뀌면 AI 요청 1번(칸 있는 그림→삽화도 AI로 다시 씀)). 형식 칸을 바꾸면 그 자리의 같은 형식 예전 버전 지시를 연필 창에 다시 열어 채움(`latestOf`, AI 0번), 재생성도 예전 버전이 있으면 그 지시를 씀. 15. **큰 그림 한 번 톡 → 정보·버튼 숨김/보임**(zoom.mjs `onTap`, 두 번 톡톡과 구분하려 330ms 기다림), 16. **채팅 삽화 아이콘 반투명**(opacity .6).
+12. **이미지 읽기 프리셋 삭제·투명 배경**, 13. **갤러리 숨긴 그림**(범위 칸 '숨긴 그림' → 고르기 → 다시 보이기 또는 큰 그림 더 보기 → 갤러리에 다시 보이기, 4번과 같은 기록), 14. **그림 형식 따르기**(그림 설정 형식을 바꾸고 재생성하면 그 형식으로, 연필 창 '그림 형식' 칸은 그 그림만, 고른 형식은 `slot.plusFormat`에 남아 그 자리 재생성도 그 형식. 형식이 바뀌면 AI 요청 1번(칸 있는 그림→삽화도 AI로 다시 씀)). 형식 칸을 바꾸면 그 자리의 같은 형식 예전 버전 지시를 연필 창에 다시 열어 채움(`latestOf`, AI 0번), 재생성도 예전 버전이 있으면 그 지시를 씀. 15. **큰 그림 한 번 톡 → 정보·버튼 숨김/보임**(zoom.mjs `onTap`, 두 번 톡톡과 구분하려 330ms 기다림), 16. **채팅 삽화 아이콘 반투명**(opacity .6).
 6. **편의:** 터치 화면 도구 아이콘, 갤러리 닫아도 확장 칸 유지, 버전 ‹ › 바로 넘기기, 업데이트 뒤 자동 새로고침, 삽화 위 아이콘 흰색 고정.
 
 ### 원본 0.6.2와 다른 점 (11-27에 사용자에게 설명한 내용 — 내부 참고용, 글꾸에는 비교하는 말 쓰지 않기)
@@ -243,6 +253,14 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
 - 터묵스가 업데이트 중 꺼지면 로그 받아서 원인 확인.
 - 원본 씬북이 새로 나오면: 병합(1번 원칙) + 테스트 + 사용자 확인 뒤 버전 올리기 + 깡통 글 2개 갱신.
 - '전체 삽화'를 서버 최근 100개보다 많이 보이게 하려면 서버 플러그인(`server-plugin/autopic2/service.mjs` list의 100)을 바꾸고 사용자가 플러그인 교체·재시작해야 함 — 제안만 해 둔 상태(사용자 답 없음).
-- 사용자 기기에서 확장 관리 창이 `v0.6.5-add.1.2.0`으로 보인다고 함(12-03) → 새로고침·씬북 창 제목 확인을 안내함, 답 대기.
+- (끝남) 사용자 기기 확장 관리 창 버전 표시 질문(12-03): 새로고침하면 맞게 보인다고 안내함(4번 교훈).
+- **다음 할 일 (12-03 사용자 요청, 계획 승인됨 — 이 순서로 이어서 할 것)**. 사용자 선택은 굵게.
+  1. **갤러리 '삭제' 살리기**: 갤러리·지금 채팅(다른 스와이프 기록 포함)에서 빼고 파일은 남김. `gallery-delete.mjs`에 `hideEverywhere(jobs)` = 기존 `rememberDeleted` + `removeFromCurrentChat`(파일 요청 없음, 채팅이 바뀌면 손대지 않음). `index.js` api에 연결, `gallery-ui.mjs` [add]로 고르기 줄·큰 그림 더 보기에 '삭제' + 씬북 확인창("갤러리와 지금 채팅에서 뺍니다. 이미지 파일은 남아 '숨긴 그림'에서 다시 보이게 할 수 있습니다."). 세 가지: 갤러리에서 빼기(갤러리만) / 삭제(갤러리·채팅, 파일 남김) / 완전히 삭제(파일까지).
+  2. **갤러리 위쪽 정리 — '아이콘 줄 + 한 줄 칩'**: 새 `src/addon/tidy.mjs` CSS. 1줄 검색 + 고르기(아이콘, `aria-pressed`) + ⋯(아이콘), 2줄 범위·형식 반반, 인물 칩 한 줄 옆으로 밀기(고른 칩으로 스크롤). 고르기 줄: 'N장 고름' + 원본 `actionMenu` '선택 ▾'(이 쪽 모두 / 전체 선택 (N) / 선택 해제) + 짧은 버튼 빼기(숨긴 보기에선 다시 보이기)·삭제·완전 삭제.
+  3. **그림체 칩 — '한 줄로 옆으로 밀기'**: 프롬프트 탭 `.ap2-chips[aria-label="그림체"]`와 인물 칩, 휴대폰 폭(≤650px)만 한 줄 + 고른 칩으로 스크롤. PC는 여러 줄 그대로. 원본 `studio.mjs`는 안 건드림.
+  4. **프리셋 빠른 선택 '고르기'를 아이콘만 이름 옆에**(`preset-picker.mjs` `presetChooser`): `fa-list` 아이콘, `aria-label="프리셋 고르기"`, nowrap·말줄임, 이름 눌러도 팝업. PC(1100px)·Pixel 7 스크린샷으로 나란히 보이는지 사용자에게 보여 줄 것(사용자가 PC 모습을 물음).
+  5. **프리셋 팝업 아래 흰 빈칸(휴대폰)**: 목록 `max-height:60vh` 때문 → `.ap2-plus-picker .ap2-plus-picker-list{flex:1 1 auto;min-height:0;max-height:none}`(휴대폰).
+  6. **씬북 디자인 선택창 — '씬북 안 모든 선택 칸'**: 새 `src/addon/select-sheet.mjs`(`initChatHelpers`에서 켬). 터치(`pointer: coarse`)에서 `.ap2-dialog`·`#ap2-settings` 안 `<select>`를 누르면 폰 기본 창 대신 씬북 아래 시트(`modal` + `ap2-compact`): 제목=칸 이름, 고른 항목 ✓, disabled 흐리게, optgroup 작은 제목. 고르면 value 설정 + `input`·`change`(bubbles). `multiple` 제외, PC는 기본 그대로.
+  - 확인: 새 `st-tidy.cjs`(시트로 고르기·저장, 칩 한 줄, 이름·아이콘 top 같음, 팝업 목록이 아래까지), `st-gallery-pick.cjs`(선택 메뉴·삭제: 채팅에서 빠지고 파일 요청 0번·숨긴 그림에 보임), 기존 테스트(테스트의 '고르기' 글자 선택자는 aria-label로). `ADD.md`·이 파일 고침. 깡통 노트는 손대지 않음, 버전 그대로.
 - 깡통 업데이트 노트: 사용자가 요청하면 씀(0번 메모).
 - 저장소 기본 브랜치가 `claude/scenebook-extension-features-jxvwlo` 하나뿐 → 필요하면 `main`으로 정리하는 것 제안해 둠(사용자 결정 대기).
