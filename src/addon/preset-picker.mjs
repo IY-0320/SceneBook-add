@@ -118,7 +118,7 @@ export function presetChooser({label='프리셋',presets=[],current=-1,noneText=
 // '전체 보기'를 누르면 나머지도 펼칩니다. 각 줄의 ★로 즐겨찾기를 켜고 끕니다.
 // box: 목록을 넣을 칸, presets: 프리셋 목록, active: 적용 중 번호(-1 없음),
 // actions(preset, index): 줄 오른쪽 버튼들(적용·삭제), showAll/setShowAll: 펼친 상태(탭을 다시 그려도 유지)
-const BACKUP_CSS='.ap2-plus-backup-star{flex:none}.ap2-plus-backup-star i{opacity:.35}.ap2-plus-backup-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}.ap2-plus-backup-more{align-self:flex-start;margin-top:4px}';
+const BACKUP_CSS='.ap2-plus-backup-star{flex:none}.ap2-plus-backup-star i{opacity:.35}.ap2-plus-backup-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}.ap2-plus-backup-bar{margin:0 0 12px}';
 export function backupPresetList({box,presets=[],active=-1,actions,showAll=false,setShowAll=()=>{}}){
     addStyle();
     if(!document.getElementById('ap2-plus-backup-css')){const style=document.createElement('style');style.id='ap2-plus-backup-css';style.textContent=BACKUP_CSS;document.head.append(style);}
@@ -126,7 +126,10 @@ export function backupPresetList({box,presets=[],active=-1,actions,showAll=false
     let all=showAll;
     const search=el('input','ap2-plus-picker-search');search.type='search';search.placeholder='프리셋 검색 (전체에서 찾기)';search.setAttribute('aria-label','프리셋 검색');
     const list=el('div','ap2-plus-backup-list'),more=button('',()=>{all=!all;setShowAll(all);render();},false,'fa-list');more.classList.add('ap2-plus-backup-more');
-    box.append(search,list,more);
+    // '전체 보기' 버튼은 바로 위 '프리셋 저장' 버튼 옆에 둡니다(같은 줄로 묶음).
+    const save=box.lastElementChild;
+    if(save?.tagName==='BUTTON'){const line=el('div','ap2-actions ap2-plus-backup-bar');save.replaceWith(line);line.append(save,more);box.append(search,list);}
+    else box.append(search,list,more);
     function render(){
         const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();list.replaceChildren();
         const shown=orderedPresets(presets).filter(({preset,index})=>query?matchesQuery(preset,query):all||fav.has(preset.name)||index===active);
