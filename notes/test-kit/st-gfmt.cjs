@@ -23,7 +23,7 @@ const {chromium}=require('playwright');
  await d.locator('.ap2-nav .ap2-nav-item',{hasText:'갤러리'}).first().click();await p.waitForTimeout(1200);
  const g=d.locator('.ap2-page:not([hidden])');
  const scope=g.locator('select[aria-label="갤러리 범위"]'),fmt=g.locator('select[aria-label="그림 형식"]');
- const count=async()=>(await g.locator('.ap2-gallery-people + .ap2-muted').textContent());
+ const count=async()=>(await g.locator('.ap2-gallery-people ~ p.ap2-muted').textContent());
  console.log('형식 선택지',JSON.stringify(await fmt.locator('option').allTextContents()));
  for(const sc of ['done','chat'])for(const f of ['all','single','cuts','manga','comic','webtoon']){await scope.selectOption(sc);await fmt.selectOption(f);await p.waitForTimeout(250);console.log(sc,f,'→',await count());}
  await scope.selectOption('chat');await fmt.selectOption('cuts');await p.waitForTimeout(300);

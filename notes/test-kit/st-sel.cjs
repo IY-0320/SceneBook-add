@@ -14,10 +14,9 @@ const {chromium,devices}=require('playwright');
  await p.tap('#extensions-settings-button .drawer-toggle');await p.waitForTimeout(600);
  const host=p.locator('#ap2-settings');await host.locator('.inline-drawer-toggle').first().tap();await p.waitForTimeout(800);
  await host.getByRole('tab',{name:'갤러리'}).tap();await p.waitForTimeout(1500);
- await host.locator('.ap2-gallery-toolbar .ap2-action-menu > button').tap();await host.locator('.ap2-action-panel').getByRole('button',{name:'삭제'}).tap();
- await host.getByRole('button',{name:'실리에서만 삭제'}).tap();await p.waitForTimeout(300);
+ await host.getByRole('button',{name:'고르기'}).tap();await p.waitForTimeout(300); // 원본 고르기 방식
  const cards=host.locator('.ap2-gallery-item');
  await cards.nth(0).tap();await p.waitForTimeout(200);await cards.nth(1).tap();await p.waitForTimeout(300);
- console.log('cards',JSON.stringify(await cards.evaluateAll(cs=>cs.map(c=>{const s=getComputedStyle(c);return{frame:!!c.querySelector('.ap2-pick-frame'),frameBorder:c.querySelector('.ap2-pick-frame')?getComputedStyle(c.querySelector('.ap2-pick-frame')).borderTopWidth:'',focus:c===document.activeElement,mark:!!c.querySelector('.ap2-pick-mark')};}))));
+ console.log('cards',JSON.stringify(await cards.evaluateAll(cs=>cs.map(c=>{const s=getComputedStyle(c),t=c.querySelector('.ap2-gallery-check');return{chosen:c.getAttribute('aria-pressed'),border:s.borderTopWidth+' '+s.outlineStyle,check:t?getComputedStyle(t).display:''};}))));
  await host.locator('.ap2-gallery').screenshot({path:process.argv[2]+'-gal.png'});
  await b.close();})();

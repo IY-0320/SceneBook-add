@@ -21,6 +21,26 @@ export function wantedFormat(config){
     if(!pagesAllowed(config))return'single';
     return PAGE_FORMATS.some(([id])=>id===config?.pageFormat)?config.pageFormat:'single';
 }
+// 그 그림을 그린 장면(연필 창에 채우는 것과 같은 것)
+export const sceneOf=job=>job?.pageScene??job?.plainScene??job?.scene;
+// 같은 자리 버전 중 그 형식으로 그린 가장 최근 그림 (except는 빼고)
+export function latestOf(slot,format,except=null){
+    return[...(slot?.versions??[])].reverse().find(v=>v!==except&&v?.id!==except?.id&&jobFormat(v)===format&&sceneOf(v))??null;
+}
+// 장면이 이미 그 형식인지: 삽화는 칸이 없고, 만화·웹툰은 칸이 있고 종류가 같음 (웹툰 컷은 세로 웹툰 칸)
+function fits(scene,want){
+    const panels=scene?.page?.panels?.length;
+    if(want==='single')return!panels;
+    if(!panels)return false;
+    return want==='cuts'?(scene.pageFormat??'webtoon')==='webtoon':scene.pageFormat===want;
+}
+function asFormat(scene,want){
+    const copy=structuredClone(scene);
+    if(want==='single')return plain(copy);
+    copy.pageFormat=want==='cuts'?'webtoon':want;
+    if(want==='cuts')copy.cut=true;else delete copy.cut;
+    return copy;
+}
 // 장면에서 만화 칸 정보를 뺀 보통 장면
 function plain(scene){
     const copy=structuredClone(scene);
@@ -31,15 +51,21 @@ function plain(scene){
 // 다시 그릴 장면과, 그릴 설정에 더할 값.
 // job: 원래 그림, scene: 그릴 장면(재생성은 원래 장면, 연필은 고친 장면), want: 원하는 형식,
 // target: capture() 결과, render: 그릴 설정, analyze: 원본 analyze, notice: 알림
-export async function formatScenes({job,scene,want,target,render,analyze,notice,settings}){
+export async function formatScenes({job,scene,want,target,render,analyze,notice,settings,slot=null}){
     const have=jobFormat(job);
-    if(!want||want===have)return{scenes:[scene],config:{}};
+    // 같은 형식: 그대로. 웹툰 컷은 장면에 컷 표시가 없어(그림에만 있음) 붙여 줍니다. 안 붙이면 세로 웹툰으로 바뀌었습니다.
+    if(!want||want===have)return{scenes:[have==='cuts'?{...scene,cut:true}:scene],config:{}};
+    // 웹툰 세로 띠 크기는 보통 삽화 크기로 돌려놓습니다.
+    const long=Math.max(render.width,render.height)/Math.min(render.width,render.height)>1.6;
+    const size=want==='single'&&long?{width:settings.width,height:settings.height}:{};
+    // 이미 그 형식의 장면이면(연필 창에 예전 지시를 불러온 경우) AI 없이 그대로 그립니다.
+    if(fits(scene,want))return{scenes:[asFormat(scene,want)],config:size};
+    // 같은 자리에 그 형식으로 그린 예전 그림이 있으면 그 지시를 다시 씁니다. (AI 요청 없음)
+    const older=latestOf(slot,want,job);
+    if(older){notice?.(`예전 ${formatLabel(want)} 지시로 다시 그립니다.`);return{scenes:[asFormat(sceneOf(older),want)],config:size};}
     // 만화·웹툰 → 삽화: 저장해 둔 보통 장면이 있으면 그것, 없으면 칸 정보만 뺀 장면
     if(want==='single'){
         const base=plain(scene);
-        // 웹툰 세로 띠 크기는 보통 삽화 크기로 돌려놓습니다.
-        const long=Math.max(render.width,render.height)/Math.min(render.width,render.height)>1.6;
-        const size=long?{width:settings.width,height:settings.height}:{};
         // 칸마다 인물이 들어 있던 장면: 칸을 빼면 인물이 사라지므로 AI가 삽화 한 장으로 다시 씁니다.
         if(scene?.page?.panels?.length&&!base.finalPrompt){
             target.config=withCuts({...target.config,model:render.model,pageFormat:'single'});
@@ -66,13 +92,15 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
 export const pickedFormat=(slot,config)=>slot?.plusFormat&&PAGE_FORMATS.some(([id])=>id===slot.plusFormat)?slot.plusFormat:wantedFormat(config);
 
 // 그림 고치기(연필) 창의 '그림 형식' 칸. 처음 값은 이 그림의 형식, 이 그림에만 적용됩니다.
-export function formatField({job,config}){
+// initial: 처음 고른 값(예전 지시를 불러와 다시 연 경우), onPick(형식): 칸을 바꿀 때
+export function formatField({job,config,initial='',onPick=null}){
     const box=el('section','ap2-edit-block'),head=el('header','');
     const v5=pagesAllowed(config);
-    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'이 그림만 다른 형식으로 다시 그립니다. 고른 형식은 이 그림의 재생성에도 그대로 쓰입니다. 형식을 바꾸면 AI가 장면을 새 형식으로 한 번 다시 씁니다(AI 요청 1번).':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
+    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'이 그림만 다른 형식으로 다시 그립니다. 고른 형식은 이 그림의 재생성에도 그대로 쓰입니다. 이 자리에 그 형식으로 그린 예전 그림이 있으면 그 지시를 불러오고, 없으면 AI가 장면을 새 형식으로 한 번 다시 씁니다(AI 요청 1번).':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
     const start=jobFormat(job);
-    const pick=field('형식',start,{choices:PAGE_FORMATS.map(([id,label])=>[id,label])});
+    const pick=field('형식',initial||start,{choices:PAGE_FORMATS.map(([id,label])=>[id,label])});
     for(const type of ['input','change'])pick.input.addEventListener(type,event=>event.stopPropagation());
+    if(onPick)pick.input.addEventListener('change',()=>onPick(pick.read()||start));
     box.append(head,pick.wrap);
     return{wrap:box,read:()=>pick.read()||start,changed:()=>(pick.read()||start)!==start};
 }

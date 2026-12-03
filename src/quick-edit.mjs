@@ -33,7 +33,7 @@ export function cameraChips(camera){
 // wrong and generate again into the same place. `config` is that picture's
 // own main prompt, exclusions and look; they are not the saved defaults.
 // `page` is the scene a comic page was drawn from, edited panel by panel.
-export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGenerate,onDetail,plusPresets=[],plusJob=null}){ /* [add] plusPresets · plusJob(그림 형식 칸) */
+export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGenerate,onDetail,plusPresets=[],plusJob=null,plusFormatPick=null}){ /* [add] plusPresets · plusJob(그림 형식 칸) · plusFormatPick(예전 지시 불러오기) */
     const {dialog,body}=modal('그림 고치기','고친 뒤 다시 그리면 새 그림이 같은 자리에 추가됩니다. 이전 그림은 버전으로 남습니다.');dialog.classList.add('ap2-quick-edit');
     let draft=structuredClone(page?.page?.panels?.length?page:scene),size='',cast=[],panelFields=[],wasFinal=false;
     const layout=el('div','ap2-edit-layout'),main=el('div','ap2-edit-main');
@@ -79,7 +79,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     styleBox.append(style.wrap,look.wrap); /* [add] 원본 그림체 프리셋 칸 대신 씬북+ 칸을 씁니다 */
     const excludeBox=block('제외할 요소 (UC)'),negative=bare(field('제외할 요소',config.negative??'',{multiline:true,rows:2}));excludeBox.append(negative.wrap,keep.wrap);
     // [add] 씬북+ 그림체 프리셋: 고르면 메인 프롬프트·제외할 요소·그림체 칸을 채우고, 모델 등은 이번 그림에만 씁니다.
-    const presetPick=quickPresetPicker({presets:plusPresets,config,fields:{style,negative,look},characters:()=>(draft.characters??[]).length,isFinal:()=>!!draft.finalPrompt,field,notice:addonNotice,MODELS});const plusFormat=plusJob?formatField({job:plusJob,config}):null;presetSlot.replaceWith(presetPick.wrap,...(plusFormat?[plusFormat.wrap]:[]));/* [add] 그림체 프리셋 아래 그림 형식 칸 */const startLook=look.read(); /* [add] 처음 보인 그림체 */
+    const presetPick=quickPresetPicker({presets:plusPresets,config,fields:{style,negative,look},characters:()=>(draft.characters??[]).length,isFinal:()=>!!draft.finalPrompt,field,notice:addonNotice,MODELS});const plusFormat=plusJob?formatField({job:plusJob,config,initial:plusFormatPick?.initial,onPick:format=>{if(plusFormatPick?.onPick(format))dialog.close();}}):null;presetSlot.replaceWith(presetPick.wrap,...(plusFormat?[plusFormat.wrap]:[]));/* [add] 그림체 프리셋 아래 그림 형식 칸 */const startLook=look.read(); /* [add] 처음 보인 그림체 */
     const cameraBox=block('구도 · 화면 비율 · 시드'),camera=bare(field('구도','',{placeholder:'예: from side, upper body'})),chips=cameraChips(camera);
     const shape=segmented('화면 비율',[['','그대로'],...ORIENTATIONS.slice(1)],size,value=>{size=value;}),shapeRow=el('div','ap2-quick-shape');shapeRow.append(el('span','','화면 비율'),shape.wrap);
     // The same seed keeps the composition as close as it can, to judge a prompt change alone.

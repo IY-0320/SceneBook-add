@@ -35,7 +35,7 @@ import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤�
 import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from './src/addon/chat-helpers.mjs';
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
-import { formatScenes, pickedFormat, jobFormat } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
+import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
 import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
@@ -549,7 +549,7 @@ function chooseVersion(index,slot,selected){
 // The scene a picture was made from, ready to edit or draw again: a page with its
 // panels, or the scene as written before SceneBook put the prompt in order.
 function sourceScene(job){return job.pageScene??job.plainScene??job.scene;}
-/* [add] 씬북+: 다시 그릴 때 그림 형식(want)을 따릅니다. 형식이 같으면 지금까지와 똑같이 그립니다. */async function plusRedraw(target,slot,job,config,scene=sourceScene(job),want=slot.photo?jobFormat(job):pickedFormat(slot,target.config),picked=''){const made=await formatScenes({job,scene,want,target,render:config,analyze,notice,settings:settings()});if(picked)slot.plusFormat=picked;/* 연필에서 고른 형식은 이 자리의 재생성에도 */return enqueue(target,made.scenes,slot.id,{...config,...made.config});}
+/* [add] 씬북+: 다시 그릴 때 그림 형식(want)을 따릅니다. 형식이 같으면 지금까지와 똑같이 그립니다. */async function plusRedraw(target,slot,job,config,scene=sourceScene(job),want=slot.photo?jobFormat(job):pickedFormat(slot,target.config),picked=''){const made=await formatScenes({job,scene,want,target,render:config,analyze,notice,settings:settings(),slot});if(picked&&slot.plusFormat!==picked){slot.plusFormat=picked;await saveMessage(target);}/* 연필에서 고른 형식은 이 자리의 재생성에도 (바로 저장) */return enqueue(target,made.scenes,slot.id,{...config,...made.config});}
 function restyled(job,seed=-1){
     /* [add] 씬북+: 직접 고른 프리셋이 있을 때만 그 그림체로 다시 그립니다. */{const styled=restyle(job.config);return{...styled,presetName:styled===job.config?(job.preset??''):styleName(styled),seed};}
     const preset=activePreset(settings());
@@ -705,13 +705,14 @@ function openIllustration(index,slot) {
     });
     const view=openViewer({items:slot.versions,index:slot.selected,describe,onShow:job=>{const i=slot.versions.indexOf(job);if(i>=0&&i!==slot.selected&&!slot.deleted&&current(target)){slot.selected=i;showVersionNow(target.message);}}}); /* [add] 씬북+ 버전 넘기기 */
 }
-function openQuickEdit(index,slot) {
-    const target=capture(index),job=slot.versions[slot.selected];
+function openQuickEdit(index,slot,plusFrom=null,plusPicked='') { /* [add] plusFrom·plusPicked: 형식을 바꿔 예전 지시를 불러온 경우 */
+    const target=capture(index),job=slot.versions[slot.selected],plusSource=plusFrom??job; /* [add] */
     if(!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 이미지를 다시 열어 주세요.');
     const check=()=>{if(!current(target)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 이미지를 다시 열어 주세요.');};
     // The picture's own prompts, with its look taken back out so it is shown and applied once.
     const styled=restyle(job.config); /* [add] 씬북+: 적용 중인(직접 고른) 프리셋 그림체로 고칩니다 */
-    quickEdit({scene:job.plainScene??job.scene,page:job.pageScene,config:editableConfig(styled),plusPresets:settings().presets??[],plusJob:slot.photo?null:job,seed:job.seed,imageUrl:job.url, /* [add] */
+    quickEdit({scene:plusSource.plainScene??plusSource.scene,page:plusSource.pageScene,config:editableConfig(styled),plusPresets:settings().presets??[],plusJob:slot.photo?null:job,seed:job.seed,imageUrl:plusSource.url, /* [add] plusSource */
+        plusFormatPick:{initial:plusPicked,onPick:format=>{const older=latestOf(slot,format)??(jobFormat(job)===format?job:null);if(!older||older===plusSource)return false;openQuickEdit(index,slot,older===job?null:older,older===job?'':format);if(older!==job)notice(`예전 ${formatLabel(format)} 지시를 불러왔습니다. 확인하고 다시 그리세요.`);return true;}}, /* [add] 씬북+ 형식을 바꾸면 그 자리의 예전 지시 불러오기 */
         onRewrite:async(scene,request)=>{check();return(await analyze(target,[{...scene,after:Math.min(scene.after,target.snapshot.blocks.length)}],request,'all',false))[0];},
         onGenerate:(scene,{size,keepSeed,saveDefault,pin,plusFormat,...edits})=>{
             check();
@@ -1081,8 +1082,8 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     favorites:()=>new Set(settings().galleryFavorites??[]),setFavorite,castCards,extractLooks,
     hideFromGallery:async(ids,value=true)=>{const latest=settings(),list=new Set(latest.galleryHidden??[]);for(const id of ids)value?list.add(id):list.delete(id);saveSettings({...latest,galleryHidden:[...list]});},
     deleteImages,
-    // [add] 씬북+ 갤러리 삭제 · 프리셋 빠른 선택 (원본 deleteImages 대신 씬북+ 방식)
-    deleteImages:async(jobs,permanent)=>{const result=await deleteIllustrationImages(jobs,permanent);if(permanent)await dropLettered(jobs.filter(job=>result.ids.includes(job.id)));return result;},deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),
+    // [add] 씬북+ 숨긴 그림 기록 · 프리셋 빠른 선택 (완전 삭제는 원본 deleteImages가 씬북+ 방식으로 지움)
+    deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),
     activeStyle:()=>activeStyleIndex(),setActiveStyle:name=>writeActiveStyle(name),clearActiveStyle:()=>writeActiveStyle(STYLE_NONE),applyStyle:index=>applyStylePreset(index),
     showPlans,chatImages:()=>context().chat.flatMap(message=>Object.values(message.extra?.[KEY]?.views??{}).flatMap(view=>(view.slots??[]).flatMap(slot=>slot.versions??[]))),
     settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,...value}),{reason:'복구 전',force:true});context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},

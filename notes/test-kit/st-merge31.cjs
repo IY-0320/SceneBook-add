@@ -45,10 +45,10 @@ const {chromium}=require('playwright');const path=require('path');const out=proc
  await page.locator('.ap2-gallery-heart').first().click();await p.waitForTimeout(600);
  console.log('즐겨찾기 저장',await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2.galleryFavorites));
  await page.locator('.ap2-gallery-toolbar select').first().selectOption('fav');await p.waitForTimeout(500);
- console.log('♥ 즐겨찾기 보기',await page.locator('.ap2-gallery-people + .ap2-muted').textContent());
+ console.log('♥ 즐겨찾기 보기',await page.locator('.ap2-gallery-people ~ p.ap2-muted').textContent());
  await page.locator('.ap2-gallery-toolbar select').first().selectOption('done');await p.waitForTimeout(300);
  await page.locator('.ap2-gallery-people [role=radio]',{hasText:'Bob'}).click();await p.waitForTimeout(500);
- console.log('Bob만',await page.locator('.ap2-gallery-people + .ap2-muted').textContent());
+ console.log('Bob만',await page.locator('.ap2-gallery-people ~ p.ap2-muted').textContent());
  await p.screenshot({path:path.join(out,'m31-gallery.png')});
  await d.evaluate(x=>x.close());await p.waitForTimeout(500);
 
