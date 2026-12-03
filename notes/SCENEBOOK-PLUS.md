@@ -88,6 +88,7 @@
   - `NO_SUM`: '메인 프롬프트'·'UC'가 든 구역은 요약 비움. 세그먼트 요약은 자식 글을 띄어 씀('세로 832×1216').
   - `src/addon/reorder.mjs`(`initReorder`): 0.45초 꾹(10px 넘게 움직이면 취소 = 평소 스크롤) → 원래 자리는 점선 빈칸(`.ap2-plus-drag-slot`), 계산된 모양을 그대로 옮긴 복사본(`.ap2-plus-drag-float`, 반투명 테마 배경은 불투명 조상 배경을 깔아 줌, 줄 밖으로 안 나가게 clamp)이 따라옴, 줄 끝에서 자동 스크롤. 들어 올린 동안 document `touchmove`(passive:false)에서 preventDefault. 놓은 직후 click은 0.4초 막음(탭 열림·카드 펼침 방지). pointer 이벤트 + setPointerCapture.
   - **12-03 8차(사용자: 꾹 누르면 잠깐 들렸다 툭 풀림)**: 원인 ① 들어 올릴 때 `box.setPointerCapture`로 붙잡기를 옮기면 실제 휴대폰은 누른 버튼이 붙잡고 있던 걸 잃으며 `lostpointercapture`가 목록 칸까지 올라와 바로 놓아 버림 ② 휴대폰 크롬이 길게 누르기·스크롤로 `pointercancel`을 보내면 그 뒤 pointer 이벤트가 끊김. Playwright 터치 흉내에서는 둘 다 안 생겨 테스트가 통과했음. → **터치는 touch 이벤트(document touchmove passive:false · touchend · touchcancel, identifier)로 끌고, 터치엔 붙잡기 안 씀, 터치의 pointercancel은 무시.** 마우스만 pointer + 붙잡기(`lostpointercapture`는 `e.target===box`일 때만). `st-reorder`는 들어 올린 직후 두 이벤트를 일부러 보내 재현(고치기 전 코드는 실패 확인).
+  - **12-03 9차(사용자: 문단 뒤(자동)+수동 생성 'AI가 장면 쓰기'인데 그림이 맨 끝)**: 원인 = 원본 `narrativeBlocks`는 따옴표가 열린 채 빈 줄을 만나면 대사가 이어진다고 보고 문단을 안 나눔. AI 답변의 “…" · "…” 처럼 짝 안 맞는 따옴표에서 그 뒤 글 전체가 한 문단이 되어 그림이 맨 끝에 붙음. → `src/addon/paragraphs.mjs` `quoteContinues`: 빈 줄에서 다음 문단에 그 따옴표를 닫는 글자가 있을 때만 이어짐("는 개수가 홀수일 때, 닫기 전에 같은 여는 따옴표가 또 나오면 새 대사). `context.mjs` [add] 한 줄. `st-quote.cjs`로 재현(고치기 전 맨 끝, 고친 뒤 3번째 문단 뒤).
   - 탭: `extensionSettings.autopic2_tab_order=[page id…]`, 확장 칸·큰 창 `.ap2-nav`가 생기면 바로 적용(모르는/빠진 id는 원래 순서로 뒤에).
   - 인물: 원본 `characters-ui.mjs`에 `[add]` 한 줄 `list._plusMove(from,to)`(remember → splice → `render(true)`). 원본 인물 탭은 input 때 바로 저장하므로 놓자마자 저장됨(사용자 선택 '인물도 바로 저장'), 되돌리기 가능.
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
@@ -144,6 +145,7 @@
 | `output-rules.mjs` · `output-rules-store.mjs` | 지시문 편집 창의 출력 규칙 고치기(칸·기본 규칙으로), 저장소(원본 injection/prompts가 읽음) |
 | `tidy.mjs` | 화면 정리 CSS(갤러리 툴바 아이콘 줄·고르기 줄, 휴대폰 칩 한 줄)와 고른 칩으로 옆 스크롤(`initTidy`, `tidyGallery`) |
 | `select-sheet.mjs` | 휴대폰에서 씬북 창 선택 칸을 화면 가운데 씬북 선택창으로(`initSelectSheet`, `openSelectSheet`) |
+| `paragraphs.mjs` | 문단 나누기 보정: 짝 안 맞는 따옴표가 뒤 글 전체를 한 문단으로 묶지 않게(`quoteContinues`, `context.mjs` narrativeBlocks에서 부름) |
 | `reorder.mjs` | 꾹 눌러 드래그로 메뉴 탭·인물 카드 순서 바꾸기(`initReorder`, 키 `autopic2_tab_order`) |
 | `fold-sections.mjs` | 굵은 제목 구역 접기 · 지금 값 요약 · 펼친 것 기억(`initFoldSections`, 키 `autopic2_folds`) |
 | `prompt-presets.mjs` | 저장한 지시문(지시문 편집 창 탭마다) · 지시문 세트(프롬프트 탭 'AI 지시문 · 프롬프트 공유' 칸) |
@@ -261,6 +263,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - 12-03 네 번째 수정 뒤 tidy(PC·휴대폰)·gallery-pick·sel·tabs·zoom·merge31·gfmt·prompt-presets·tap-preset·format-reuse(webtoon·cuts)·plus-features·fix·ver·style 통과, qe는 줄줄이 돌릴 때 또 실패 → 혼자 통과(타이밍).
   - `st-tidy2.cjs <폴더>` 확장 칸(휴대폰·PC): 메뉴 탭 한 줄·⛶·? 같은 줄 오른쪽·뒤쪽 탭 누르면 밀림, 갤러리 툴바, 그림 위치 칸 → 가운데 선택창(위아래·좌우 여백 같음)·저장, 프리셋 · 백업 맨 위 줄·⋯ 메뉴·전체 보기·새로 저장 창(가운데)·줄 ⋮ 삭제. 스크린샷 `*-drawer-*`·`*-center-sheet`·`*-backup*`·`*-save`. (설정을 바꾼 뒤 새로고침하려면 저장을 기다려야 함)
   - **테스트 실리 오염 주의**: `autopic2_output_rules`(직접 고친 출력 규칙)나 `analysisPrompt`가 남아 있으면 웹툰·컷 규칙이 안 붙어 `st-plus-features`의 웹툰 재생성이 single로 나옴(직접 고친 규칙은 그림 형식을 따라 바뀌지 않는 게 원래 동작). 실패하면 먼저 이 두 값을 지우고 다시 돌릴 것.
+  - `st-quote.cjs [png]` 따옴표 짝 안 맞는 답변(“…" / "…” / 짝 맞음)에서 문단 뒤(자동) 수동 생성 그림이 3번째 문단 뒤에 들어가는지. 끝나면 첫 메시지·설정 되돌림.
   - `st-reorder.cjs <폴더>` 꾹 눌러 순서(휴대폰, CDP 진짜 터치): 짧게 밀기=스크롤만, 갤러리 탭 맨 앞으로 · 탭 안 열림 · 새로고침/큰 창 같음, 인물 3번째 맨 위로 · 바로 저장 · 되돌리기. 끝나면 인물 목록·탭 순서 되돌림.
   - `st-fold.cjs <폴더>` 구역 접기(휴대폰): 처음 모두 접힘·요약, 자동 삽화 펼침, 그림체 바꾸면 요약, 새로고침 뒤 유지, 큰 창도 같음, 끝나면 `{all:true}`.
   - 프리셋 · 백업 '전체 보기'는 이제 맨 위 ⋯ 메뉴 안(`.ap2-plus-backup-top .ap2-menu-trigger`). `st-plus-features` 고침.

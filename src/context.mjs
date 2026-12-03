@@ -1,6 +1,7 @@
 import { renderAnalysis } from './prompts.mjs';
 import { wantedTags, unfeminize } from './gender.mjs';
 import { autoPosition } from './addon/auto-placement.mjs'; // [add]
+import { quoteContinues } from './addon/paragraphs.mjs'; // [add] 씬북+ 문단 나누기 보정
 // Story data is kept separate from render settings and from generated observations.
 export function normalized(value) { return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(); }
 export function narrativeBlocks(source) {
@@ -18,6 +19,7 @@ export function narrativeBlocks(source) {
         if (marker) { flush(); fence = marker[1]; offset += line.length + 1; continue; }
         const html = line.match(/^\s*<(details|script|style|table|pre|div|section|autopic|lb-xnai)\b/i);
         if (html) { flush(); if (!new RegExp(`</${html[1]}\\s*>`, 'i').test(line)) protectedTag = html[1]; offset += line.length + 1; continue; }
+        if (!line.trim() && quote && !quoteContinues(lines.join('\n').slice(offset + line.length + 1), quote)) quote = ''; /* [add] 씬북+ 짝 안 맞는 따옴표 */
         if (!line.trim() && !quote) { flush(); offset += line.length + 1; continue; }
         if (/^\s*(?:#{1,6}\s|\|.*\||!\[|<!--)/.test(line) && !quote) { flush(); offset += line.length + 1; continue; }
         if (!pending.length) start = offset;
