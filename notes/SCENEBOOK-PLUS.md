@@ -3,7 +3,7 @@
 > 새 세션에서는 이 파일을 먼저 읽고 시작하면 됩니다.
 > 사용자는 개발자가 아니고 한국어로 대화합니다. 설명은 쉬운 말로, 전문 용어 없이.
 
-## 0. 지금 상태 (2026-11-28 기준, 먼저 읽기)
+## 0. 지금 상태 (2026-12-03 기준, 먼저 읽기)
 
 - **씬북+ 작업 다시 진행 중.** (11-27에 잠시 멈췄다가 11-28에 사용자가 오류 수정·새 기능을 요청해 다시 시작)
 - **지금 버전: `0.6.5-add.1.2.0`** (원본 씬북 0.6.5 기반). 마지막 커밋은 `git log -1`로 확인.
@@ -37,8 +37,8 @@
     - **출력 규칙 고치기**(`output-rules.mjs`, `output-rules-store.mjs`, 키 `extensionSettings.autopic2_output_rules`={analysis,injection}, 비면 기본 자동 규칙). 규칙 글은 안 바꾸고 고칠 수 있게만 함.
     - **저장한 지시문 · 지시문 세트**(`prompt-presets.mjs`, 키 `extensionSettings.autopic2_prompt_presets`={analysis,injection,sets}). 이름은 내가 추천해 사용자가 받아들임. 공통 프롬프트는 그림체 프리셋이 맡으므로 넣지 않음.
     - **탭 표시 지연 수정**: `studio.mjs` `frame()`을 rAF+setTimeout으로(그린 뒤 페이지 만들기), 탭 버튼 `transition:none`(`style.css`에 [add] 한 줄). 휴대폰 속도 264ms→80ms.
-- **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림).
-- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개), 업데이트 기록 `notes/post/kkangtong-updates.html`(따로 붙이는 블록). 둘 다 사용자에게 줬음.
+- **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
+- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.5'), 업데이트 기록 `notes/post/kkangtong-updates.html`(따로 붙이는 블록). 둘 다 사용자에게 줬음.
 - **다음에 할 수 있는 것**: 9번 참고.
 
 ## 1. 프로젝트 한눈에
@@ -119,6 +119,8 @@
 - **사용자가 말하는 '그림체'가 무엇인지 먼저 확인.** 씬북 창에는 '그림체'(look 칸)와 '그림체 프리셋'(프리셋 빠른 선택)이 따로 있음. add.3에서 look으로 알아들었는데 사용자가 말한 건 프리셋 빠른 선택이었음.
 - **테스트 환경에서 재현 안 되는 실제 기기 버그**는 기기마다 따로인 저장(localStorage)이나 '조건이 다 맞을 때만' 같은 숨은 조건을 의심. 설정 값은 `extensionSettings`(서버 저장)에 둘 것.
 - 원본 함수 `frame()`(requestAnimationFrame)은 **화면을 그리기 전에** 끝남. '그린 뒤에' 하려면 rAF 안에서 setTimeout.
+- **계획 글에 '버전 표기 바꾸기'가 앞에 나오면 사용자는 코드는 안 바꾸고 번호만 바꾸는 걸로 읽음**(0.6.3 때 "사기"라고 지적). 원본을 합칠 땐 바뀐 코드와 넣는 방법부터 쓰고, 버전은 맨 뒤에.
+- 출력 규칙과 지시문을 헷갈리지 말 것: 구도 규칙(CAMERA_RULE)은 **기본 지시문 안**에 있음. 처음에 '출력 규칙을 고친 사람은 안 들어간다'고 잘못 말했다가 바로잡음.
 - 코드 검토(/code-review)로 9건 수정함. "프리셋 빠른 선택은 자동 삽화를 끄지 않음"은 사용자에게 설명한 의도된 동작이라 유지.
 
 ## 5. 원본 업데이트 합치기
@@ -163,7 +165,10 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-gfmt.cjs <스크린샷.png>` 갤러리 그림 형식(이 채팅/전체, 다른 채팅 기록·짐작)
   - `st-rules.cjs <스크린샷.png>` 출력 규칙 고치기·되돌리기, `st-prompt-presets.cjs <스크린샷.png>` 저장한 지시문·지시문 세트
   - `st-navlag.cjs` 탭 표시 지연(휴대폰 속도로 클릭→다음 그리기 ms)
-  - 0.6.2-add.1.2.0에서 style·import-preset·gfmt·rules·prompt-presets·navlag·tabs·gen·sel·merge 통과.
+  - `st-compact.cjs <폴더>` 작게 표시 끔/켬 그림 폭(휴대폰·PC) + 스크린샷 4장
+  - `st-len3.cjs` 분석 답 길이 자동 16,000 / 직접 20,000 / 못 읽는 답에 고치는 법 안내
+  - 0.6.5-add.1.2.0에서 tabs·gen·rules·style·gfmt·prompt-presets·import-preset·compact·len3 통과. (gen·style의 "Internal S…" 오류는 가짜 서버 응답 때문이라 무시)
+  - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
 - 실리 서버가 꺼져 있으면(컨테이너 재시작 등) `st-app` 폴더에서 `(setsid nohup node server.js --port 8000 > $W/st.log 2>&1 &)`로 다시 켬. 고친 확장은 매번 `data/default-user/extensions/SceneBook-add/`에 다시 복사해야 반영됨.
 - 인자로 스크린샷 경로를 받는 스크립트는 `.png`로 끝나는 경로를 넘길 것.
 - 깡통(kkangtong.xyz)은 이 작업 환경에서 접속이 안 됨.
@@ -186,6 +191,8 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
 
 ## 9. 남은 일 / 다음에 할 수 있는 것
 
+- **사용자 답 기다리는 것:** 원본 안내 문구 `CUT_REPLY_HELP`(`src/analysis-reply.mjs`)는 "직접 정하기로 늘리거나"라고 쓰는데 씬북+ 칸 이름은 "직접 입력". 맞출지 물어봄(원본 파일이라 씬북+ 쪽에서 바꾸려면 [add] 연결 필요).
+- '작게 표시'가 휴대폰에서 안 줄던 문제: 원본 0.6.5로 해결, 사용자에게 보고함.
 - 터묵스가 업데이트 중 꺼지면 로그 받아서 원인 확인.
 - 원본 씬북이 새로 나오면: 병합(1번 원칙) + 테스트 + 사용자 확인 뒤 버전 올리기 + 깡통 글 2개 갱신.
 - '전체 삽화'를 서버 최근 100개보다 많이 보이게 하려면 서버 플러그인(`server-plugin/autopic2/service.mjs` list의 100)을 바꾸고 사용자가 플러그인 교체·재시작해야 함 — 제안만 해 둔 상태(사용자 답 없음).
