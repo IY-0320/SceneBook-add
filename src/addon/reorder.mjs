@@ -41,9 +41,19 @@ function scroller(node,axis){
     return document.scrollingElement;
 }
 
-let dragging=null;
-// 꾹 눌러 들어 올린 동안에는 화면이 스크롤되지 않게 합니다(첫 touchmove부터 막아야 함).
-function blockTouch(e){if(dragging)e.preventDefault();}
+let dragging=null,press=null;
+// 휴대폰 크롬은 꾹 누르는 도중 누른 버튼이 손가락 붙잡기를 잃거나(lostpointercapture) 브라우저가 포인터를 가져가므로(pointercancel)
+// 터치는 pointer 이벤트 대신 touch 이벤트로 끕니다. touch 이벤트는 그 뒤에도 계속 옵니다.
+const touchOf=(e,id)=>[...e.changedTouches].find(t=>t.identifier===id);
+function onTouchMove(e){
+    if(dragging?.touch!=null){const t=touchOf(e,dragging.touch);if(!t)return;e.preventDefault();dragging.x=t.clientX;dragging.y=t.clientY;dragging.place();return;}
+    if(press?.touch!=null){const t=touchOf(e,press.touch);if(t&&Math.hypot(t.clientX-press.x,t.clientY-press.y)>SLOP)cancelPress();}
+}
+function onTouchEnd(e){
+    if(dragging?.touch!=null&&touchOf(e,dragging.touch)){dragging.finish(false);return;}
+    if(press?.touch!=null&&touchOf(e,press.touch))cancelPress();
+}
+function cancelPress(){clearTimeout(press?.timer);press=null;}
 
 /**
  * box 안의 항목을 꾹 눌러 끌어 순서를 바꿉니다.
@@ -51,25 +61,29 @@ function blockTouch(e){if(dragging)e.preventDefault();}
  */
 function sortable(box,{axis,items,handle,drop}){
     if(box._plusSort)return;box._plusSort=true;box.classList.add('ap2-plus-sortable');
-    let press=null;
-    const end=()=>{clearTimeout(press?.timer);press=null;};
-    box.addEventListener('contextmenu',e=>{if(press||dragging)e.preventDefault();});
+    const mine=()=>press?.box===box;
+    box.addEventListener('contextmenu',e=>{if(mine()||dragging?.box===box)e.preventDefault();});
+    box.addEventListener('selectstart',e=>{if(mine()||dragging?.box===box)e.preventDefault();});
+    const start=(item,x,y,touch,pointer)=>{cancelPress();press={box,item,x,y,touch,pointer,timer:setTimeout(lift,HOLD)};};
+    box.addEventListener('touchstart',e=>{
+        if(dragging||e.touches.length!==1)return;const t=e.changedTouches[0],item=handle(e.target);if(!item)return;
+        start(item,t.clientX,t.clientY,t.identifier,null);
+    },{passive:true});
     box.addEventListener('pointerdown',e=>{
-        if(dragging||e.button!==0||!e.isPrimary)return;
-        const item=handle(e.target);if(!item)return;
-        press={item,x:e.clientX,y:e.clientY,id:e.pointerId,timer:setTimeout(()=>lift(e.pointerId),HOLD)};
+        if(e.pointerType==='touch'||dragging||e.button!==0||!e.isPrimary)return; /* 터치는 touchstart에서 */
+        const item=handle(e.target);if(!item)return;start(item,e.clientX,e.clientY,null,e.pointerId);
     });
-    const lift=pointerId=>{
-        if(!press)return;const {item}=press,list=items(box),from=list.indexOf(item);if(from<0)return end();
+    const lift=()=>{
+        if(!mine())return;const {item,x,y,touch,pointer}=press,from=items(box).indexOf(item);press=null;if(from<0)return;
         const rect=item.getBoundingClientRect();
-        dragging={box,item,from,axis,copy:floatCopy(item),dx:press.x-rect.left,dy:press.y-rect.top,x:press.x,y:press.y,scroll:scroller(axis==='x'?box:box.parentElement,axis),raf:0};
-        press=null;item.classList.add('ap2-plus-drag-slot');document.body.classList.add('ap2-plus-dragging');
-        try{box.setPointerCapture(pointerId);}catch{}
+        dragging={box,item,from,axis,touch,pointer,copy:floatCopy(item),dx:x-rect.left,dy:y-rect.top,x,y,scroll:scroller(axis==='x'?box:box.parentElement,axis),raf:0,place,finish};
+        item.classList.add('ap2-plus-drag-slot');document.body.classList.add('ap2-plus-dragging');
+        if(pointer!=null)try{box.setPointerCapture(pointer);}catch{} /* 마우스만 */
         navigator.vibrate?.(15);
-        dragging.raf=requestAnimationFrame(autoScroll);
+        dragging.raf=requestAnimationFrame(autoScroll);place();
     };
-    const place=()=>{
-        const d=dragging;if(!d)return;
+    function place(){
+        const d=dragging;if(d?.box!==box)return;
         const {copy,item}=d;
         const s=d.scroll,r=s===document.scrollingElement?{left:0,top:0,right:innerWidth,bottom:innerHeight}:s.getBoundingClientRect(),w=copy.offsetWidth,h=copy.offsetHeight;
         const clamp=(v,lo,hi)=>Math.min(Math.max(v,lo),Math.max(lo,hi)); /* 줄 밖으로 나가 잘리지 않게 */
@@ -79,31 +93,36 @@ function sortable(box,{axis,items,handle,drop}){
         const before=others.find(n=>{const r=n.getBoundingClientRect();return pos<(d.axis==='x'?r.left+r.width/2:r.top+r.height/2);});
         if(before){if(item.nextElementSibling!==before)before.before(item);}
         else{const last=others.at(-1);if(last&&last.nextElementSibling!==item)last.after(item);}
-    };
+    }
     const autoScroll=()=>{
-        const d=dragging;if(!d)return;
+        const d=dragging;if(d?.box!==box)return;
         const s=d.scroll,r=s===document.scrollingElement?{left:0,top:0,right:innerWidth,bottom:innerHeight}:s.getBoundingClientRect();
         const pos=d.axis==='x'?d.x:d.y,lo=d.axis==='x'?r.left:r.top,hi=d.axis==='x'?r.right:r.bottom;
         const step=pos<lo+EDGE?-Math.ceil((lo+EDGE-pos)/4):pos>hi-EDGE?Math.ceil((pos-(hi-EDGE))/4):0;
         if(step){if(d.axis==='x')s.scrollLeft+=step;else s.scrollTop+=step;place();}
         d.raf=requestAnimationFrame(autoScroll);
     };
-    box.addEventListener('pointermove',e=>{
-        if(press&&e.pointerId===press.id&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>SLOP)return end();
-        if(dragging?.box===box){dragging.x=e.clientX;dragging.y=e.clientY;place();}
-    });
-    const finish=cancel=>{
-        end();const d=dragging;if(d?.box!==box)return;dragging=null;
+    function finish(cancel){
+        const d=dragging;if(d?.box!==box)return;dragging=null;
         cancelAnimationFrame(d.raf);d.copy.remove();d.item.classList.remove('ap2-plus-drag-slot');document.body.classList.remove('ap2-plus-dragging');
         // 놓은 직후의 click(탭 열기 · 카드 펼치기)은 막습니다.
         const stop=e=>{e.preventDefault();e.stopPropagation();};window.addEventListener('click',stop,true);setTimeout(()=>window.removeEventListener('click',stop,true),400);
         const to=items(box).indexOf(d.item);
         if(cancel||to===d.from){if(cancel)items(box)[d.from]?.before(d.item);return;}
         drop(d.from,to,d.item);
-    };
-    box.addEventListener('pointerup',()=>finish(false));
-    box.addEventListener('pointercancel',()=>finish(!dragging));
-    box.addEventListener('lostpointercapture',()=>{if(dragging?.box===box)finish(false);});
+    }
+    // 마우스(PC)
+    box.addEventListener('pointermove',e=>{
+        if(e.pointerType==='touch')return;
+        if(mine()&&press.pointer===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>SLOP)return cancelPress();
+        if(dragging?.box===box&&dragging.pointer===e.pointerId){dragging.x=e.clientX;dragging.y=e.clientY;place();}
+    });
+    box.addEventListener('pointerup',e=>{
+        if(e.pointerType==='touch')return;
+        if(mine())cancelPress();if(dragging?.box===box&&dragging.pointer===e.pointerId)finish(false);
+    });
+    box.addEventListener('pointercancel',e=>{if(e.pointerType!=='touch'&&mine())cancelPress();}); /* 터치는 브라우저가 보내도 무시 */
+    box.addEventListener('lostpointercapture',e=>{if(e.target===box&&dragging?.box===box&&dragging.pointer===e.pointerId)finish(false);});
 }
 
 // 메뉴 탭 순서
@@ -140,7 +159,8 @@ function watch(root){
 let started=false;
 export function initReorder(){
     if(started)return;started=true;addStyle();
-    document.addEventListener('touchmove',blockTouch,{passive:false});
+    document.addEventListener('touchmove',onTouchMove,{passive:false});
+    document.addEventListener('touchend',onTouchEnd);document.addEventListener('touchcancel',onTouchEnd);
     new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node instanceof HTMLDialogElement&&node.classList.contains('ap2-studio'))watch(node);}).observe(document.body,{childList:true});
     let tries=0;const find=()=>{const drawer=document.getElementById('ap2-settings');if(drawer){watch(drawer);return;}if(++tries<120)setTimeout(find,500);};find();
 }

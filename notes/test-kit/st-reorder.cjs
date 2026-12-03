@@ -10,11 +10,13 @@ const out=process.argv[2]||'.';
  const cdp=await ctx.newCDPSession(p);
  const touch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
  // 꾹 누른 뒤(hold ms) from → to로 끌고 놓기
- const drag=async(from,to,hold=650,steps=12)=>{await touch('touchStart',from.x,from.y);await p.waitForTimeout(hold);
+ const drag=async(from,to,hold=650,steps=12)=>{await touch('touchStart',from.x,from.y);await p.waitForTimeout(hold);await phoneQuirk(from.x,from.y);
    for(let i=1;i<=steps;i++){await touch('touchMove',from.x+(to.x-from.x)*i/steps,from.y+(to.y-from.y)*i/steps);await p.waitForTimeout(30);}
    if(snap)await p.screenshot({path:path.join(out,snap)}),snap=null;
    await touch('touchEnd');await p.waitForTimeout(500);};
  let snap=null;
+ // 실제 휴대폰 크롬 흉내: 들어 올린 직후 누른 항목이 손가락 붙잡기를 잃고(lostpointercapture) 브라우저가 포인터를 가져감(pointercancel). 둘 다 위로 올라감(bubbles).
+ const phoneQuirk=()=>p.evaluate(()=>{const t=document.querySelector('.ap2-plus-drag-slot');for(const type of ['lostpointercapture','pointercancel'])t?.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:1,pointerType:'touch',isPrimary:true}));return !!t;});
  const center=async loc=>{const r=await loc.boundingBox();return{x:r.x+r.width/2,y:r.y+r.height/2};};
  const ready=async()=>{await p.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await p.waitForTimeout(1500);};
  await p.goto('http://127.0.0.1:8000/');await ready();
@@ -36,7 +38,7 @@ const out=process.argv[2]||'.';
  // 갤러리를 맨 앞으로 (줄 왼쪽 끝으로 끌어 저절로 밀리게)
  const gal=await center(nav.locator('.ap2-nav-item',{hasText:'갤러리'}));const navBox=await nav.boundingBox();
  snap='reorder-tab-drag.png';
- await touch('touchStart',gal.x,gal.y);await p.waitForTimeout(650);
+ await touch('touchStart',gal.x,gal.y);await p.waitForTimeout(650);await phoneQuirk(gal.x,gal.y);
  for(let i=1;i<=10;i++){await touch('touchMove',gal.x+(navBox.x+8-gal.x)*i/10,gal.y);await p.waitForTimeout(30);}
  await p.screenshot({path:path.join(out,snap)});snap=null;
  await p.waitForTimeout(1500);await touch('touchEnd');await p.waitForTimeout(600);
