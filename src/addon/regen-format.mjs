@@ -1,0 +1,64 @@
+// 씬북+ · 다시 그릴 때 그림 형식 따르기
+// 재생성은 그 그림의 장면을 그대로 쓰기 때문에, 그림 설정에서 형식(삽화·웹툰 컷·만화 등)을 바꿔도 예전 형식으로 그려졌습니다.
+// 여기서는 그림의 형식과 원하는 형식이 다를 때만 장면을 바꿉니다. (같으면 지금까지와 똑같이 그림)
+// - 만화·웹툰 → 삽화: 저장된 장면에서 칸 정보만 빼고 바로 그림 (AI 요청 없음)
+// - 삽화 → 만화·웹툰: 칸 나누기와 대사가 필요해서 그 장면 하나를 AI가 새 형식으로 다시 씀 (원본 '장면 다시 쓰기'와 같은 요청 1번)
+// 그림 고치기(연필)의 '그림 형식' 칸도 이 함수를 씁니다.
+import { PAGE_FORMATS, pagesAllowed, withCuts } from '../comic.mjs';
+import { el, field } from '../ui.mjs';
+
+export const formatLabel=id=>PAGE_FORMATS.find(([x])=>x===id)?.[1]??id;
+// 그림이 그려진 형식: 'single' | 'cuts' | 'manga' | 'comic' | 'webtoon'
+export function jobFormat(job){
+    if(job?.cut)return'cuts';
+    const kind=job?.pageScene?.page?.panels?.length?job.pageScene.pageFormat:'';
+    return kind&&kind!=='single'?kind:'single';
+}
+// 설정이 원하는 형식 (만화·웹툰은 V5에서만 되므로 아니면 삽화)
+export function wantedFormat(config){
+    if(!pagesAllowed(config))return'single';
+    return PAGE_FORMATS.some(([id])=>id===config?.pageFormat)?config.pageFormat:'single';
+}
+// 장면에서 만화 칸 정보를 뺀 보통 장면
+function plain(scene){
+    const copy=structuredClone(scene);
+    for(const key of ['page','pageFormat','bubbles','letter','cut'])delete copy[key];
+    return copy;
+}
+
+// 다시 그릴 장면과, 그릴 설정에 더할 값.
+// job: 원래 그림, scene: 그릴 장면(재생성은 원래 장면, 연필은 고친 장면), want: 원하는 형식,
+// target: capture() 결과, render: 그릴 설정, analyze: 원본 analyze, notice: 알림
+export async function formatScenes({job,scene,want,target,render,analyze,notice,settings}){
+    const have=jobFormat(job);
+    if(!want||want===have)return{scenes:[scene],config:{}};
+    // 만화·웹툰 → 삽화: 저장해 둔 보통 장면이 있으면 그것, 없으면 칸 정보만 뺀 장면
+    if(want==='single'){
+        const base=plain(scene);
+        // 웹툰 세로 띠 크기는 보통 삽화 크기로 돌려놓습니다.
+        const long=Math.max(render.width,render.height)/Math.min(render.width,render.height)>1.6;
+        notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔 다시 그립니다.`);
+        return{scenes:[base],config:long?{width:settings.width,height:settings.height}:{}};
+    }
+    if(!pagesAllowed(render))throw new Error(`${formatLabel(want)}은(는) NovelAI V5 모델에서만 그릴 수 있습니다. 그림 설정이나 그림체 프리셋에서 V5 모델을 골라 주세요.`);
+    const base=plain(scene);
+    if(base.finalPrompt)throw new Error('최종 프롬프트를 직접 고쳐 만든 그림은 형식을 바꿀 수 없습니다. 장면 편집에서 새로 그려 주세요.');
+    // 삽화 → 만화·웹툰: 이 장면 하나를 새 형식으로 다시 씁니다.
+    target.config=withCuts({...target.config,model:render.model,pageFormat:want}); /* 그릴 모델 기준으로 칸을 씁니다 */
+    notice?.(`그림 형식을 ${formatLabel(want)}(으)로 바꿔, AI가 이 장면을 새 형식으로 다시 씁니다.`);
+    const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],'','all',false);
+    if(!scenes?.length)throw new Error('AI가 새 형식의 장면을 쓰지 못했습니다.');
+    return{scenes:scenes.slice(0,1),config:{}};
+}
+
+// 그림 고치기(연필) 창의 '그림 형식' 칸. 처음 값은 이 그림의 형식, 이 그림에만 적용됩니다.
+export function formatField({job,config}){
+    const box=el('section','ap2-edit-block'),head=el('header','');
+    const v5=pagesAllowed(config);
+    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'이 그림만 다른 형식으로 다시 그립니다. 삽화를 만화·웹툰으로 바꾸면 AI가 장면을 새 형식으로 한 번 다시 씁니다(AI 요청 1번).':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
+    const start=jobFormat(job);
+    const pick=field('형식',start,{choices:PAGE_FORMATS.map(([id,label])=>[id,label])});
+    for(const type of ['input','change'])pick.input.addEventListener(type,event=>event.stopPropagation());
+    box.append(head,pick.wrap);
+    return{wrap:box,read:()=>pick.read()||start,changed:()=>(pick.read()||start)!==start};
+}

@@ -1,6 +1,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:420,height:900}});
  const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&/SceneBook|ap2|autopic/i.test(m.text()))errs.push('console: '+m.text())});
+ /* 씬북+ 프리셋 고르기 팝업에서 이름으로 고르기 */const choose=async(scope,name)=>{await scope.locator('.ap2-plus-chooser button').first().click();await p.waitForTimeout(300);await p.locator('dialog.ap2-plus-picker').last().locator('.ap2-plus-picker-main').filter({has:p.locator('.ap2-plus-picker-name',{hasText:new RegExp('^'+name+'( · 적용 중)?$')})}).first().click();await p.waitForTimeout(600);};
  const sent=[];
  await p.route('**/api/plugins/autopic2/health',r=>r.fulfill({json:{version:'0.5.1',models:{},hasKey:true}}));
  await p.route('**/api/plugins/autopic2/generate',async r=>{const body=r.request().postDataJSON();sent.push(body.config);await r.fulfill({json:{id:body.id,url:'/user/images/autopic2/22222222-2222-4222-8222-222222222222.png',status:'done',created:new Date().toISOString(),scene:body.scene,config:body.config,seed:9}});});
@@ -19,8 +20,8 @@ const {chromium}=require('playwright');
   await fig.getByRole('button',{name:'수정'}).evaluate(n=>n.click());await p.waitForTimeout(700);
   const d=p.locator('dialog.ap2-quick-edit');
   console.log('그림 고치기 순서',JSON.stringify(await d.evaluate(n=>[...n.querySelector('.ap2-edit-main').children].filter(x=>!x.hidden).map(x=>x.querySelector('h3')?.textContent||x.querySelector('label,span')?.textContent||x.className))));
-  const pick=d.locator('section.ap2-edit-block',{has:p.locator('h3',{hasText:'그림체 프리셋'})}).locator('select');
-  await pick.selectOption({label:'존연'});await p.waitForTimeout(300);
+  const pick=d.locator('section.ap2-edit-block',{has:p.locator('h3',{hasText:'그림체 프리셋'})});
+  await choose(pick,'존연');await p.waitForTimeout(300);
   console.log('존연 고른 뒤 메인',await d.getByLabel('메인 프롬프트',{exact:true}).inputValue());
   await p.screenshot({path:process.argv[2]||'/tmp/qe.png'});
   await d.getByRole('button',{name:'다시 그리기'}).click();await p.waitForTimeout(2500);

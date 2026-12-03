@@ -17,6 +17,7 @@ import { charactersPage } from './characters-ui.mjs';
 import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
+import { presetChooser, openPresetPicker, orderedPresets, presetFavorites, matchesQuery, renamePresetFavorite, dropPresetFavorites } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
 const PAGES=[
@@ -91,11 +92,9 @@ function quickStyleSection(page,{api,open}){
     const styleList=api.settings().presets??[],styleActive=api.activeStyle?.()??-1;
     if(styleList.length){
         const styleBox=section(page,'프리셋 빠른 선택');
-        const styleField=field('적용할 프리셋',styleActive>=0?String(styleActive):'',{choices:[['','사용 안 함'],...styleList.map((p,i)=>[String(i),p.name])],help:'프리셋 · 백업에 저장한 프리셋(그림체)을 바로 바꿉니다. 이미 만든 그림을 재생성하면 고른 그림체로 다시 그립니다. 사용 안 함이면 그 그림의 원래 그림체로 다시 그립니다.'});
-        styleBox.append(styleField.wrap);
-        // 아래 자동 저장이 예전 입력값으로 덮어쓰지 않도록 이 칸의 변경은 위로 전달하지 않습니다.
-        for(const type of ['input','change'])styleField.input.addEventListener(type,event=>event.stopPropagation());
-        styleField.input.addEventListener('change',()=>{try{if(styleField.read()==='')api.clearActiveStyle();else api.applyStyle(Number(styleField.read()));}catch(e){notice(e.message,true);}return open('home',true);});
+        // [add] 프리셋이 많아도 찾기 쉽게: 누르면 검색 · ★ 즐겨찾기 팝업
+        const styleField=presetChooser({label:'적용할 프리셋',presets:styleList,current:styleActive,noneText:'사용 안 함',noneLabel:'사용 안 함',title:'프리셋 빠른 선택',onPick:index=>{if(index<0)api.clearActiveStyle();else api.applyStyle(index);return open('home',true);}});
+        styleBox.append(styleField.wrap,el('p','ap2-muted','프리셋 · 백업에 저장한 프리셋(그림체)을 바로 바꿉니다. 이미 만든 그림을 재생성하면 고른 그림체로 다시 그립니다. 사용 안 함이면 그 그림의 원래 그림체로 다시 그립니다.'));
     }
 }
 function homePage(page,{api,open,close,listen}){
@@ -199,7 +198,7 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
     const c=api.settings(),list=c.presets??[],applied=list[api.activeStyle?.()??-1]??null/* [add] 씬북+ 적용 중: 고른 프리셋 기록 */,reopen=()=>open(tab,true);
     const box=section(page,'프리셋','그림체 · 메인 프롬프트 · UC · 모델 · Steps · 참조를 묶어 둔 것입니다. 고르면 그림체가 한 번에 바뀌고 크기와 시드는 그대로입니다.');
     const now=()=>({...api.settings(),...pending()});
-    if(list.length)box.append(choiceChips('프리셋',list.map(p=>[p.name,p.name]),applied?.name??'',name=>{const p=api.settings().presets.find(x=>x.name===name);if(!p)return;api.saveSettings(inPresetStyle({...api.settings()},p));api.setActiveStyle?.(p.name);/* [add] 씬북+ 고른 프리셋 기록 */notice(`프리셋 “${name}” 적용 · 다시 그리기도 이 그림체로 그립니다.`);void reopen();}).wrap);
+    /* [add] 씬북+: 칩 대신 검색 · ★ 즐겨찾기 팝업 */if(list.length)box.append(presetChooser({label:'프리셋',presets:list,current:list.indexOf(applied),noneText:'적용 중인 프리셋 없음',noneLabel:'사용 안 함',onPick:index=>{if(index<0){api.clearActiveStyle?.();notice('프리셋 사용 안 함 · 다시 그리기는 그 그림의 원래 그림체로 그립니다.');return reopen();}const name=list[index].name;const p=api.settings().presets.find(x=>x.name===name);if(!p)return;const next=inPresetStyle({...api.settings()},p);if(MODELS[next.model]?.family!==5)next.transparent=false;api.saveSettings(next);api.setActiveStyle?.(p.name);notice(`프리셋 “${name}” 적용 · 다시 그리기도 이 그림체로 그립니다.`);return reopen();}}).wrap);
     const detail=el('details','ap2-preset-detail'),summary=el('summary','',applied?`적용 중 · ${applied.name}`:list.length?'적용 중인 프리셋 없음 · 지금 설정':'저장한 프리셋 없음 · 지금 설정');
     const lines=el('dl','ap2-preset-lines');
     for(const [label,value]of presetLines(applied?.config??c))lines.append(el('dt','',label),el('dd','',value));
@@ -217,22 +216,20 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
             const name=await askName('프리셋 이름 바꾸기',applied.name);if(!name||name===applied.name)return;
             const all=api.settings().presets??[];
             if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
-            api.setActiveStyle?.(name);/* [add] 고른 프리셋 기록도 새 이름으로 */return save(all.map(p=>p.name===applied.name?{...p,name}:p));
+            api.setActiveStyle?.(name);renamePresetFavorite(applied.name,name);/* [add] 고른 프리셋 기록 · 즐겨찾기도 새 이름으로 */return save(all.map(p=>p.name===applied.name?{...p,name}:p));
         },false,'fa-pen'));
     }else if(list.length){
         actions.append(button('기존 프리셋에 덮어쓰기',()=>{
-            const {dialog,body}=modal('덮어쓸 프리셋');dialog.classList.add('ap2-compact');
-            body.append(el('p','ap2-muted','지금 설정으로 바꿀 프리셋을 고르세요. 이름은 그대로 둡니다.'));
-            for(const p of api.settings().presets??[])body.append(button(p.name,async()=>{
-                dialog.close();const latest=now();notice(`프리셋 “${p.name}”을 지금 설정으로 바꿨습니다.`);
+            /* [add] 씬북+: 프리셋이 많아도 찾기 쉽게 검색 팝업으로 */openPresetPicker({title:'덮어쓸 프리셋 (이름은 그대로)',presets:api.settings().presets??[],onPick:index=>{
+                const latest=now(),p=(latest.presets??[])[index];if(!p)return;notice(`프리셋 “${p.name}”을 지금 설정으로 바꿨습니다.`);
                 return save((latest.presets??[]).map(item=>item.name===p.name?{name:p.name,config:{...latest,presets:undefined}}:item));
-            },false,'fa-floppy-disk'));
+            }});
         },false,'fa-floppy-disk'));
     }
     actions.append(button('이미지에서 가져오기',()=>imageImport(api,reopen),false,'fa-file-image'));
     if(applied)actions.append(button('삭제',async()=>{
         if(!await confirmAction('프리셋 삭제',`“${applied.name}”을 삭제할까요? 지금 설정은 그대로 남습니다.`))return;
-        return save((api.settings().presets??[]).filter(p=>p.name!==applied.name));
+        dropPresetFavorites([applied.name]);/* [add] 즐겨찾기에서도 뺌 */return save((api.settings().presets??[]).filter(p=>p.name!==applied.name));
     },false,'fa-trash-can'));
     box.append(actions,el('p','ap2-muted',applied?'아래 설정을 고치면 이 프리셋과 달라져 적용 중 표시가 풀립니다. 그대로 두려면 고친 뒤 기존 프리셋에 덮어쓰세요.':'NovelAI에서 받은 원본 PNG의 프롬프트 · 설정을 가져온 뒤 새 프리셋으로 저장할 수 있습니다.'));
 }
@@ -358,7 +355,8 @@ function imagePage(page,{api,open}){
     presets.append(el('p','ap2-muted','프리셋은 모델·크기·프롬프트·참조를 묶어 저장합니다.'));
     const presetName=field('새 프리셋 이름','');presetName.input.addEventListener('input',event=>event.stopPropagation());presets.append(presetName.wrap);
     presets.append(button('프리셋 저장',()=>{const name=presetName.read().trim();if(!name)throw new Error('프리셋 이름을 입력하세요.');const latest={...api.settings(),...readFields(fields)},list=[...(latest.presets??[])];if(list.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');list.push({name,config:latest});api.saveSettings({...latest,presets:list});return open('image',true);},false,'fa-plus'));
-    for(const [presetIndex,p] of (c.presets??[]).entries()){const row=el('div','ap2-preset-row');row.append(el('span','',p.name));if(presetIndex===styleActive)row.append(el('b','ap2-active-badge','적용 중'));/* [add] 적용 중 표시 */row.append(button('적용',()=>{api.saveSettings({...api.settings(),...p.config,automatic:'off'});api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);}));presets.append(row);}
+    /* [add] 씬북+: 검색 칸, ★ 즐겨찾기 먼저 */const presetRows=[],presetSearch=el('input','ap2-plus-picker-search');presetSearch.type='search';presetSearch.placeholder='프리셋 검색';presetSearch.setAttribute('aria-label','프리셋 검색');presetSearch.hidden=!(c.presets??[]).length;presets.append(presetSearch);presetSearch.addEventListener('input',event=>{event.stopPropagation();const q=presetSearch.value.trim().toLocaleLowerCase();for(const [row,item] of presetRows)row.hidden=!matchesQuery(item,q);});const presetStars=presetFavorites();
+    for(const {index:presetIndex,preset:p} of orderedPresets(c.presets)){const row=el('div','ap2-preset-row');presetRows.push([row,p]);row.append(el('span','',`${presetStars.has(p.name)?'★ ':''}${p.name}`));if(presetIndex===styleActive)row.append(el('b','ap2-active-badge','적용 중'));/* [add] 적용 중 표시 */row.append(button('적용',()=>{{const next={...api.settings(),...p.config,automatic:'off'};if(MODELS[next.model]?.family!==5)next.transparent=false;/* [add] 투명 배경은 V5에서만 */api.saveSettings(next);}api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();dropPresetFavorites([p.name]);/* [add] */api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);}));presets.append(row);}
     const transfer=el('div','ap2-actions');presets.append(transfer);
     transfer.append(button('이전 설정',()=>{const entries=api.settingsHistory(),{dialog,body}=modal('이전 설정');if(!entries.length){body.append(el('p','','저장된 이전 설정이 없습니다. 다음 변경부터 자동 보관합니다.'));return;}for(const entry of entries){const row=el('div','ap2-card');row.append(el('strong','',`${new Date(entry.time).toLocaleString()} · ${entry.reason}`),el('p','ap2-muted',`${MODELS[entry.settings.model]?.label??entry.settings.model??'기존 설정'} · ${entry.settings.width??'?'} × ${entry.settings.height??'?'}`),button('복구',()=>{api.restoreSettings(entry.settings);dialog.close();return open('image',true);}));body.append(row);}},false,'fa-clock-rotate-left'));
     transfer.append(button('내보내기',()=>downloadJson({schema:1,settings:api.settings()},'scenebook-settings.json'),false,'fa-file-export'));

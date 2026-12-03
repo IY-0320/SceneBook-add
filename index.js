@@ -35,7 +35,8 @@ import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤�
 import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from './src/addon/chat-helpers.mjs';
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
-import { deleteIllustrationImages, deletedJobIds } from './src/addon/gallery-delete.mjs';
+import { formatScenes, wantedFormat, jobFormat } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
+import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
 // 씬북+ 분석 답 길이: 보조 모델로 장면 쓰기(원본 새 기능)는 그 칸의 길이를, 그 밖에는 씬북+ 설정(자동/직접 정하기)을 씁니다.
@@ -128,7 +129,7 @@ function cleanSettings(value,lenient=false) {
     if(c.library.some(x=>!x.name))throw new Error('인물 이름을 입력하세요.');
     if(new Set(c.library.map(x=>x.name)).size!==c.library.length)throw new Error('인물 이름은 중복될 수 없습니다.');
     c.references=validateConfig(c).references;
-    fallback('presets',v=>{if(!Array.isArray(v)||v.length>30)throw new Error('프리셋은 최대 30개입니다.');});
+    fallback('presets',v=>{if(!Array.isArray(v))throw new Error('프리셋 목록 형식을 확인하세요.');}); /* [add] 씬북+: 프리셋 개수 제한 없음 (1000개까지 재 보니 느려지지 않음) */
     // Which preset is broken is said, so it can be fixed or deleted.
     c.presets=each(c.presets,p=>{try{return{name:text(p.name,100),config:{...generationConfig(validateConfig({...c,...p.config})),...(LOOKS.some(([id])=>id===p.config?.look)?{look:p.config.look}:{})}};}catch(error){throw new Error(`프리셋 「${String(p?.name??'').slice(0,40)}」: ${error.message}`);}});
     if(value.characterVisuals!==undefined){
@@ -548,6 +549,7 @@ function chooseVersion(index,slot,selected){
 // The scene a picture was made from, ready to edit or draw again: a page with its
 // panels, or the scene as written before SceneBook put the prompt in order.
 function sourceScene(job){return job.pageScene??job.plainScene??job.scene;}
+/* [add] 씬북+: 다시 그릴 때 그림 형식(want)을 따릅니다. 형식이 같으면 지금까지와 똑같이 그립니다. */async function plusRedraw(target,slot,job,config,scene=sourceScene(job),want=slot.photo?jobFormat(job):wantedFormat(target.config)){const made=await formatScenes({job,scene,want,target,render:config,analyze,notice,settings:settings()});return enqueue(target,made.scenes,slot.id,{...config,...made.config});}
 function restyled(job,seed=-1){
     /* [add] 씬북+: 직접 고른 프리셋이 있을 때만 그 그림체로 다시 그립니다. */{const styled=restyle(job.config);return{...styled,presetName:styled===job.config?(job.preset??''):styleName(styled),seed};}
     const preset=activePreset(settings());
@@ -686,7 +688,7 @@ function openIllustration(index,slot) {
     const ensureCurrent=()=>{if(!current(target)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 이미지를 다시 열어 주세요.');return context().chat.indexOf(target.message);};
     // Every action works on the version on screen, which is also the one the chat shows.
     const describe=job=>({
-        actions:[{label:'수정',icon:'fa-pen',close:true,run:()=>{ensureCurrent();return openQuickEdit(index,slot);}},{label:'재생성',icon:'fa-rotate-right',close:true,run:()=>{ensureCurrent();return enqueue(target,[sourceScene(job)],slot.id,restyled(job));}},
+        actions:[{label:'수정',icon:'fa-pen',close:true,run:()=>{ensureCurrent();return openQuickEdit(index,slot);}},{label:'재생성',icon:'fa-rotate-right',close:true,run:()=>{ensureCurrent();return plusRedraw(target,slot,job,restyled(job));/* [add] 그림 형식 */}},
             {label:'손보기',icon:'fa-paintbrush',close:true,run:()=>{const at=ensureCurrent();return openRetouch(at,slot,job);}}],
         more:[
             favoriteAction(job),
@@ -695,7 +697,7 @@ function openIllustration(index,slot) {
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>reviewImage(job)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(job)},
             ...(slot.versions.length>1?[{label:'버전 비교',icon:'fa-columns',run:()=>compareVersions(slot.versions,slot.selected)}]:[]),
-            {label:'같은 시드로 생성',icon:'fa-rotate-right',run:()=>{ensureCurrent();return enqueue(target,[sourceScene(job)],slot.id,restyled(job,job.seed));}}, /* [add] 씬북+ 적용 중 그림체 */
+            {label:'같은 시드로 생성',icon:'fa-rotate-right',run:()=>{ensureCurrent();return plusRedraw(target,slot,job,restyled(job,job.seed));}}, /* [add] 씬북+ 적용 중 그림체 · 그림 형식 */
             {label:'기본 시드로 저장',icon:'fa-thumbtack',run:()=>{saveSettings({...settings(),seed:job.seed});notice(`Seed ${job.seed} 저장됨`);}},
             // With several versions the bin takes out the one on screen; the whole place has its own entry.
             {label:'삭제',icon:'fa-trash-can',danger:true,run:async()=>{const at=ensureCurrent();if(await deleteIllustration(target,slot,job)){view.dialog.close();if(!slot.deleted&&slot.versions.length)openIllustration(at,slot);}}},
@@ -709,12 +711,12 @@ function openQuickEdit(index,slot) {
     const check=()=>{if(!current(target)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 이미지를 다시 열어 주세요.');};
     // The picture's own prompts, with its look taken back out so it is shown and applied once.
     const styled=restyle(job.config); /* [add] 씬북+: 적용 중인(직접 고른) 프리셋 그림체로 고칩니다 */
-    quickEdit({scene:job.plainScene??job.scene,page:job.pageScene,config:editableConfig(styled),plusPresets:settings().presets??[],seed:job.seed,imageUrl:job.url, /* [add] */
+    quickEdit({scene:job.plainScene??job.scene,page:job.pageScene,config:editableConfig(styled),plusPresets:settings().presets??[],plusJob:slot.photo?null:job,seed:job.seed,imageUrl:job.url, /* [add] */
         onRewrite:async(scene,request)=>{check();return(await analyze(target,[{...scene,after:Math.min(scene.after,target.snapshot.blocks.length)}],request,'all',false))[0];},
-        onGenerate:(scene,{size,keepSeed,saveDefault,pin,...edits})=>{
+        onGenerate:(scene,{size,keepSeed,saveDefault,pin,plusFormat,...edits})=>{
             check();
             if(saveDefault)saveSettings({...settings(),style:edits.style,negative:edits.negative,look:edits.look});/* [add] 도움말대로 메인 프롬프트·제외 요소·그림체만 기본값에 저장 */if(pin)pinQuickStyle(pin);/* [add] 연필에서 고른 그림체·프리셋을 기본 설정으로 고정 */
-            return enqueue(target,[scene],slot.id,{...styled,...edits,seed:keepSeed?job.seed:-1,...(size?sizeFor(job.config,size):{})}); /* [add] styled */
+            return plusRedraw(target,slot,job,{...styled,...edits,seed:keepSeed?job.seed:-1,...(size?sizeFor(job.config,size):{})},scene,plusFormat??jobFormat(job)); /* [add] styled · 연필 그림 형식 칸 */
         },
         onDetail:(scene,edits)=>{check();return compose(index,true,[scene],slot.id,{...styled,...edits,seed:job.seed});}, /* [add] styled */
     });
@@ -782,7 +784,7 @@ function renderMessage(index,shared=null) {
         const targetForImage=()=>{const target=capture(index);if(!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다.');return target;};
         for(const [label,icon,action]of [
             ['수정','fa-pen',()=>{targetForImage();return openQuickEdit(index,slot);}],
-            ['재생성','fa-rotate-right',()=>enqueue(targetForImage(),[sourceScene(job)],slot.id,restyled(job))],
+            ['재생성','fa-rotate-right',()=>plusRedraw(targetForImage(),slot,job,restyled(job))/* [add] 그림 형식 */],
         ]){const b=button('',()=>{toolsShown.get(figure)?.();return action();},false,icon);b.title=label==='재생성'?'같은 프롬프트, 새 시드로 다시 그리기':'프롬프트를 고쳐서 다시 그리기';b.setAttribute('aria-label',label);overlay.append(b);}
         // Cuts of one episode run edge to edge, one under another, without frames.
         const cut=!!(slot.cut||job.cut);if(cut)figure.classList.add('ap2-cut');
@@ -1080,7 +1082,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     hideFromGallery:async(ids,value=true)=>{const latest=settings(),list=new Set(latest.galleryHidden??[]);for(const id of ids)value?list.add(id):list.delete(id);saveSettings({...latest,galleryHidden:[...list]});},
     deleteImages,
     // [add] 씬북+ 갤러리 삭제 · 프리셋 빠른 선택 (원본 deleteImages 대신 씬북+ 방식)
-    deleteImages:async(jobs,permanent)=>{const result=await deleteIllustrationImages(jobs,permanent);if(permanent)await dropLettered(jobs.filter(job=>result.ids.includes(job.id)));return result;},deletedJobs:()=>deletedJobIds(),
+    deleteImages:async(jobs,permanent)=>{const result=await deleteIllustrationImages(jobs,permanent);if(permanent)await dropLettered(jobs.filter(job=>result.ids.includes(job.id)));return result;},deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),
     activeStyle:()=>activeStyleIndex(),setActiveStyle:name=>writeActiveStyle(name),clearActiveStyle:()=>writeActiveStyle(STYLE_NONE),applyStyle:index=>applyStylePreset(index),
     showPlans,chatImages:()=>context().chat.flatMap(message=>Object.values(message.extra?.[KEY]?.views??{}).flatMap(view=>(view.slots??[]).flatMap(slot=>slot.versions??[]))),
     settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,...value}),{reason:'복구 전',force:true});context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},

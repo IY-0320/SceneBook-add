@@ -4,6 +4,7 @@
 const {chromium}=require('playwright');const path=require('path');const out=process.argv[2]||'.';
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1200,height:900}});
  const errs=[];p.on('pageerror',e=>{if(!/Internal S/.test(e.message))errs.push(e.message)});
+ /* 씬북+ 프리셋 고르기 팝업에서 이름으로 고르기 */const choose=async(scope,name)=>{await scope.locator('.ap2-plus-chooser button').first().click();await p.waitForTimeout(300);await p.locator('dialog.ap2-plus-picker').last().locator('.ap2-plus-picker-main').filter({has:p.locator('.ap2-plus-picker-name',{hasText:new RegExp('^'+name+'( · 적용 중)?$')})}).first().click();await p.waitForTimeout(600);};
  await p.route('**/api/plugins/autopic2/health',r=>r.fulfill({json:{version:'0.5.3',models:{},hasKey:true}}));
  await p.route('**/api/plugins/autopic2/jobs',r=>r.fulfill({json:{jobs:[]}}));
  await p.goto('http://127.0.0.1:8000/');await p.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await p.waitForTimeout(1500);
@@ -24,18 +25,18 @@ const {chromium}=require('playwright');const path=require('path');const out=proc
 
  // 1. 맨 위 프리셋 칸
  await tab('프롬프트');
- console.log('프롬프트 탭 프리셋 칩',await page.locator('[role=radiogroup][aria-label="프리셋"] [role=radio]').allTextContents(),'|',await page.locator('.ap2-preset-detail summary').first().textContent());
- await page.locator('[role=radiogroup][aria-label="프리셋"] [role=radio]',{hasText:'당쓰'}).click();await p.waitForTimeout(800);
+ console.log('프롬프트 탭 프리셋 칩',await page.locator('.ap2-plus-chooser-name').first().textContent(),'|',await page.locator('.ap2-preset-detail summary').first().textContent());
+ await choose(page,'당쓰');await p.waitForTimeout(800);
  console.log('당쓰 고른 뒤',JSON.stringify(await st()),'|',await page.locator('.ap2-preset-detail summary').first().textContent());
  await p.screenshot({path:path.join(out,'m31-preset-prompt.png')});
- await tab('시작');const quick=page.locator('select').filter({has:p.locator('option',{hasText:'사용 안 함'})}).first();
- console.log('시작 탭 빠른 선택 값',await quick.evaluate(s=>s.options[s.selectedIndex].text));
+ await tab('시작');const quick=page.locator('.ap2-plus-chooser-field',{hasText:'적용할 프리셋'});
+ console.log('시작 탭 빠른 선택 값',await quick.locator('.ap2-plus-chooser-name').textContent());
  await tab('그림 설정');
  console.log('그림 설정 맨 위',await page.locator('.ap2-preset-detail summary').first().textContent(),'| 프리셋 · 백업 적용 중 배지',await page.locator('.ap2-preset-row',{has:p.locator('.ap2-active-badge')}).locator('span').first().textContent().catch(()=>'없음'));
  await page.getByRole('button',{name:'이름 바꾸기'}).click();await p.waitForTimeout(400);
  const ask=p.locator('dialog.ap2-compact').last();await ask.locator('input').fill('당쓰2');await ask.getByRole('button',{name:'저장'}).click();await p.waitForTimeout(900);
  console.log('이름 바꾼 뒤',JSON.stringify(await st()),'|',await page.locator('.ap2-preset-detail summary').first().textContent());
- await tab('시작');await quick.selectOption({label:'사용 안 함'});await p.waitForTimeout(900);
+ await tab('시작');await choose(quick,'사용 안 함');await p.waitForTimeout(900);
  await tab('프롬프트');console.log('사용 안 함 뒤',JSON.stringify(await st()),'|',await page.locator('.ap2-preset-detail summary').first().textContent());
 
  // 2. 갤러리 즐겨찾기 · 인물별

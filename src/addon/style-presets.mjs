@@ -3,6 +3,8 @@
 // 이미 만든 그림을 다시 만들 때 적용 중인 프리셋의 그림체를 반영합니다.
 import { host } from './host.mjs';
 import { splitLook } from '../framing.mjs';
+import { MODELS } from '../../plugin/core.mjs';
+import { presetChooser } from './preset-picker.mjs';
 
 const STYLE_STORE='scenebook-active-style';
 export const STYLE_NONE='\u0000none';
@@ -53,7 +55,8 @@ export function restyle(config){
 }
 export function applyStylePreset(index){
     const now=host.settings(),preset=now.presets?.[index];if(!preset)throw new Error('프리셋을 찾을 수 없습니다.');
-    host.saveSettings({...now,...preset.config});writeActiveStyle(preset.name);
+    const next={...now,...preset.config};if(MODELS[next.model]?.family!==5)next.transparent=false; /* 투명 배경은 V5에서만 */
+    host.saveSettings(next);writeActiveStyle(preset.name);
     host.notice(`그림체 적용 · ${preset.name}`);
 }
 
@@ -87,26 +90,24 @@ export function quickPresetPicker({presets,config,fields,characters,isFinal,fiel
     help.textContent=presets.length?'프리셋 · 백업에 저장한 그림체로 이 그림을 다시 그립니다. 크기와 시드는 그대로입니다.':'프리셋 · 백업에 저장한 프리셋이 아직 없습니다.';
     head.append(title,help);box.append(head);
     const current=presets.findIndex(p=>matchesStyle(p,config));
-    const pick=field('프리셋',current>=0?String(current):'',{choices:[['','지금 그림 그대로'],...presets.map((p,i)=>[String(i),p.name])]});
-    box.append(pick.wrap);
     const original={style:config.style??'',negative:config.negative??'',look:config.look??''};
-    let extra={},chosen=pick.read();
+    let extra={},chosen=current>=0?String(current):'';
     const set=(f,value)=>{f.input.value=value;f.input.dispatchEvent(new Event('input',{bubbles:true}));};
-    pick.input.addEventListener('change',()=>{
-        const value=pick.read(),preset=presets[Number(value)];
-        try{
-            if(value===''||!preset){extra={};set(fields.style,original.style);set(fields.negative,original.negative);set(fields.look,original.look);chosen=value;return;}
-            const model=MODELS[preset.config.model??config.model];
-            if(model&&characters()>model.characters)throw new Error(`이 프리셋의 모델은 인물 ${model.characters}명까지 지원합니다.`);
-            extra=Object.fromEntries(STYLE_KEYS.filter(k=>!['style','negative','look'].includes(k)&&preset.config[k]!==undefined).map(k=>[k,structuredClone(preset.config[k])]));
-            set(fields.style,preset.config.style??'');set(fields.negative,preset.config.negative??'');
-            if(typeof preset.config.look==='string')set(fields.look,preset.config.look);
-            chosen=value;
-            notice(isFinal()?`그림체 프리셋 · ${preset.name} · 최종 프롬프트를 직접 고친 그림이라 모델 등 설정만 바뀝니다.`:`그림체 프리셋 · ${preset.name}`);
-        }catch(e){pick.input.value=chosen;notice(e.message,true);}
-    });
+    // 프리셋이 많아도 찾기 쉽게: 누르면 검색 · ★ 즐겨찾기 팝업 (preset-picker.mjs)
+    const pick=presetChooser({label:'프리셋',presets,current,noneText:'지금 그림 그대로',noneLabel:'지금 그림 그대로',title:'그림체 프리셋',onPick:index=>{
+        const preset=presets[index];
+        if(index<0||!preset){extra={};set(fields.style,original.style);set(fields.negative,original.negative);set(fields.look,original.look);chosen='';return;}
+        const model=MODELS[preset.config.model??config.model];
+        if(model&&characters()>model.characters)throw new Error(`이 프리셋의 모델은 인물 ${model.characters}명까지 지원합니다.`);
+        extra=Object.fromEntries(STYLE_KEYS.filter(k=>!['style','negative','look'].includes(k)&&preset.config[k]!==undefined).map(k=>[k,structuredClone(preset.config[k])]));
+        set(fields.style,preset.config.style??'');set(fields.negative,preset.config.negative??'');
+        if(typeof preset.config.look==='string')set(fields.look,preset.config.look);
+        chosen=String(index);
+        notice(isFinal()?`그림체 프리셋 · ${preset.name} · 최종 프롬프트를 직접 고친 그림이라 모델 등 설정만 바뀝니다.`:`그림체 프리셋 · ${preset.name}`);
+    }});
+    box.append(pick.wrap);
     // 처음 보인 프리셋에서 다른 프리셋으로 바꿨을 때만 그 번호 (다시 그릴 때 기본 설정으로 고정)
-    const start=pick.read();
+    const start=chosen;
     return{wrap:box,extra:()=>structuredClone(extra),pinned:()=>chosen!==''&&chosen!==start?Number(chosen):-1};
 }
 

@@ -7,6 +7,12 @@ const hiddenKey=()=>`${host.KEY}_hidden_jobs`;
 const context=()=>SillyTavern.getContext();
 export function deletedJobIds(){const value=context().extensionSettings[hiddenKey()];return Array.isArray(value)?value:[];}
 function rememberDeleted(ids){if(!ids.length)return;const c=context();c.extensionSettings[hiddenKey()]=[...new Set([...deletedJobIds(),...ids])].slice(-2000);c.saveSettingsDebounced();}
+// 숨긴 그림 다시 보기: 파일까지 지운 그림은 되살릴 수 없으므로 따로 적어 두고 '숨긴 그림'에 보이지 않게 합니다.
+const goneKey=()=>`${host.KEY}_deleted_files`;
+export function removedFileIds(){const value=context().extensionSettings[goneKey()];return Array.isArray(value)?value:[];}
+function rememberRemoved(ids){if(!ids.length)return;const c=context();c.extensionSettings[goneKey()]=[...new Set([...removedFileIds(),...ids])].slice(-2000);c.saveSettingsDebounced();}
+// 갤러리에서 다시 보이게 (실리에서만 삭제한 그림)
+export function restoreHidden(ids){const c=context(),back=new Set(ids);c.extensionSettings[hiddenKey()]=deletedJobIds().filter(id=>!back.has(id));c.saveSettingsDebounced();return back.size;}
 
 async function removeFromCurrentChat(ids){
     const set=new Set(ids),ctx=context();let removed=0,dirty=false;
@@ -54,7 +60,7 @@ export async function deleteIllustrationImages(jobs,permanent){
             if(response.ok||response.status===404){done.push(job.id);result.deleted++;}else result.failed++;
         }catch{result.failed++;}
     }
-    rememberDeleted(done);result.hidden=done.length;result.ids=done;
+    rememberDeleted(done);rememberRemoved(done);result.hidden=done.length;result.ids=done;
     // 지우는 동안 다른 채팅으로 옮겼으면 그 채팅은 건드리지 않습니다.
     if(done.length){if(context().getCurrentChatId?.()===chatId)await removeFromCurrentChat(done);else result.chatChanged=true;}
     return result;

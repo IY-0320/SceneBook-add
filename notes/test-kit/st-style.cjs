@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:420,height:900}});
  const errs=[];p.on('pageerror',e=>errs.push(e.message));
+ /* 씬북+ 프리셋 고르기 팝업에서 이름으로 고르기 */const choose=async(scope,name)=>{await scope.locator('.ap2-plus-chooser button').first().click();await p.waitForTimeout(300);await p.locator('dialog.ap2-plus-picker').last().locator('.ap2-plus-picker-main').filter({has:p.locator('.ap2-plus-picker-name',{hasText:new RegExp('^'+name+'( · 적용 중)?$')})}).first().click();await p.waitForTimeout(600);};
  const sent=[];
  await p.route('**/api/plugins/autopic2/health',r=>r.fulfill({json:{version:'0.5.1',models:{},hasKey:true}}));
  await p.route('**/api/plugins/autopic2/generate',async r=>{const body=r.request().postDataJSON();sent.push(body.config);await r.fulfill({json:{id:body.id,url:'/user/images/autopic2/22222222-2222-4222-8222-222222222222.png',status:'done',created:new Date().toISOString(),scene:body.scene,config:body.config,seed:9}});});
@@ -17,16 +18,16 @@ const {chromium}=require('playwright');
  await p.evaluate(async()=>{await SillyTavern.getContext().executeSlashCommandsWithOptions('/scenebook');});await p.waitForTimeout(800);
  const st=p.locator('dialog.ap2-studio');
  console.log('시작 탭 섹션',JSON.stringify(await st.locator('.ap2-page:not([hidden]) h3').allTextContents()));
- const sel=st.locator('label',{hasText:'적용할 프리셋'}).locator('select');
+ const sel=st.locator('.ap2-plus-chooser-field',{hasText:'적용할 프리셋'});
  console.log('빠른 선택 칸',await sel.count());
- await sel.selectOption({label:'존연'});await p.waitForTimeout(600);
+ await choose(sel,'존연');await p.waitForTimeout(600);
  console.log('설정',JSON.stringify(await p.evaluate(()=>{const s=SillyTavern.getContext().extensionSettings.autopic2;return{style:s.style,model:s.model,active:SillyTavern.getContext().extensionSettings.autopic2_active_style};})));
  await p.keyboard.press('Escape');await p.waitForTimeout(400);
  await regen();console.log('씬북 창 존연 → 재생성',show());
  // 2) 연필에서 당쓰 고르고 다시 그리기 → 고정되는지
  await p.locator('#chat .ap2-figure').first().getByRole('button',{name:'수정'}).evaluate(n=>n.click());await p.waitForTimeout(700);
  const d=p.locator('dialog.ap2-quick-edit');
- await d.locator('section.ap2-edit-block',{has:p.locator('h3',{hasText:'그림체 프리셋'})}).locator('select').selectOption({label:'당쓰'});await p.waitForTimeout(300);
+ await await choose(d.locator('section.ap2-edit-block',{has:p.locator('h3',{hasText:'그림체 프리셋'})}),'당쓰');await p.waitForTimeout(300);
  await d.getByRole('button',{name:'다시 그리기'}).click();await p.waitForTimeout(2500);
  console.log('연필 당쓰 → 다시 그리기',show());
  console.log('연필 뒤 설정',JSON.stringify(await p.evaluate(()=>{const s=SillyTavern.getContext().extensionSettings.autopic2;return{style:s.style,model:s.model,active:SillyTavern.getContext().extensionSettings.autopic2_active_style};})));
@@ -48,7 +49,7 @@ const {chromium}=require('playwright');
  await regen();console.log('이름 기록 없이 존연 설정 → 재생성',show());
  // 6) 사용 안 함 → 그 그림 원래 그림체
  await p.evaluate(async()=>{await SillyTavern.getContext().executeSlashCommandsWithOptions('/scenebook');});await p.waitForTimeout(800);
- await st.locator('label',{hasText:'적용할 프리셋'}).locator('select').selectOption({label:'사용 안 함'});await p.waitForTimeout(600);
+ await choose(st.locator('.ap2-plus-chooser-field',{hasText:'적용할 프리셋'}),'사용 안 함');await p.waitForTimeout(600);
  await p.keyboard.press('Escape');await p.waitForTimeout(400);
  await p.evaluate(()=>{const s=SillyTavern.getContext().extensionSettings.autopic2;Object.assign(s,{style:'dang style',negative:'bad hands',model:'nai-diffusion-4-5-full',steps:28});});
  await regen();console.log('사용 안 함 → 재생성(직전 그림 그대로여야 함)',show());
