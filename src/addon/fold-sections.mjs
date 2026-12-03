@@ -6,13 +6,14 @@
 
 const KEY='autopic2_folds'; // {open:[구역 제목…]} · {all:true}면 모두 펼침(테스트용)
 const SKIP=new Set(['먼저 준비할 것']); // 준비가 안 됐을 때 꼭 보여야 하는 구역
+const NO_SUM=title=>title==='메인 프롬프트'||/\bUC\b/.test(title); // 긴 프롬프트 글은 잘려서 쓸모없으니 요약을 비움
 const CSS=`
 .ap2-section[data-plus-fold]{padding:0 16px;border:1px solid var(--ap2-line)}
 .ap2-section[data-plus-fold=open]{padding-bottom:12px}
-.ap2-section[data-plus-fold]>.ap2-section-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:10px;min-height:52px;margin:0;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.ap2-section[data-plus-fold]>.ap2-section-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:10px;grid-template-rows:52px auto;align-content:start;min-height:52px;margin:0;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
 .ap2-section[data-plus-fold]>.ap2-section-head:focus-visible{outline:2px solid var(--ap2-fg);outline-offset:-2px;border-radius:12px}
 .ap2-section[data-plus-fold]>.ap2-section-head>h3{grid-column:1}
-.ap2-section[data-plus-fold]>.ap2-section-head>p{grid-column:1/-1;margin:-6px 0 10px}
+.ap2-section[data-plus-fold]>.ap2-section-head>p{grid-column:1/-1;margin:-8px 0 12px}
 .ap2-plus-fold-sum{grid-column:2;min-width:0;text-align:right;color:var(--ap2-muted);font-size:.82em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ap2-plus-fold-chev{grid-column:3;color:var(--ap2-muted)!important;font-size:.8em;transition:transform .15s}
 .ap2-section[data-plus-fold=open] .ap2-plus-fold-chev{transform:rotate(180deg)}
@@ -35,6 +36,7 @@ function remember(title,open){
 // 지금 값 요약: 스위치(켜짐/꺼짐) · 고른 칩·세그먼트 · 선택 칸 · 프리셋 이름 · 글 칸 앞부분 · 숫자 칸 · 버튼 이름
 const clip=(text,n=24)=>{text=String(text??'').replace(/\s+/g,' ').trim();return text.length>n?`${text.slice(0,n)}…`:text;};
 function summarize(box){
+    if(NO_SUM(titleOf(box)))return '';
     const parts=[],add=text=>{text=clip(text);if(text&&!parts.includes(text))parts.push(text);};
     for(const node of box.querySelectorAll('input[role=switch], [aria-checked=true], [aria-pressed=true].ap2-segment, select, .ap2-plus-chooser-name, textarea, input[type=number], .ap2-summary-row, .ap2-quick .ap2-button')){
         if(parts.length>=3)break;
@@ -44,7 +46,7 @@ function summarize(box){
         else if(node.matches('textarea'))add(node.value||'비어 있음');
         else if(node.matches('input[type=number]')){const label=node.closest('.ap2-field')?.querySelector('.ap2-field-label')?.textContent;add(label?`${clip(label,10)} ${node.value}`:node.value);}
         else if(node.matches('.ap2-summary-row'))add(node.querySelector(':scope > :nth-child(2)')?.textContent||node.textContent);
-        else add(node.textContent);
+        else add(node.children.length?[...node.childNodes].map(n=>n.textContent).join(' '):node.textContent); /* '세로' + '832×1216' 처럼 붙지 않게 */
     }
     return parts.join(' · ');
 }

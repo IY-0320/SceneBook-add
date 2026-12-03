@@ -82,6 +82,12 @@
   - 기억: `extensionSettings.autopic2_folds={open:[제목…]}`. **`{all:true}`면 모두 펼침 — 테스트용.** 예전 테스트는 펼친 화면을 전제로 하므로 `st-fold`가 끝날 때 `{all:true}`로 돌려 둠(새 실리 환경이면 먼저 `st-fold`를 돌리거나 직접 설정).
   - 원본 '프리셋 · 백업' 같은 `details.ap2-group`은 테두리만 맞춤.
   - 요약은 안 보이는 탭(`.ap2-page[hidden]`)에 있어도 만들어야 함(처음엔 그 조건에 걸려 빈 요약이었음).
+- **12-03 7차 수정 (사용자 사진: 펼친 구역 제목이 윗선·설명에 붙음 / 메인·UC 요약 쓸모없음 / 꾹 눌러 순서 바꾸기)**:
+  - 붙은 원인: 접기 CSS가 구역 윗여백 0 + 머리 grid `min-height:52px`. 설명(p)이 있는 구역은 머리가 두 줄이라 52px를 나눠 제목 줄이 얇아짐 + p `margin-top:-6px`. → `grid-template-rows:52px auto;align-content:start`, p `margin:-8px 0 12px`. 이제 모든 구역 '윗선→제목 17px · 제목→설명 8px'.
+  - `NO_SUM`: '메인 프롬프트'·'UC'가 든 구역은 요약 비움. 세그먼트 요약은 자식 글을 띄어 씀('세로 832×1216').
+  - `src/addon/reorder.mjs`(`initReorder`): 0.45초 꾹(10px 넘게 움직이면 취소 = 평소 스크롤) → 원래 자리는 점선 빈칸(`.ap2-plus-drag-slot`), 계산된 모양을 그대로 옮긴 복사본(`.ap2-plus-drag-float`, 반투명 테마 배경은 불투명 조상 배경을 깔아 줌, 줄 밖으로 안 나가게 clamp)이 따라옴, 줄 끝에서 자동 스크롤. 들어 올린 동안 document `touchmove`(passive:false)에서 preventDefault. 놓은 직후 click은 0.4초 막음(탭 열림·카드 펼침 방지). pointer 이벤트 + setPointerCapture.
+  - 탭: `extensionSettings.autopic2_tab_order=[page id…]`, 확장 칸·큰 창 `.ap2-nav`가 생기면 바로 적용(모르는/빠진 id는 원래 순서로 뒤에).
+  - 인물: 원본 `characters-ui.mjs`에 `[add]` 한 줄 `list._plusMove(from,to)`(remember → splice → `render(true)`). 원본 인물 탭은 input 때 바로 저장하므로 놓자마자 저장됨(사용자 선택 '인물도 바로 저장'), 되돌리기 가능.
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
 - **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.31'), 업데이트 기록 최신 상자는 버전 이름·날짜만 `0.6.31-add.1.2.0 · 2026. 12. 03`으로 바꿈. **12-03 새 기능은 노트에 아직 안 적음**(사용자가 요청하면 씀. 그때 메모: 숨긴 그림, 프리셋 고르기 팝업·검색·★·개수 제한 없음, 프리셋 · 백업은 ★만, 이미지 읽기 프리셋 삭제·투명 배경, 재생성·연필 그림 형식(고른 형식 기억·예전 지시 불러오기), 갤러리 삭제(채팅에서 빼고 파일 남김)·위쪽 정리·칩 한 줄, 프리셋 아이콘 버튼, 휴대폰 씬북 선택창(가운데), 확장 칸 메뉴 탭 한 줄, 프리셋 · 백업 목록 + ⋯ 메뉴, 아이콘 반투명·큰 그림 톡 숨김, 프리셋은 그림체만 적용, 갤러리 고르기·전체 선택·선택 해제, 9번 '다음 할 일'로 바뀌는 것들, 그리고 **'원본으로 돌아가면 30개 넘는 프리셋이 지워짐' 경고 강조**).
   - 업데이트 기록 완성본은 `notes/post/kkangtong-updates.html`(본문과 따로 붙이는 블록). 0.6.5-add.1.2.0 때 둘 다 사용자에게 줬음.
@@ -136,6 +142,7 @@
 | `output-rules.mjs` · `output-rules-store.mjs` | 지시문 편집 창의 출력 규칙 고치기(칸·기본 규칙으로), 저장소(원본 injection/prompts가 읽음) |
 | `tidy.mjs` | 화면 정리 CSS(갤러리 툴바 아이콘 줄·고르기 줄, 휴대폰 칩 한 줄)와 고른 칩으로 옆 스크롤(`initTidy`, `tidyGallery`) |
 | `select-sheet.mjs` | 휴대폰에서 씬북 창 선택 칸을 화면 가운데 씬북 선택창으로(`initSelectSheet`, `openSelectSheet`) |
+| `reorder.mjs` | 꾹 눌러 드래그로 메뉴 탭·인물 카드 순서 바꾸기(`initReorder`, 키 `autopic2_tab_order`) |
 | `fold-sections.mjs` | 굵은 제목 구역 접기 · 지금 값 요약 · 펼친 것 기억(`initFoldSections`, 키 `autopic2_folds`) |
 | `prompt-presets.mjs` | 저장한 지시문(지시문 편집 창 탭마다) · 지시문 세트(프롬프트 탭 'AI 지시문 · 프롬프트 공유' 칸) |
 
@@ -251,6 +258,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - 갤러리 '고르기'는 이제 아이콘이라 `getByRole('button',{name:'고르기',exact:true})`(카드 이름 'p0 · 고르기'와 겹침). 고르기 줄 메뉴는 `.ap2-menu-trigger` → `.ap2-action-panel:popover-open` 버튼. `st-gallery-pick`은 서버 기록 가짜에 같은 그림을 넣음(삭제 뒤 숨긴 그림에 보이게).
   - 12-03 네 번째 수정 뒤 tidy(PC·휴대폰)·gallery-pick·sel·tabs·zoom·merge31·gfmt·prompt-presets·tap-preset·format-reuse(webtoon·cuts)·plus-features·fix·ver·style 통과, qe는 줄줄이 돌릴 때 또 실패 → 혼자 통과(타이밍).
   - `st-tidy2.cjs <폴더>` 확장 칸(휴대폰·PC): 메뉴 탭 한 줄·⛶·? 같은 줄 오른쪽·뒤쪽 탭 누르면 밀림, 갤러리 툴바, 그림 위치 칸 → 가운데 선택창(위아래·좌우 여백 같음)·저장, 프리셋 · 백업 맨 위 줄·⋯ 메뉴·전체 보기·새로 저장 창(가운데)·줄 ⋮ 삭제. 스크린샷 `*-drawer-*`·`*-center-sheet`·`*-backup*`·`*-save`. (설정을 바꾼 뒤 새로고침하려면 저장을 기다려야 함)
+  - `st-reorder.cjs <폴더>` 꾹 눌러 순서(휴대폰, CDP 진짜 터치): 짧게 밀기=스크롤만, 갤러리 탭 맨 앞으로 · 탭 안 열림 · 새로고침/큰 창 같음, 인물 3번째 맨 위로 · 바로 저장 · 되돌리기. 끝나면 인물 목록·탭 순서 되돌림.
   - `st-fold.cjs <폴더>` 구역 접기(휴대폰): 처음 모두 접힘·요약, 자동 삽화 펼침, 그림체 바꾸면 요약, 새로고침 뒤 유지, 큰 창도 같음, 끝나면 `{all:true}`.
   - 프리셋 · 백업 '전체 보기'는 이제 맨 위 ⋯ 메뉴 안(`.ap2-plus-backup-top .ap2-menu-trigger`). `st-plus-features` 고침.
   - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
