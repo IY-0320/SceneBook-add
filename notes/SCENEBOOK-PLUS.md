@@ -31,6 +31,7 @@
       - 0.6.5 작게 표시: `index.js` 그림 폭 `min(360px, 66%)` 원본 그대로 → 휴대폰에서도 줄어듦(Pixel 7: 300→198px, PC 530→350px 확인). 표시 탭 도움말도 원본 그대로.
       - 0.6.4 분석 답 길이: 씬북+는 길이를 **씬북+ 코드**로 처리하므로 git 병합만으론 안 들어감 → `index.js` `plusLength`의 자동값을 원본 `AUTO_ANALYSIS_LENGTH`(16,000)로 바꿈(정밀 분석 상태 추적 요청도 같은 값). `analysis-response.mjs` 도움말 '자동은 16,000…24,000 이상'. 씬북+ 응답 읽기 실패 오류에도 원본 `CUT_REPLY_HELP` 붙임. 정밀 분석 상태 추적 오류 문구는 원본 그대로. studio의 원본 lengthMode 칸은 버리고 씬북+ `analysisLengthField` 유지.
       - `analysis-reply.mjs`, `server-health.mjs`, `tag-rules.mjs`는 원본과 똑같음.
+      - **칸 이름 맞추기 (12-03, 사용자 결정):** 원본 안내 문구 `CUT_REPLY_HELP`("직접 정하기로 늘리거나")는 원본 그대로 두고, 씬북+ 분석 답 길이 칸 이름을 원본에 맞춤: 고르기 '자동 / **직접 정하기**', 숫자 칸 '**최대 길이 (토큰)**'(원본 칸 이름), 도움말 '직접 정하기로 24,000 이상'. `ADD.md`·깡통 본문(기능 카드·자주 묻는 질문)도 '직접 정하기'로, 질문 답의 '16,000 정도로'는 자동이 16,000이 됐으므로 '24,000 정도로'. 앞으로 안내 문구는 원본을 따라가고, 씬북+ 화면 이름을 원본 안내에 맞춘다.
     - **원본 0.6.3 병합**: 구도 규칙(`tag-rules.mjs` CAMERA_RULE·CAMERA_RULE_SHORT)에 '카메라가 설 수 있으면 극적인 각도(뒤에서·아래에서·위에서·멀리서·클로즈업)'. 원본과 한 글자도 다르지 않게 들어감(`git diff 7e905e1 -- src/tag-rules.mjs` 비어 있음). 이 규칙은 **기본 지시문 안**에 있으므로, 지시문을 직접 고쳐 저장한 사람에겐 안 들어감(출력 규칙과는 상관없음).
     - **갤러리 그림 형식 칸**(`gallery-format.mjs`): 범위 칸과 함께 걸러짐. 형식 기록 `extensionSettings.autopic2_job_formats`(id→형식, 삽화는 안 적음; 그릴 때·채팅 열 때·갤러리 열 때 기록), 기록 없는 서버 그림은 프롬프트 문장으로 짐작(웹툰 컷·세로 웹툰은 구분 안 돼 둘 다). '전체 삽화'는 서버 최근 100개 + 현재 채팅(서버 플러그인 한도, 늘리려면 플러그인 교체 필요 — 사용자에게 제안만 함).
     - **이미지 읽기 메인·UC 프롬프트 고치기**(`import-ui.mjs` [add] 줄, 고친 값이 설정 적용·장면 열기·프리셋 빠른 저장에 쓰임).
@@ -167,6 +168,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-navlag.cjs` 탭 표시 지연(휴대폰 속도로 클릭→다음 그리기 ms)
   - `st-compact.cjs <폴더>` 작게 표시 끔/켬 그림 폭(휴대폰·PC) + 스크린샷 4장
   - `st-len3.cjs` 분석 답 길이 자동 16,000 / 직접 20,000 / 못 읽는 답에 고치는 법 안내
+  - `st-lenlabel.cjs <스크린샷.png>` 분석 답 길이 칸 이름·저장
   - 0.6.5-add.1.2.0에서 tabs·gen·rules·style·gfmt·prompt-presets·import-preset·compact·len3 통과. (gen·style의 "Internal S…" 오류는 가짜 서버 응답 때문이라 무시)
   - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
 - 실리 서버가 꺼져 있으면(컨테이너 재시작 등) `st-app` 폴더에서 `(setsid nohup node server.js --port 8000 > $W/st.log 2>&1 &)`로 다시 켬. 고친 확장은 매번 `data/default-user/extensions/SceneBook-add/`에 다시 복사해야 반영됨.
@@ -191,7 +193,6 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
 
 ## 9. 남은 일 / 다음에 할 수 있는 것
 
-- **사용자 답 기다리는 것:** 원본 안내 문구 `CUT_REPLY_HELP`(`src/analysis-reply.mjs`)는 "직접 정하기로 늘리거나"라고 쓰는데 씬북+ 칸 이름은 "직접 입력". 맞출지 물어봄(원본 파일이라 씬북+ 쪽에서 바꾸려면 [add] 연결 필요).
 - '작게 표시'가 휴대폰에서 안 줄던 문제: 원본 0.6.5로 해결, 사용자에게 보고함.
 - 터묵스가 업데이트 중 꺼지면 로그 받아서 원인 확인.
 - 원본 씬북이 새로 나오면: 병합(1번 원칙) + 테스트 + 사용자 확인 뒤 버전 올리기 + 깡통 글 2개 갱신.

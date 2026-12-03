@@ -35,7 +35,7 @@ export function parseAnalysisResponse(raw,parse){
 // 원본 설정 정리 과정에서 지워지지 않도록 씬북 설정과 따로 저장합니다.
 const lengthKey=()=>`${host.KEY}_analysis_length`;
 export const LENGTH_MIN=1000,LENGTH_MAX=128000;
-// 저장된 값: 없으면 자동(0), 있으면 직접 입력한 토큰 수
+// 저장된 값: 없으면 자동(0), 있으면 직접 정한 토큰 수
 export function readAnalysisLength(){
     const value=Math.round(Number(SillyTavern.getContext().extensionSettings[lengthKey()]));
     return Number.isFinite(value)&&value>=LENGTH_MIN&&value<=LENGTH_MAX?value:0;
@@ -48,13 +48,13 @@ export function writeAnalysisLength(value){
 // automatic: 자동일 때 쓸 길이
 export const analysisLength=automatic=>readAnalysisLength()||automatic;
 
-// 그림 설정 → 수동 분석의 '분석 답 길이' 칸: 자동 / 직접 입력
+// 그림 설정 → 수동 분석의 '분석 답 길이' 칸: 자동 / 직접 정하기 (원본 칸·안내 문구와 같은 이름)
 // 씬북 설정과 따로 저장하므로 원본 자동 저장으로 변경을 전달하지 않습니다.
 export function analysisLengthField({field,notice}){
     const wrap=document.createElement('div');
     const saved=readAnalysisLength();
-    const mode=field('분석 답 길이 (토큰)',saved?'custom':'',{choices:[['','자동'],['custom','직접 입력']],help:'자동은 16,000 토큰입니다. 생각(추론)하는 AI는 이 길이를 생각에 먼저 써서, 모자라면 결과가 잘리거나 빈 답이 옵니다. 그러면 직접 입력으로 24,000 이상을 주세요. 최대치일 뿐이라 실제로 쓴 만큼만 비용이 듭니다. 모델이 지원하는 최대 출력보다 크면 오류가 날 수 있습니다.'});
-    const amount=field('직접 입력 (토큰)',saved||16000,{type:'number',min:LENGTH_MIN,max:LENGTH_MAX,step:1000});
+    const mode=field('분석 답 길이 (토큰)',saved?'custom':'',{choices:[['','자동'],['custom','직접 정하기']],help:'자동은 16,000 토큰입니다. 생각(추론)하는 AI는 이 길이를 생각에 먼저 써서, 모자라면 결과가 잘리거나 빈 답이 옵니다. 그러면 직접 정하기로 24,000 이상을 주세요. 최대치일 뿐이라 실제로 쓴 만큼만 비용이 듭니다. 모델이 지원하는 최대 출력보다 크면 오류가 날 수 있습니다.'});
+    const amount=field('최대 길이 (토큰)',saved||16000,{type:'number',min:LENGTH_MIN,max:LENGTH_MAX,step:1000});
     amount.wrap.hidden=!saved;wrap.append(mode.wrap,amount.wrap);
     for(const f of [mode,amount])for(const type of ['input','change'])f.input.addEventListener(type,event=>event.stopPropagation());
     const commit=()=>{

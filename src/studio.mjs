@@ -261,7 +261,7 @@ function imagePage(page,{api,open}){
     addField(analysis,fields,'profileId','연결 프로필',c.profileId,{choices:[['','현재 채팅 연결'],...api.profiles().map(p=>[p.id,p.name])],help:'따로 고르지 않아도 현재 대화에 사용하는 AI로 분석합니다.'});
     addField(analysis,fields,'analysisMode','분석 방식',c.analysisMode,{choices:[['quick','빠르게'],['precise','정밀하게']],help:'정밀 분석은 복장·외형 시점 확인에 LLM을 한 번 더 호출합니다.'});
     addField(analysis,fields,'contextMessages','함께 읽을 이전 메시지',c.contextMessages,{type:'number',min:0,max:30,step:1});
-    // [add] 분석 답 길이: 자동 / 직접 입력 (씬북+ 방식, 씬북 설정과 따로 저장)
+    // [add] 분석 답 길이: 자동 / 직접 정하기 (씬북+ 방식, 씬북 설정과 따로 저장)
     analysis.append(analysisLengthField({field,notice}));
     analysis.append(button('마지막 답변 분석',()=>api.analyze(),false,'fa-wand-magic-sparkles'));
     saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));

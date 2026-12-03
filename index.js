@@ -38,7 +38,7 @@ import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NO
 import { deleteIllustrationImages, deletedJobIds } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
-// 씬북+ 분석 답 길이: 보조 모델로 장면 쓰기(원본 새 기능)는 그 칸의 길이를, 그 밖에는 씬북+ 설정(자동/직접 입력)을 씁니다.
+// 씬북+ 분석 답 길이: 보조 모델로 장면 쓰기(원본 새 기능)는 그 칸의 길이를, 그 밖에는 씬북+ 설정(자동/직접 정하기)을 씁니다.
 const plusLength=config=>Number(config.analysisLength)>=1000?Math.min(128000,Math.round(Number(config.analysisLength))):plusAnalysisLength(AUTO_ANALYSIS_LENGTH); /* 자동은 원본 0.6.4와 같은 16,000 */
 import { readAnalysisReply, analysisLength, CUT_REPLY_HELP, AUTO_ANALYSIS_LENGTH } from './src/analysis-reply.mjs';
 import { compileScene } from './src/prompt-order.mjs';
