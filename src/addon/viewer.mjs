@@ -16,6 +16,9 @@ import { shownUrl } from '../lettering.mjs'; // 말풍선 글자를 얹은 그�
 const CSS=[
     '.ap2-dialog.ap2-viewer.ap2-plus-viewer .ap2-body{display:grid;place-items:center;padding:0;overflow:hidden}',
     '.ap2-dialog.ap2-viewer.ap2-plus-viewer .ap2-full{transition:none;transform-origin:0 0}',
+    // 그림을 한 번 누르면 위 정보·아래 버튼·확대 버튼을 숨기고, 다시 누르면 보입니다. (자리는 그대로라 그림이 움직이지 않습니다)
+    '.ap2-plus-viewer :is(.ap2-header,.ap2-viewer-footer,.ap2-zoom-tools){transition:opacity .18s ease}',
+    '.ap2-plus-viewer.ap2-plus-bare :is(.ap2-header,.ap2-viewer-footer,.ap2-zoom-tools){opacity:0;pointer-events:none}',
 ].join('\n');
 function addStyle(){if(document.getElementById('ap2-plus-viewer-css'))return;const css=document.createElement('style');css.id='ap2-plus-viewer-css';css.textContent=CSS;document.head.append(css);}
 
@@ -31,7 +34,7 @@ export function openViewer({items,index=0,describe=()=>({}),onShow=()=>{}}){
     const heading=target=>[sceneLabel(target.scene)||'삽화',target.preset||styleName(target.config)].filter(Boolean).join(' · ');
     const label=sceneLabel(job.scene)||'삽화',{dialog,body}=modal(heading(job),info(job,start));dialog.classList.add('ap2-viewer','ap2-plus-viewer');
     const img=el('img','ap2-full');img.src=shownUrl(job);img.alt=label;body.append(img);
-    const zoom=enableZoom(body,img,iconButton);
+    const zoom=enableZoom(body,img,iconButton,()=>dialog.classList.toggle('ap2-plus-bare'));
     const footer=el('footer','ap2-footer ap2-viewer-footer');
     const run=item=>{if(item.close)dialog.close();return item.run();};
     const fill=(target,list,extra)=>{

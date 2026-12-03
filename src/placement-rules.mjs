@@ -12,7 +12,7 @@ export function sceneCount(config){
 // format: text (key: value lines), json, analysis (the separate scene-writing request), lean.
 export function placementRule(config,format){
     const max=config.maxScenes,cuts=cutMode(config);
-    if(config.placement==='auto'&&!cuts)return autoPlacementRule(format,placementRule({...config,placement:'inline'},format)); // [add]
+    if(config.placement==='auto'&&!cuts)return autoPlacementRule(format,placementRule({...config,placement:'inline'},format),config); // [add]
     if(config.placement==='auto'){
         if(format==='analysis')return `Each picture is shown right after the TARGET paragraph it depicts. For every scene set after to that TARGET block index and evidence to an exact phrase of 4 to 12 words copied from that block. This replaces any earlier note that indices or quotes are unnecessary. ${cuts?CUT_ORDER:AUTO_COUNT(max)}`;
         const where='counting the blank-line-separated paragraphs of your reply from 1';

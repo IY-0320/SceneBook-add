@@ -22,6 +22,8 @@ export function initChatHelpers(){
             // 삽화 위 연필·재생성 아이콘: 테마가 아이콘을 회색으로 칠해도 흰색으로 보이게 합니다.
             '.ap2-figure .ap2-image-actions .ap2-button,.ap2-figure .ap2-image-actions .ap2-button i{color:#fff!important}',
             '.ap2-figure .ap2-image-actions .ap2-button i{filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 2px #0009)}',
+            // 연필·재생성 아이콘은 그림을 덜 가리도록 투명도 40%(불투명도 60%)로 보입니다.
+            '.ap2-figure .ap2-image-actions .ap2-button{opacity:.6}',
             '.ap2-zoom-tools{position:absolute;right:10px;bottom:10px;z-index:2;display:flex;gap:6px}',
             '.ap2-dialog.ap2-viewer .ap2-zoom-tools .ap2-button i{color:#fff!important}',
             '.ap2-dialog.ap2-viewer .ap2-zoom-tools .ap2-button{width:38px;min-height:38px;padding:0;border-radius:50%;background:#000000a6;color:#fff;backdrop-filter:blur(8px)}',

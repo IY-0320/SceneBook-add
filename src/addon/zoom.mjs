@@ -7,7 +7,8 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
 // area: 그림이 보이는 영역(.ap2-body), img: 확대할 그림
 // makeButton(label, icon, action): 원본 ui.mjs의 iconButton
-export function enableZoom(area,img,makeButton){
+// onTap(): 한 번 톡 눌렀을 때 (두 번 톡톡이 아닐 때만, 잠깐 기다렸다가 부릅니다)
+export function enableZoom(area,img,makeButton,onTap=null){
     let scale=1,tx=0,ty=0;
     img.style.transformOrigin='0 0';img.style.willChange='transform';img.draggable=false;
     area.style.touchAction='none';area.style.position='relative';
@@ -37,7 +38,7 @@ export function enableZoom(area,img,makeButton){
     const resetZoom=(smooth=false)=>{scale=1;tx=ty=0;apply(smooth);};
 
     // 손가락·마우스
-    const pointers=new Map();let pinch=null,pan=null,lastTap=null,moved=false;
+    const pointers=new Map();let pinch=null,pan=null,lastTap=null,moved=false,tapTimer=0;
     area.addEventListener('pointerdown',event=>{
         if(event.target.closest('button'))return;
         // 새 손길의 첫 손가락이면, 끝 신호를 못 받고 남은 손가락 기록을 비웁니다.
@@ -70,8 +71,12 @@ export function enableZoom(area,img,makeButton){
         if(single&&!moved&&event.type==='pointerup'){
             const now=Date.now();
             if(lastTap&&now-lastTap.time<320&&Math.hypot(event.clientX-lastTap.x,event.clientY-lastTap.y)<30){
-                lastTap=null;if(scale>1)resetZoom(true);else zoomAt(DOUBLE,event.clientX,event.clientY,true);
-            }else lastTap={time:now,x:event.clientX,y:event.clientY};
+                clearTimeout(tapTimer);lastTap=null;if(scale>1)resetZoom(true);else zoomAt(DOUBLE,event.clientX,event.clientY,true);
+            }else{
+                lastTap={time:now,x:event.clientX,y:event.clientY};
+                // 한 번 톡: 두 번째 톡이 오지 않으면 그때 알립니다.
+                if(onTap){clearTimeout(tapTimer);tapTimer=setTimeout(()=>{if(lastTap?.time===now)onTap();},330);}
+            }
         }
     };
     for(const type of ['pointerup','pointercancel'])area.addEventListener(type,release);

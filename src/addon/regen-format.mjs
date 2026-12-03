@@ -1,9 +1,11 @@
 // 씬북+ · 다시 그릴 때 그림 형식 따르기
 // 재생성은 그 그림의 장면을 그대로 쓰기 때문에, 그림 설정에서 형식(삽화·웹툰 컷·만화 등)을 바꿔도 예전 형식으로 그려졌습니다.
 // 여기서는 그림의 형식과 원하는 형식이 다를 때만 장면을 바꿉니다. (같으면 지금까지와 똑같이 그림)
-// - 만화·웹툰 → 삽화: 저장된 장면에서 칸 정보만 빼고 바로 그림 (AI 요청 없음)
+// - 만화·웹툰 → 삽화: 칸으로 나뉜 장면은 인물이 칸마다 들어 있어, 칸만 빼면 인물 없는 그림이 됩니다.
+//   그래서 이 장면 하나를 AI가 삽화로 다시 씀 (AI 요청 1번). 칸 없는 장면이면 칸 정보만 빼고 바로 그림.
 // - 삽화 → 만화·웹툰: 칸 나누기와 대사가 필요해서 그 장면 하나를 AI가 새 형식으로 다시 씀 (원본 '장면 다시 쓰기'와 같은 요청 1번)
 // 그림 고치기(연필)의 '그림 형식' 칸도 이 함수를 씁니다.
+// 연필에서 고른 형식은 그 그림 자리(slot.plusFormat)에 남겨, 채팅의 재생성도 그 형식으로 그립니다. (pickedFormat)
 import { PAGE_FORMATS, pagesAllowed, withCuts } from '../comic.mjs';
 import { el, field } from '../ui.mjs';
 
@@ -37,8 +39,17 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
         const base=plain(scene);
         // 웹툰 세로 띠 크기는 보통 삽화 크기로 돌려놓습니다.
         const long=Math.max(render.width,render.height)/Math.min(render.width,render.height)>1.6;
+        const size=long?{width:settings.width,height:settings.height}:{};
+        // 칸마다 인물이 들어 있던 장면: 칸을 빼면 인물이 사라지므로 AI가 삽화 한 장으로 다시 씁니다.
+        if(scene?.page?.panels?.length&&!base.finalPrompt){
+            target.config=withCuts({...target.config,model:render.model,pageFormat:'single'});
+            notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔, AI가 이 장면을 한 장 그림으로 다시 씁니다.`);
+            const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],'','all',false);
+            if(!scenes?.length)throw new Error('AI가 삽화 장면을 쓰지 못했습니다.');
+            return{scenes:scenes.slice(0,1),config:size};
+        }
         notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔 다시 그립니다.`);
-        return{scenes:[base],config:long?{width:settings.width,height:settings.height}:{}};
+        return{scenes:[base],config:size};
     }
     if(!pagesAllowed(render))throw new Error(`${formatLabel(want)}은(는) NovelAI V5 모델에서만 그릴 수 있습니다. 그림 설정이나 그림체 프리셋에서 V5 모델을 골라 주세요.`);
     const base=plain(scene);
@@ -51,11 +62,14 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     return{scenes:scenes.slice(0,1),config:{}};
 }
 
+// 재생성이 따를 형식: 연필에서 이 그림 자리의 형식을 골랐으면 그것, 아니면 그림 설정의 형식
+export const pickedFormat=(slot,config)=>slot?.plusFormat&&PAGE_FORMATS.some(([id])=>id===slot.plusFormat)?slot.plusFormat:wantedFormat(config);
+
 // 그림 고치기(연필) 창의 '그림 형식' 칸. 처음 값은 이 그림의 형식, 이 그림에만 적용됩니다.
 export function formatField({job,config}){
     const box=el('section','ap2-edit-block'),head=el('header','');
     const v5=pagesAllowed(config);
-    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'이 그림만 다른 형식으로 다시 그립니다. 삽화를 만화·웹툰으로 바꾸면 AI가 장면을 새 형식으로 한 번 다시 씁니다(AI 요청 1번).':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
+    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'이 그림만 다른 형식으로 다시 그립니다. 고른 형식은 이 그림의 재생성에도 그대로 쓰입니다. 형식을 바꾸면 AI가 장면을 새 형식으로 한 번 다시 씁니다(AI 요청 1번).':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
     const start=jobFormat(job);
     const pick=field('형식',start,{choices:PAGE_FORMATS.map(([id,label])=>[id,label])});
     for(const type of ['input','change'])pick.input.addEventListener(type,event=>event.stopPropagation());

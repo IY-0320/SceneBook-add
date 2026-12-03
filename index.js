@@ -35,7 +35,7 @@ import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤�
 import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from './src/addon/chat-helpers.mjs';
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
-import { formatScenes, wantedFormat, jobFormat } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
+import { formatScenes, pickedFormat, jobFormat } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
 import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
@@ -549,7 +549,7 @@ function chooseVersion(index,slot,selected){
 // The scene a picture was made from, ready to edit or draw again: a page with its
 // panels, or the scene as written before SceneBook put the prompt in order.
 function sourceScene(job){return job.pageScene??job.plainScene??job.scene;}
-/* [add] 씬북+: 다시 그릴 때 그림 형식(want)을 따릅니다. 형식이 같으면 지금까지와 똑같이 그립니다. */async function plusRedraw(target,slot,job,config,scene=sourceScene(job),want=slot.photo?jobFormat(job):wantedFormat(target.config)){const made=await formatScenes({job,scene,want,target,render:config,analyze,notice,settings:settings()});return enqueue(target,made.scenes,slot.id,{...config,...made.config});}
+/* [add] 씬북+: 다시 그릴 때 그림 형식(want)을 따릅니다. 형식이 같으면 지금까지와 똑같이 그립니다. */async function plusRedraw(target,slot,job,config,scene=sourceScene(job),want=slot.photo?jobFormat(job):pickedFormat(slot,target.config),picked=''){const made=await formatScenes({job,scene,want,target,render:config,analyze,notice,settings:settings()});if(picked)slot.plusFormat=picked;/* 연필에서 고른 형식은 이 자리의 재생성에도 */return enqueue(target,made.scenes,slot.id,{...config,...made.config});}
 function restyled(job,seed=-1){
     /* [add] 씬북+: 직접 고른 프리셋이 있을 때만 그 그림체로 다시 그립니다. */{const styled=restyle(job.config);return{...styled,presetName:styled===job.config?(job.preset??''):styleName(styled),seed};}
     const preset=activePreset(settings());
@@ -716,7 +716,7 @@ function openQuickEdit(index,slot) {
         onGenerate:(scene,{size,keepSeed,saveDefault,pin,plusFormat,...edits})=>{
             check();
             if(saveDefault)saveSettings({...settings(),style:edits.style,negative:edits.negative,look:edits.look});/* [add] 도움말대로 메인 프롬프트·제외 요소·그림체만 기본값에 저장 */if(pin)pinQuickStyle(pin);/* [add] 연필에서 고른 그림체·프리셋을 기본 설정으로 고정 */
-            return plusRedraw(target,slot,job,{...styled,...edits,seed:keepSeed?job.seed:-1,...(size?sizeFor(job.config,size):{})},scene,plusFormat??jobFormat(job)); /* [add] styled · 연필 그림 형식 칸 */
+            return plusRedraw(target,slot,job,{...styled,...edits,seed:keepSeed?job.seed:-1,...(size?sizeFor(job.config,size):{})},scene,plusFormat??jobFormat(job),plusFormat); /* [add] styled · 연필 그림 형식 칸 (고른 형식은 기억) */
         },
         onDetail:(scene,edits)=>{check();return compose(index,true,[scene],slot.id,{...styled,...edits,seed:job.seed});}, /* [add] styled */
     });

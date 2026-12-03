@@ -55,7 +55,9 @@ export function restyle(config){
 }
 export function applyStylePreset(index){
     const now=host.settings(),preset=now.presets?.[index];if(!preset)throw new Error('프리셋을 찾을 수 없습니다.');
-    const next={...now,...preset.config};if(MODELS[next.model]?.family!==5)next.transparent=false; /* 투명 배경은 V5에서만 */
+    // 그림체 항목만 바꿉니다. 프리셋에는 저장할 때의 설정이 통째로 들어 있어, 전부 덮으면 표시(그림 위치)·그림 형식·장 수까지 바뀌었습니다.
+    const style=Object.fromEntries([...STYLE_KEYS,'transparent'].filter(key=>preset.config?.[key]!==undefined).map(key=>[key,preset.config[key]]));
+    const next={...now,...style,look:preset.config?.look??''};if(MODELS[next.model]?.family!==5)next.transparent=false; /* 투명 배경은 V5에서만 */
     host.saveSettings(next);writeActiveStyle(preset.name);
     host.notice(`그림체 적용 · ${preset.name}`);
 }

@@ -1,6 +1,7 @@
 // 씬북+ · 문단 뒤(자동)
 // AI가 장면마다 어느 문단 뒤에 그림을 둘지 정하게 하고, 인용문이 조금 달라도 가장 비슷한 문단을 찾아 붙입니다.
 // 화면에 실제로 쓰는 배치 값은 'auto'이고, 원본 코드 중 'inline'만 아는 곳에는 placementKey()로 'inline'을 넘깁니다.
+import { pageFormat } from '../comic.mjs';
 const normalized=value=>String(value??'').normalize('NFC').replace(/\s+/g,' ').trim();
 
 // 'auto'와 'inline' 둘 다 문단 사이에 그림을 둡니다.
@@ -35,9 +36,17 @@ const autoSceneCountRule=max=>`SCENE COUNT (replaces any earlier "normally 1" or
 // 원본 0.5.4부터 원본에도 'AI가 고른 문단 뒤'(auto)가 생겼지만, 씬북+는 자기 지시와 자리 찾기를 씁니다.
 // (웹툰 컷처럼 원본의 새 기능이 'auto'를 쓰는 경우에는 원본 지시를 그대로 둡니다.)
 // placementRule: 원본 src/placement-rules.mjs에서 부릅니다. inlineRule은 같은 형식의 '문단 뒤' 지시입니다.
-export function autoPlacementRule(format,inlineRule){
-    if(format==='analysis')return AUTO_ANALYSIS_RULE;
-    return [inlineRule,AUTO_PLACEMENT_RULE].filter(Boolean).join(' ');
+// config: 지금 설정. 만화·웹툰처럼 칸으로 그릴 때는 인용 줄을 어디에 쓰는지 한 번 더 알려 줍니다.
+export function autoPlacementRule(format,inlineRule,config=null){
+    if(format==='analysis')return [AUTO_ANALYSIS_RULE,pageNote(config,format)].filter(Boolean).join(' ');
+    return [inlineRule,AUTO_PLACEMENT_RULE,pageNote(config,format)].filter(Boolean).join(' ');
+}
+// 만화·웹툰 페이지 지시는 '이 순서로 쓰라'는 줄 목록이 길어서, AI가 인용 줄을 빠뜨리면 그림이 글 맨 끝에 붙었습니다.
+const PAGE_QUOTE_TEXT='PAGE MODE PLACEMENT: a page or strip is still placed after its paragraph. Write the scene\'s "quote:" line right after its "prompt:" line, before the first "panel:" line; the page line order above does not remove it.';
+const PAGE_QUOTE_JSON='PAGE MODE PLACEMENT: a page or strip is still placed after its paragraph. Keep "after" and "evidence" on the scene itself, beside "prompt" and "panels", never inside a panel.';
+function pageNote(config,format){
+    if(!config||pageFormat(config)==='single')return'';
+    return format==='text'||format==='lean'?PAGE_QUOTE_TEXT:PAGE_QUOTE_JSON;
 }
 export const autoSceneCount=max=>autoSceneCountRule(max);
 // 화면에서 그림을 붙일 문단: 인용한 문단과 글이 같으면 그 문단, 아니면 문단 순서로 같은 자리.
@@ -50,7 +59,8 @@ export function plusDisplayParagraph(nodes,anchor,sourceCount){
 // (예전 씬북+) renderInjection은 원본 함수입니다. 'auto'일 때만 'inline' 지시에 자동 배치 규칙을 더합니다.
 export function injectionPrompt(c,renderInjection){
     if(c.placement!=='auto')return renderInjection(c);
-    const prompt=renderInjection({...c,placement:'inline'}),rule=`${AUTO_PLACEMENT_RULE}\n\n${autoSceneCountRule(c.maxScenes)}`;
+    const note=pageNote(c,/"scenes"\s*:/.test(c.injectionPrompt??'')?'json':'text') /* 원본 usesJsonPlan과 같은 판단 */;
+    const prompt=renderInjection({...c,placement:'inline'}),rule=`${[AUTO_PLACEMENT_RULE,note].filter(Boolean).join(' ')}\n\n${autoSceneCountRule(c.maxScenes)}`;
     return /<\/image_generation>\s*$/.test(prompt)?prompt.replace(/<\/image_generation>\s*$/,`${rule}\n</image_generation>`):`${prompt}\n${rule}`;
 }
 
