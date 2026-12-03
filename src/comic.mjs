@@ -1,4 +1,5 @@
 import { MODELS } from '../plugin/core.mjs';
+import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
 
 // Multi-panel pages: one NovelAI picture laid out as a manga or comic page.
 // Only V5 reads the sentences that describe a page and its panels well enough,
@@ -51,10 +52,27 @@ function header(format,count){
     return `a ${n}-panel full color comic page, clean lineart, cel shading, clean panel borders with thin white gutters`;
 }
 // Tags that fight a page: a heavy UC removes multiple views, screentone and halftone.
-const CONFLICTS={all:['multiple views','split screen','comic','4koma','panel','panels','manga'],manga:['monochrome','greyscale','grayscale','screentone','halftone','limited palette']};
+const CONFLICTS={all:['multiple views','split screen','comic','comics','4koma','panel','panels','manga','toon','cartoon','webtoon','manhwa','manhua','comic strip','panel border','border','borders','frame','framed'],text:['text','texts','speech bubble','speech bubbles','thought bubble','dialogue','dialog','sound effects','sound effect','english text','korean text','japanese text','chinese text','text focus','caption','captions','lettering','letters','hangul'],manga:['monochrome','greyscale','grayscale','screentone','halftone','limited palette']};
+const bare=tag=>String(tag).toLowerCase().replace(/[{}\[\]()]/g,'').replace(/_/g,' ').trim();
+// What a page may not be told to avoid: being a comic at all, and, with bubbles on, any writing.
+const refused=(format,bubbles)=>new Set([...CONFLICTS.all,...(bubbles?CONFLICTS.text:[]),...(format==='manga'?CONFLICTS.manga:[])]);
+// The same tags asked against in a prompt, as a negative weight (-1::text ::), are taken out of it.
+function withoutRefusals(prompt,format,bubbles){
+    const drop=refused(format,bubbles);
+    return String(prompt??'').replace(/(-[\d.]+)::([\s\S]*?)::\s*,?/g,(all,weight,inner)=>{
+        const kept=inner.split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(bare(t)));
+        return kept.length===inner.split(',').filter(t=>t.trim()).length?all:kept.length?`${weight}::${kept.join(', ')}::, `:'';
+    }).replace(/\s*,(\s*,)+/g,',').replace(/ {2,}/g,' ').replace(/^[\s,]+|[\s,]+$/g,'');
+}
 function pageNegative(format,negative,bubbles){
-    const drop=new Set([...CONFLICTS.all,...(format==='manga'?CONFLICTS.manga:[])]);
-    const kept=String(negative??'').split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(t.toLowerCase()));
+    const drop=refused(format,bubbles);
+    // A weight span in the UC (1.3::text, logo::) loses only the tags that fight the page.
+    const kept=splitTags(negative).map(tag=>{
+        const span=tag.match(/^(-?[\d.]+::)([\s\S]*?)(::)?$/);
+        if(!span)return drop.has(bare(tag))?'':tag;
+        const inner=span[2].split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(bare(t)));
+        return inner.length?`${span[1]}${inner.join(', ')}::`:'';
+    }).filter(Boolean);
     const extra=['panel numbers','page number','watermark',...(bubbles?[]:['speech bubble','text','sound effects']),...(format==='manga'?[]:['monochrome','greyscale'])];
     return [...new Set([...kept,...extra])].join(', ');
 }
@@ -107,15 +125,15 @@ export function pageRules(config,format='text'){
     if(cutMode(config))return`${cutRules(config)}\n${pageRules({...config,pageFormat:'webtoon'},format)}`;
     const label={manga:'black and white manga page',comic:'full color comic page',webtoon:'vertical webtoon strip'}[kind];
     const fixed=pagePanels(config),counts=fixed?[fixed]:[2,3,4],count=fixed?`exactly ${fixed}`:'2 to 4';
-    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: put "speech bubble, text: <line>" in that character\'s action for that panel. Never add other text.':'No speech bubbles, captions, sound effects, numbers or other text anywhere.';
+    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last). Never add other text.':'No speech bubbles, captions, sound effects, numbers or other text anywhere.';
     const grids=counts.flatMap(n=>PAGE_GRIDS[n].map(([id,,desc])=>`${id} (${desc})`)).join('; ');
     const layout=kind==='webtoon'
         ?'Layout: panels stack in one column from top to bottom. Give each panel a height: short for a pause, a glance or a small reaction; medium; tall for the decisive beat, a full-body action or a wide view of the place. Never make every panel the same height.'
         :`Layout: pick the grid whose biggest panel holds the decisive beat: ${grids}. The number of panels must match the grid.`;
     const common=`PAGE MODE (${label}): every scene is one ${label} of ${count} panels telling this moment as a short sequence, such as approach, contact, reaction, or cause, action, result. Plan the beats first, then the panels.
 ${layout}
-Shots: give neighbouring panels a different shot distance or angle (wide, medium, close-up, extreme close-up; eye level, high angle, low angle, over the shoulder); repeat a framing only on purpose, for a two-beat reveal. Keep each person on the same side of the frame from panel to panel, and keep outfit, light and place continuous. Frame every panel so heads, hands and the key detail sit inside its borders.
-Panel text stands alone and never leans on another panel (no "again", "the same pose"): shot distance and angle, who is visible and where, the exact action and expression, the background seen in that panel, and the one detail that makes the panel, wrapped in {{ }}. Refer to people by a visible feature (the man with black hair), never by name, and say which hand touches what.
+Camera per panel, in the same order as for a single image: who must be seen, where they are and their posture, a physically possible viewpoint that blocks no one, then the shot size. Shots: give neighbouring panels a different shot distance or angle (wide, medium, close-up, extreme close-up; eye level, high angle, low angle, over the shoulder); repeat a framing only on purpose, for a two-beat reveal. Keep each person on the same side of the frame from panel to panel, and keep outfit, light and place continuous. Frame every panel so heads, hands and the key detail sit inside its borders.
+Panel text stands alone and never leans on another panel (no "again", "the same pose"): shot distance and angle, who is visible and where, the exact action and expression, the background seen in that panel, and the one detail that makes the panel, wrapped in {{ }}. Refer to people by role, build or side (the taller man, the woman on the left), never by name and never by hair, eye or clothing colour: the panel text is shared by the whole page, so a colour there spreads to everyone; say which hand touches what.
 People: list only the people visible in that panel. Each person's action begins with how much of them the shot shows (face close-up, upper body, cowboy shot, full body), then pose, expression, gaze and contact. Their x and y place them inside that panel: 0,0 is the panel's top left corner and 1,1 its bottom right.
 ${bubbles}`;
     const height=kind==='webtoon';
@@ -137,21 +155,28 @@ export function readPage(raw,compile=character=>character){
     return{layout:'',...(grid?{grid}:{}),local:true,panels};
 }
 
+// A bubble's line as the plan wrote it, at the end of a person's action.
+const SPOKEN=/,?\s*speech bubble,?\s*Text:\s*([\s\S]*?)\s*$/i;
+// The lines of a page in reading order, each with the panel it is spoken in.
+export function pageLines(page){
+    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:(String(c.prompt??'').match(SPOKEN)?.[1]??'').replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).filter(line=>line.text));
+}
 // The scene and settings NovelAI receives for a page. The whole prompt is built
 // here and sent as written; each character is drawn once per panel they are in.
 export function compilePage(scene,config,{look=''}={}){
     const page=scene.page,format=pageFormat({...config,pageFormat:scene.pageFormat??config.pageFormat});
     if(!page?.panels?.length||format==='single')return{scene,config};
     const count=page.panels.length,limit=MODELS[config.model].characters,cells=pageCells(page,format);
-    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i])}:{...c}));
+    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i]),prompt:blushEars(c.prompt)}:{...c,prompt:blushEars(c.prompt)}));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
-    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${panel.text.replace(/[.,\s]+$/,'')}`).join('. ');
+    const everyone=[scene.prompt,...page.panels.map(panel=>panel.text),...occurrences.map(c=>c.prompt),...(scene.characters??[]).map(c=>c.prompt)].join(', ');
+    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${blushEars(panel.text,everyone).replace(/[.,\s]+$/,'')}`).join('. ');
     const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
-    const prompt=[header(format,count),config.style,scene.prompt,layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
+    const prompt=[header(format,count),withoutRefusals(config.style,format,config.speechBubbles),withoutRefusals(blushEars(scene.prompt,everyone),format,config.speechBubbles),layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{
-        scene:{...scene,camera:'',prompt,negative:pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),finalPrompt:true,characters},
+        scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),config.style),finalPrompt:true,characters},
         config:{...config,useCoords:perPanel,...pageSize(format,page,config)},
     };
 }

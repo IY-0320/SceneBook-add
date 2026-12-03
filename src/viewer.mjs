@@ -1,5 +1,6 @@
 import { MODELS, safeImagePath } from '../plugin/core.mjs';
 import { el, button, iconButton, actionMenu, modal, setText } from './ui.mjs';
+import { shownUrl } from './lettering.mjs';
 
 const MIN=1,MAX=6,STEP=1.5;
 const clamp=(value,low,high)=>Math.min(high,Math.max(low,value));
@@ -89,18 +90,18 @@ export function openViewer({items,index=0,describe=()=>({}),onShow=()=>{},meta=d
     function render(){
         const item=items[index];
         zoom.reset();
-        if(img.getAttribute('src')!==item.url)img.src=item.url;img.alt='그림';
+        if(img.getAttribute('src')!==shownUrl(item))img.src=shownUrl(item);img.alt='그림';
         setText(heading,meta(item)||'그림');subtitle.hidden=true;
         setText(counter,`${index+1} / ${items.length}`);
         const {actions=[],more=[]}=describe(item,index)??{};
         const run=entry=>{if(entry.close)dialog.close();return entry.run(item,index);};
         footer.replaceChildren();
         for(const entry of actions){const b=button(entry.label,()=>run(entry),false,entry.icon??'');if(entry.danger)b.classList.add('ap2-danger');footer.append(b);}
-        const download=el('a','ap2-button');download.href=item.url;download.download=`${item.id??'scenebook'}.png`;download.title='원본 PNG 저장';download.setAttribute('aria-label','원본 PNG 저장');
+        const download=el('a','ap2-button');download.href=shownUrl(item);download.download=`${item.id??'scenebook'}.png`;download.title='원본 PNG 저장';download.setAttribute('aria-label','원본 PNG 저장');
         const glyph=el('i','fa-solid fa-download');glyph.setAttribute('aria-hidden','true');download.append(glyph,el('span','','저장'));footer.append(download);
         if(more.length)footer.append(actionMenu(more.map(entry=>({...entry,run:()=>run(entry)}))));
         // The neighbours load while this one is looked at.
-        for(const near of [items[(index+1)%items.length],items[(index-1+items.length)%items.length]])if(near&&near!==item){const pre=new Image();pre.src=near.url;}
+        for(const near of [items[(index+1)%items.length],items[(index-1+items.length)%items.length]])if(near&&near!==item){const pre=new Image();pre.src=shownUrl(near);}
     }
     function go(delta){
         if(items.length<2)return;

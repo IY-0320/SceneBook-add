@@ -1,5 +1,6 @@
 import { activePreset, inPresetStyle } from './presets.mjs';
 import { PAGE_FORMATS, PANEL_COUNTS, SCENE_COUNTS, CUT_LAYOUTS } from './comic.mjs';
+import { BUBBLE_FONTS } from './lettering.mjs';
 import { MODELS, SAMPLERS, usableReferences } from '../plugin/core.mjs';
 import { CLIENT_VERSION, serverAtLeast } from './server-health.mjs';
 import { ADDON_NAME, ADDON_VERSION } from './addon/info.mjs'; // [add] 씬북+ 이름·버전
@@ -43,6 +44,11 @@ function workflowControls(api){
     const source=segmented('장면 쓰는 곳',[['reply','답변에 함께'],['separate','답변 후 보조 모델']],api.settings().planSource==='separate'?'separate':'reply',value=>api.saveSettings({...api.settings(),planSource:value}));
     const sourceRow=el('div','ap2-quick-shape');sourceRow.append(el('span','','장면 쓰는 곳'),source.wrap);
     sourceRow.title='답변에 함께: 대화 AI가 답변 끝에 장면을 같이 씁니다. 답변 후 보조 모델: 답변에는 아무것도 넣지 않고, 답변이 오면 고른 연결 프로필로 따로 장면을 씁니다.';
+    // Photo exchange: the character sends selfies and photos in the reply, as in a messenger.
+    const photos=segmented('사진 주고받기',[['off','끄기'],['photo','사진만'],['both','삽화와 함께']],api.settings().photos??'off',value=>api.saveSettings({...api.settings(),photos:value}));
+    const photoRow=el('div','ap2-quick-shape');photoRow.append(el('span','','사진 주고받기'),photos.wrap);
+    photoRow.title='캐릭터가 메신저처럼 셀카 · 거울 셀카 · 찍은 사진을 답변 중에 보냅니다. 보낸 자리에 사진이 들어갑니다. 사진만: 장면 삽화 대신 사진만 · 삽화와 함께: 장면 삽화도 그대로.';
+    const photoHelp=el('p','ap2-muted');
     const helper=el('div','ap2-grid'),saved=api.settings();
     const profile=field('보조 모델 연결 프로필',saved.separateProfileId??'',{choices:[['','현재 채팅 연결'],...api.profiles().map(p=>[p.id,p.name])]});
     const length=field('최대 응답 길이 (토큰)',saved.separateLength??16000,{type:'number',min:1000,max:128000,step:1000});
@@ -57,7 +63,12 @@ function workflowControls(api){
     const refresh=()=>{
         const c=api.settings(),on=workflowEnabled(c),every=c.every===1?'답변마다':`답변 ${c.every}개마다`,separate=c.planSource==='separate';
         toggle.input.checked=on;mode.set(c.automatic==='review'?'review':'generate');if(mode.wrap.hidden!==!on)mode.wrap.hidden=!on;
-        source.set(separate?'separate':'reply');sourceRow.hidden=!on;helper.hidden=!on||!separate;
+        const photo=['photo','both'].includes(c.photos)?c.photos:'off';photos.set(photo);photoRow.hidden=!on;
+        setText(photoHelp,!on||photo==='off'?'':photo==='photo'
+            ?`캐릭터가 셀카나 사진을 보낼 때만 그립니다. 장면 삽화는 그리지 않습니다.${c.automatic==='review'?' 초안만 저장이라 사진은 카드로 두고, 누르면 그립니다.':''}`
+            :`장면 삽화와 함께, 캐릭터가 보낸 셀카나 사진도 보낸 자리에 그립니다.${c.automatic==='review'?' 사진은 카드로 두고 누르면 그립니다.':''}`);
+        if(photoHelp.hidden!==!photoHelp.textContent)photoHelp.hidden=!photoHelp.textContent;
+        source.set(separate?'separate':'reply');sourceRow.hidden=!on||photo==='photo';helper.hidden=!on||!separate||photo==='photo';
         if(document.activeElement!==profile.input)profile.input.value=c.separateProfileId??'';
         if(document.activeElement!==length.input)length.input.value=String(c.separateLength??16000);
         setText(help,!on?'꺼져 있습니다. 답변에 삽화 지시를 넣지 않고 자동으로 그리지도 않습니다. 필요할 때 수동 생성으로 그릴 수 있습니다.'
@@ -66,13 +77,13 @@ function workflowControls(api){
             :c.automatic==='review'?'AI가 답변과 함께 쓴 삽화 지시를 초안으로만 저장합니다. 확인한 뒤 직접 생성하세요.'
             :`AI가 답변과 함께 삽화 지시를 쓰고, ${every} 그림을 자동으로 만들어 답변 아래에 넣습니다.`);
         const reply=api.responseLength(),short=reply.chat?reply.value<RECOMMENDED_RESPONSE:true;
-        advice.hidden=!on||separate||!short;adviceButton.hidden=!reply.chat;
+        advice.hidden=!on||separate||photo==='photo'||!short;adviceButton.hidden=!reply.chat;
         setText(adviceText,reply.chat
             ?`답변 끝에 장면을 같이 쓰기 때문에, 답변이 잘리지 않게 최대 응답 길이를 ${RECOMMENDED_RESPONSE.toLocaleString()} 토큰으로 두는 걸 권장합니다. 지금 ${reply.value.toLocaleString()} 토큰.`
             :`답변 끝에 장면을 같이 쓰기 때문에 최대 응답 길이를 넉넉히(권장 ${RECOMMENDED_RESPONSE.toLocaleString()} 토큰) 두세요. 지금 연결된 API는 AI 응답 설정에서 직접 바꿔 주세요.`);
         const text=api.status?.()||'';setText(status,text);if(status.hidden!==!text)status.hidden=!text;
     };
-    return{toggle,help,mode,sourceRow,helper,advice,status,refresh};
+    return{toggle,help,mode,sourceRow,photoRow,photoHelp,helper,advice,status,refresh};
 }
 // [add] 씬북+ 프리셋 빠른 선택: 시작 탭의 '자동 삽화'와 '바로 하기' 사이에 둡니다.
 function quickStyleSection(page,{api,open}){
@@ -120,7 +131,7 @@ function homePage(page,{api,open,close,listen}){
     addField(limits,fields,'every','답변 간격',c.every,{type:'number',min:1,max:20,step:1});
     const limitState=el('p','ap2-muted');limitState.setAttribute('role','status');
     limits.addEventListener('change',()=>{try{api.saveSettings({...api.settings(),...readFields(fields)});setText(limitState,'');}catch(e){setText(limitState,`저장 안 됨 · ${e.message}`);}});
-    auto.append(flow.help,flow.mode.wrap,flow.sourceRow,flow.helper,flow.advice,limits,limitState,flow.status);
+    auto.append(flow.help,flow.mode.wrap,flow.photoRow,flow.photoHelp,flow.sourceRow,flow.helper,flow.advice,limits,limitState,flow.status);
     quickStyleSection(page,{api,open}); /* [add] 씬북+ 프리셋 빠른 선택 */
     const actions=section(page,'바로 하기'),quick=el('div','ap2-quick');
     quick.append(
@@ -156,9 +167,79 @@ function homePage(page,{api,open,close,listen}){
 }
 // [add] 'AI 지시문 · 프롬프트 공유'를 펼쳐 두었는지 (지시문 세트를 바꿔 다시 그려도 유지)
 let promptSetsOpen=false;
+// A name for a preset, asked in a small window. Resolves with '' when closed.
+function askName(title,value=''){
+    return new Promise(resolve=>{
+        const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');
+        const name=field('프리셋 이름',value);body.append(name.wrap);
+        const footer=el('footer','ap2-footer');let done='';
+        const finish=()=>{const text=name.read().trim();if(!text)throw new Error('프리셋 이름을 입력하세요.');done=text;dialog.close();};
+        footer.append(button('취소',()=>dialog.close()),button('저장',finish,true,'fa-check'));dialog.append(footer);
+        name.input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();try{finish();}catch(e){notice(e.message,true);}}});
+        dialog.addEventListener('close',()=>resolve(done),{once:true});name.input.focus();name.input.select();
+    });
+}
+// What a preset holds, line by line, the way it will be sent.
+function presetLines(config){
+    const look=LOOKS.find(([id])=>id===(config.look??''))?.[1],refs=usableReferences(config.model,config.references??[]).length;
+    return [
+        ['그림체',look||'없음'],
+        ['메인 프롬프트',config.style?.trim()||'비어 있음'],
+        ['제외할 요소 (UC)',config.negative?.trim()||'비어 있음'],
+        ['품질 태그',config.quality?'자동으로 붙임':'붙이지 않음'],
+        ['모델',MODELS[config.model]?.label??config.model??''],
+        ['Steps · Guidance',`${config.steps??'?'} · ${config.scale??'?'}${config.cfgRescale?` · Rescale ${config.cfgRescale}`:''}`],
+        ['Sampler',[config.sampler,config.scheduler].filter(Boolean).join(' · ')],
+        ['참조 이미지',refs?`${refs}장`:'없음'],
+    ];
+}
+// Presets in one place, the same on the prompt tab and the picture tab: pick one and see what it
+// holds, save what is set now, rename, replace or delete, or start from a picture's own settings.
+function presetManager(page,{api,open},tab,pending=()=>({})){
+    const c=api.settings(),list=c.presets??[],applied=list[api.activeStyle?.()??-1]??null/* [add] 씬북+ 적용 중: 고른 프리셋 기록 */,reopen=()=>open(tab,true);
+    const box=section(page,'프리셋','그림체 · 메인 프롬프트 · UC · 모델 · Steps · 참조를 묶어 둔 것입니다. 고르면 그림체가 한 번에 바뀌고 크기와 시드는 그대로입니다.');
+    const now=()=>({...api.settings(),...pending()});
+    if(list.length)box.append(choiceChips('프리셋',list.map(p=>[p.name,p.name]),applied?.name??'',name=>{const p=api.settings().presets.find(x=>x.name===name);if(!p)return;api.saveSettings(inPresetStyle({...api.settings()},p));api.setActiveStyle?.(p.name);/* [add] 씬북+ 고른 프리셋 기록 */notice(`프리셋 “${name}” 적용 · 다시 그리기도 이 그림체로 그립니다.`);void reopen();}).wrap);
+    const detail=el('details','ap2-preset-detail'),summary=el('summary','',applied?`적용 중 · ${applied.name}`:list.length?'적용 중인 프리셋 없음 · 지금 설정':'저장한 프리셋 없음 · 지금 설정');
+    const lines=el('dl','ap2-preset-lines');
+    for(const [label,value]of presetLines(applied?.config??c))lines.append(el('dt','',label),el('dd','',value));
+    detail.append(summary,lines);detail.open=Boolean(applied);box.append(detail);
+    const save=list=>{api.saveSettings({...api.settings(),...pending(),presets:list});return reopen();};
+    const actions=el('div','ap2-actions');
+    actions.append(button('새 프리셋으로 저장',async()=>{
+        const name=await askName('새 프리셋');if(!name)return;
+        const latest=now(),all=[...(latest.presets??[])];
+        if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
+        all.push({name,config:{...latest,presets:undefined}});notice(`프리셋 “${name}”을 저장했습니다.`);return save(all);
+    },false,'fa-plus'));
+    if(applied){
+        actions.append(button('이름 바꾸기',async()=>{
+            const name=await askName('프리셋 이름 바꾸기',applied.name);if(!name||name===applied.name)return;
+            const all=api.settings().presets??[];
+            if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
+            api.setActiveStyle?.(name);/* [add] 고른 프리셋 기록도 새 이름으로 */return save(all.map(p=>p.name===applied.name?{...p,name}:p));
+        },false,'fa-pen'));
+    }else if(list.length){
+        actions.append(button('기존 프리셋에 덮어쓰기',()=>{
+            const {dialog,body}=modal('덮어쓸 프리셋');dialog.classList.add('ap2-compact');
+            body.append(el('p','ap2-muted','지금 설정으로 바꿀 프리셋을 고르세요. 이름은 그대로 둡니다.'));
+            for(const p of api.settings().presets??[])body.append(button(p.name,async()=>{
+                dialog.close();const latest=now();notice(`프리셋 “${p.name}”을 지금 설정으로 바꿨습니다.`);
+                return save((latest.presets??[]).map(item=>item.name===p.name?{name:p.name,config:{...latest,presets:undefined}}:item));
+            },false,'fa-floppy-disk'));
+        },false,'fa-floppy-disk'));
+    }
+    actions.append(button('이미지에서 가져오기',()=>imageImport(api,reopen),false,'fa-file-image'));
+    if(applied)actions.append(button('삭제',async()=>{
+        if(!await confirmAction('프리셋 삭제',`“${applied.name}”을 삭제할까요? 지금 설정은 그대로 남습니다.`))return;
+        return save((api.settings().presets??[]).filter(p=>p.name!==applied.name));
+    },false,'fa-trash-can'));
+    box.append(actions,el('p','ap2-muted',applied?'아래 설정을 고치면 이 프리셋과 달라져 적용 중 표시가 풀립니다. 그대로 두려면 고친 뒤 기존 프리셋에 덮어쓰세요.':'NovelAI에서 받은 원본 PNG의 프롬프트 · 설정을 가져온 뒤 새 프리셋으로 저장할 수 있습니다.'));
+}
 function promptPage(page,{api,open}){
     const c=api.settings(),fields={};
     page.append(el('p','ap2-lead','모든 그림에 공통으로 붙는 프롬프트입니다. 장면과 인물은 답변마다 AI가 따로 쓰므로 여기에는 항상 유지할 화풍·품질만 적으면 됩니다.'));
+    presetManager(page,{api,open},'prompt',()=>readFields(fields));
     const looks=section(page,'그림체','고르면 그 화풍의 태그를 메인 프롬프트 앞에 한 번 붙입니다. 쓰지 않아도 됩니다.'),tags=el('p','ap2-muted ap2-look-tags');
     let look=c.look;const showTags=()=>{const item=LOOKS.find(([id])=>id===look);tags.textContent=item?.[0]?`붙는 태그: ${item[2]}`:'';tags.hidden=!item?.[0];};
     looks.append(choiceChips('그림체',LOOKS.map(([id,label,text])=>[id,label,text]),look,value=>{look=value;showTags();page.dispatchEvent(new Event('input'));}).wrap,tags);showTags();
@@ -188,6 +269,7 @@ let presetsOpen=false;
 function imagePage(page,{api,open}){
     const c=api.settings(),fields={};
     const styleActive=api.activeStyle?.()??-1; /* [add] 적용 중 표시용 */
+    presetManager(page,{api,open},'image',()=>readFields(fields));
     const modelBox=section(page,'모델'),modelHelp=el('p','ap2-muted');
     const model=addField(modelBox,fields,'model','NovelAI 모델',c.model,{choices:Object.entries(MODELS).map(([id,m])=>[id,m.label])});modelBox.append(modelHelp);
     const sizeBox=section(page,'크기');
@@ -216,7 +298,11 @@ function imagePage(page,{api,open}){
     pageBox.append(formatChoice.wrap,pageHelp,scenesRow,countRow,layoutRow);
     fields.maxScenes={read:()=>scenes};
     fields.cutLayout={read:()=>cutLayout};
-    const bubbles=addField(pageBox,fields,'speechBubbles','말풍선에 대사 넣기',c.speechBubbles,{type:'checkbox',help:'칸마다 대사 한 줄을 말풍선에 넣습니다. NovelAI는 한글 글자를 잘 그리지 못해 뭉개질 수 있습니다.'});
+    const bubbles=addField(pageBox,fields,'speechBubbles','말풍선에 대사 넣기',c.speechBubbles,{type:'checkbox',help:'칸마다 대사 한 줄을 말풍선에 넣습니다.'});
+    const lettering=addField(pageBox,fields,'bubbleLettering','대사는 씬북이 써넣기',c.bubbleLettering!==false,{type:'checkbox',help:'NovelAI가 그린 말풍선을 찾아, 뭉개진 글자를 지우고 대사를 또렷한 글자로 다시 써넣습니다. 끄면 NovelAI가 그린 글자 그대로 둡니다. 처음 쓸 때 말풍선 찾는 도구(약 26MB)를 한 번 불러옵니다.'});
+    const bubbleFont=addField(pageBox,fields,'bubbleFont','말풍선 글꼴',BUBBLE_FONTS.some(([id])=>id===c.bubbleFont)?c.bubbleFont:'plex',{choices:BUBBLE_FONTS.map(([id,label])=>[id,label]),help:'목록의 글꼴은 처음 쓸 때 Google Fonts에서 받아옵니다. 받지 못하면 기기 기본 글꼴로 씁니다.'});
+    const bubbleFontName=addField(pageBox,fields,'bubbleFontName','글꼴 이름',c.bubbleFontName??'',{placeholder:'예: 나눔스퀘어라운드',help:'기기나 SillyTavern에 이미 있는 글꼴 이름을 적습니다.'});
+    for(const input of [bubbles,lettering,bubbleFont])input.addEventListener('change',()=>syncPage());
     fields.pageFormat={read:()=>format};fields.panelCount={read:()=>panels};
     // Panels on one page (pages only).
     const panelChoice=segmented('칸 수',PANEL_COUNTS.map(([n,label])=>[String(n),label]),String(PANEL_COUNTS.some(([n])=>n===panels)?panels:0),value=>{panels=Number(value);page.dispatchEvent(new Event('input'));});
@@ -235,6 +321,7 @@ function imagePage(page,{api,open}){
         scenesLabel.textContent=pageMode?'최대 페이지':'최대 장 수';
         scenesRow.title='AI가 그릴 만한 순간만 골라 이 수 안에서 그립니다. 짧거나 조용한 답변은 한 장만 그릴 수 있습니다.';
         countRow.hidden=!(pageMode||cuts);layoutRow.hidden=!cuts;bubbles.closest('.ap2-field').hidden=!(pageMode||cuts);
+        lettering.closest('.ap2-field').hidden=!(pageMode||cuts)||!bubbles.checked;bubbleFont.closest('.ap2-field').hidden=lettering.closest('.ap2-field').hidden||!lettering.checked;bubbleFontName.closest('.ap2-field').hidden=bubbleFont.closest('.ap2-field').hidden||bubbleFont.value!=='custom';
         const about=PAGE_FORMATS.find(([id])=>id===format)?.[2]??'';
         pageHelp.textContent=!v5?`${about} 웹툰 컷과 만화 페이지는 V5 모델에서만 그립니다.`:about;
     }
@@ -285,6 +372,7 @@ function displayPage(page,{api}){
     addField(place,fields,'placement','그림 위치',c.placement,{choices:[['end','답변 아래'],['inline','문단 뒤'],['auto','문단 뒤(자동)']]} /* [add] 씬북+ 이름 */);
     addField(place,fields,'displayWidth','최대 너비 (픽셀)',c.displayWidth,{type:'number',min:240,max:1200,step:1});
     addField(place,fields,'compact','작게 표시',c.compact,{type:'checkbox',help:'그림을 360px 이하, 채팅 폭의 약 3분의 2 이하로 줄입니다. 휴대폰에서도 줄어듭니다.'});
+    addField(place,fields,'captions','그림에 대사 자막',c.captions===true,{type:'checkbox',help:'게임 CG처럼 그림 아래쪽에 그 장면의 대사 한 줄을 얹습니다. 화면에만 보이고 그림 파일은 그대로입니다. 그림을 크게 연 창의 더 보기에서 그림마다 고치거나 숨길 수 있습니다.'});
     /* [add] 씬북+는 터치 화면 그림 버튼을 자체 방식으로 보여 줘서 이 선택지는 숨깁니다 */if(false)addField(place,fields,'imageTools','터치 화면의 그림 위 버튼',c.imageTools,{choices:[['tap','한 번 누르면 보이기'],['always','항상 보이기']],help:'한 번 누르면 보이기: 처음엔 그림만 보이고, 한 번 누르면 수정·재생성 버튼이 나타나며 한 번 더 누르면 크게 봅니다. 마우스로는 그림 위에 올리면 보입니다.'});
     const frameBox=section(page,'삽화 액자');
     // Each tile draws its frame with the same code the chat uses.
@@ -349,10 +437,10 @@ export function studio(api,{page:first='home',host=null}={}){
     const display=id=>{const page=cached.get(id);for(const node of pages.children){const on=node===(page??loading);if(node.hidden===on)node.hidden=!on;}};
     // What a page was built from. A page is rebuilt only when this no longer matches.
     const DEPENDS={prompt:['look','style','negative','quality','leanPrompt','analysisPrompt','injectionPrompt','model'],
-        image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','style','negative','look','quality','references'],
-        display:['placement','displayWidth','compact','imageTools','frame','frameWide','frameInk'],references:['model','references']};
+        image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','bubbleLettering','bubbleFont','bubbleFontName','style','negative','look','quality','references'],
+        display:['placement','displayWidth','compact','captions','imageTools','frame','frameWide','frameInk'],references:['model','references']};
     const signature=id=>{
-        if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),id==='image'?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0]);}
+        if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),id==='image'?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0,api.activeStyle?.()/* [add] 씬북+ 고른 프리셋이 바뀌면 다시 그림 */]);}
         if(id==='characters')return `${api.contextKey()}`;
         if(id==='gallery')return `${api.contextKey()}|${api.chatImages().length}`;
         if(id==='queue')return JSON.stringify([api.queue().map(item=>[item.state,item.label,item.error]),api.queuePaused(),api.usage(),api.pendingDrafts().length]);

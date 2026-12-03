@@ -2,6 +2,7 @@ import { MODELS, safeImagePath } from '../plugin/core.mjs';
 import { HELP } from './guide.mjs';
 import { notice,placeNotices } from './notifications.mjs';
 import { sceneLabel } from './scene-label.mjs';
+import { shownUrl } from './lettering.mjs';
 export { notice } from './notifications.mjs';
 export { composer } from './editor.mjs';
 
@@ -204,6 +205,11 @@ export function saveBar(page,save){
 export function confirmAction(title,message,confirmLabel='삭제'){
     return new Promise(resolve=>{const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');body.append(el('p','',message));const footer=el('footer','ap2-footer');footer.append(button('취소',()=>dialog.close()),button(confirmLabel,()=>{dialog.returnValue='confirm';dialog.close();},true));dialog.append(footer);dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});footer.querySelector('button').focus();});
 }
+// Several ways to go on, or none: resolves with the chosen key, or '' when closed.
+// option adds one switch above the buttons and keeps its state in option.on.
+export function chooseAction(title,message,choices,option){
+    return new Promise(resolve=>{const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');body.append(el('p','',message));if(option){const tick=field(option.label,option.on,{type:'checkbox'});tick.input.addEventListener('change',()=>{option.on=tick.read();});body.append(tick.wrap);}const footer=el('footer','ap2-footer ap2-footer-wrap');footer.append(button('취소',()=>dialog.close()),...choices.map(([key,label,primary])=>button(label,()=>{dialog.returnValue=key;dialog.close();},primary===true)));dialog.append(footer);dialog.addEventListener('close',()=>resolve(choices.some(([key])=>key===dialog.returnValue)?dialog.returnValue:''),{once:true});footer.querySelector('button').focus();});
+}
 export function downloadJson(value, name) {
     const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }));
     const a = el('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -219,7 +225,7 @@ export function compareVersions(versions,currentIndex){
     const grid=el('div','ap2-compare');body.append(grid);
     for(const [label,start]of [['이전 결과',currentIndex===0?1:currentIndex-1],['현재 결과',currentIndex]]){
         const pane=el('section'),select=field(label,String(start),{choices}),image=el('img','ap2-compare-image'),info=el('p','ap2-muted');
-        const show=()=>{const job=versions[Number(select.read())];if(!safeImagePath(job.url)){image.removeAttribute('src');info.textContent='이미지 경로를 확인할 수 없습니다.';return;}image.src=job.url;image.alt=sceneLabel(job.scene)||'삽화';info.textContent=`${MODELS[job.config.model]?.label??job.config.model} · ${job.config.width} × ${job.config.height} · ${job.config.steps} Steps`;};
+        const show=()=>{const job=versions[Number(select.read())];if(!safeImagePath(job.url)){image.removeAttribute('src');info.textContent='이미지 경로를 확인할 수 없습니다.';return;}image.src=shownUrl(job);image.alt=sceneLabel(job.scene)||'삽화';info.textContent=`${MODELS[job.config.model]?.label??job.config.model} · ${job.config.width} × ${job.config.height} · ${job.config.steps} Steps`;};
         select.input.addEventListener('change',show);show();pane.append(select.wrap,image,info);grid.append(pane);
     }
 }

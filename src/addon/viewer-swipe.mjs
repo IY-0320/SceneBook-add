@@ -1,3 +1,4 @@
+import { shownUrl } from '../lettering.mjs';
 // 씬북+ · 큰 그림 보기에서 좌우로 밀거나(터치) ←/→ 키로 이전·다음 그림으로 넘어갑니다. 끝에서는 처음으로 돌아갑니다.
 // sequence: {jobs: 넘겨 볼 그림 목록, build: job => {actions, more}}
 // show(target, index): 화면의 그림·제목·버튼을 target으로 바꾸는 원본 viewer 쪽 함수
@@ -13,7 +14,7 @@ export function enableSequence(dialog,{job,sequence,show,usable,canSwipe=()=>tru
         while(!usable(sequence.jobs[next]?.url)&&tries++<count)next=wrap(next+step);
         if(next===at||!usable(sequence.jobs[next]?.url))return;
         at=next;show(sequence.jobs[at],at,step);
-        for(const n of [wrap(at-1),wrap(at+1)]){const around=sequence.jobs[n];if(around&&usable(around.url))new Image().src=around.url;}
+        for(const n of [wrap(at-1),wrap(at+1)]){const around=sequence.jobs[n];if(around&&usable(around.url))new Image().src=shownUrl(around);}
     };
     let start=null;
     dialog.addEventListener('touchstart',e=>{start=e.touches.length===1&&canSwipe()?{x:e.touches[0].clientX,y:e.touches[0].clientY}:null;},{passive:true});

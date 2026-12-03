@@ -38,6 +38,10 @@
     - **출력 규칙 고치기**(`output-rules.mjs`, `output-rules-store.mjs`, 키 `extensionSettings.autopic2_output_rules`={analysis,injection}, 비면 기본 자동 규칙). 규칙 글은 안 바꾸고 고칠 수 있게만 함.
     - **저장한 지시문 · 지시문 세트**(`prompt-presets.mjs`, 키 `extensionSettings.autopic2_prompt_presets`={analysis,injection,sets}). 이름은 내가 추천해 사용자가 받아들임. 공통 프롬프트는 그림체 프리셋이 맡으므로 넣지 않음.
     - **탭 표시 지연 수정**: `studio.mjs` `frame()`을 rAF+setTimeout으로(그린 뒤 페이지 만들기), 탭 버튼 `transition:none`(`style.css`에 [add] 한 줄). 휴대폰 속도 264ms→80ms.
+- **원본 0.6.6~0.6.31 병합 (12-03, 사용자에게 브리핑 후 '전부 넣기'로 진행, 아직 버전 안 올림 — manifest는 0.6.5-add.1.2.0, 화면 표시는 CLIENT_VERSION 따라 0.6.31-add.1.2.0)**:
+  - 원본 새 기능 그대로: 사진 주고받기, 로맨스 연출 칩, 대사 자막, 갤러리 ♥ 즐겨찾기·인물별, 그리는 중 표시, 그림 손보기(서버 플러그인 0.5.3), 말풍선 대사·효과음 글씨, 태그 다듬기들. 사용자는 원본 서버 플러그인을 씀.
+  - 겹친 곳 연결: ① 프롬프트·그림 설정 탭 맨 위 원본 프리셋 칸(`presetManager`)은 두되 적용 중은 씬북+ 기록(`api.activeStyle`), 고르면 `setActiveStyle`, 이름 바꾸면 기록도 바꿈(사용자가 추천을 물어 내가 정함). 시작 탭 빠른 선택·프리셋 · 백업 배지도 유지. 탭 다시 그리기 signature에 `api.activeStyle()` 추가(안 하면 '사용 안 함' 뒤에도 다른 탭이 '적용 중'으로 남음). ② 원본 삭제('이 그림만 / 전체' + 파일까지)는 원본 코드, 파일 지우기는 `deleteImages` 첫 줄 [add]로 씬북+ `deleteIllustrationImages(…,true)`(결과에 `ids` 추가) + 말풍선 사본(`dropLettered`). ③ 씬북+ 큰 그림·넘기기에서 `shownUrl`(말풍선 얹은 그림). ④ 갤러리는 씬북+판에 즐겨찾기·인물별만 넣음. ⑤ 장면 쓰기 응답은 씬북+ 읽기 먼저, 실패하면 원본 `readAnalysisReply`(잘린 답의 다 쓴 장면 살리기). 정밀 분석 상태 추적은 원본 `readJsonReply`. ⑥ 문단 자리 `place()`는 사진만 원본 `displayParagraph`, 나머지는 `plusDisplayParagraph`. ⑦ 직접 고친 분석 출력 규칙 뒤에도 원본 `revisionRule` 붙임.
+  - 바뀐 동작: 장면이 하나도 완성되지 않은 잘린 답은 이제 원본처럼 '유효한 장면이 없습니다'(예전엔 고치는 법 안내).
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
 - **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.5'), 업데이트 기록 `notes/post/kkangtong-updates.html`(따로 붙이는 블록). 둘 다 사용자에게 줬음.
 - **다음에 할 수 있는 것**: 9번 참고.
@@ -169,6 +173,8 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-compact.cjs <폴더>` 작게 표시 끔/켬 그림 폭(휴대폰·PC) + 스크린샷 4장
   - `st-len3.cjs` 분석 답 길이 자동 16,000 / 직접 20,000 / 못 읽는 답에 고치는 법 안내
   - `st-lenlabel.cjs <스크린샷.png>` 분석 답 길이 칸 이름·저장
+  - `st-merge31.cjs <폴더>` 원본 0.6.31 병합 확인(맨 위 프리셋 칸↔빠른 선택·배지, 이름 바꾸기, 즐겨찾기·인물별, 큰 그림 손보기·말풍선 그림, 이 그림만 삭제+파일). 이미지 폴더에 11111111-…~44444444-… PNG 필요(파이썬으로 단색 PNG 만들면 됨)
+  - 0.6.31 병합 뒤 tabs·gen·style·len3·rules·gfmt·prompt-presets·lenlabel·compact·qe·merge·fix·sel·zoom·ver·merge31 통과(import-preset은 원본이 안 바뀌어 생략). gfmt는 인물별 줄 때문에 선택자를 `.ap2-gallery-people + .ap2-muted`로 바꿈.
   - 0.6.5-add.1.2.0에서 tabs·gen·rules·style·gfmt·prompt-presets·import-preset·compact·len3 통과. (gen·style의 "Internal S…" 오류는 가짜 서버 응답 때문이라 무시)
   - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
 - 실리 서버가 꺼져 있으면(컨테이너 재시작 등) `st-app` 폴더에서 `(setsid nohup node server.js --port 8000 > $W/st.log 2>&1 &)`로 다시 켬. 고친 확장은 매번 `data/default-user/extensions/SceneBook-add/`에 다시 복사해야 반영됨.

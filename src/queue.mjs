@@ -16,7 +16,7 @@ export class WorkQueue {
             while (!this.paused && (item = this.items.find(x => x.state === 'waiting'))) {
                 item.state = 'running'; this.onChange();
                 try { await item.run(); item.state = 'done'; }
-                catch (e) { item.state = 'failed'; item.error = e.message; }
+                catch (e) { item.state = 'failed'; item.error = e.message; item.cancelled = !!e.cancelled; }
                 this.onChange();
             }
         } finally {

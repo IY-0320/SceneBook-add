@@ -43,7 +43,7 @@ async function removeFromCurrentChat(ids){
 }
 
 export async function deleteIllustrationImages(jobs,permanent){
-    const ctx=context(),result={hidden:0,deleted:0,failed:0,chatChanged:false},chatId=ctx.getCurrentChatId?.();
+    const ctx=context(),result={hidden:0,deleted:0,failed:0,chatChanged:false,ids:[]},chatId=ctx.getCurrentChatId?.();
     if(!permanent){rememberDeleted(jobs.map(job=>job.id));result.hidden=jobs.length;return result;}
     const done=[];
     for(const job of jobs){
@@ -54,7 +54,7 @@ export async function deleteIllustrationImages(jobs,permanent){
             if(response.ok||response.status===404){done.push(job.id);result.deleted++;}else result.failed++;
         }catch{result.failed++;}
     }
-    rememberDeleted(done);result.hidden=done.length;
+    rememberDeleted(done);result.hidden=done.length;result.ids=done;
     // 지우는 동안 다른 채팅으로 옮겼으면 그 채팅은 건드리지 않습니다.
     if(done.length){if(context().getCurrentChatId?.()===chatId)await removeFromCurrentChat(done);else result.chatChanged=true;}
     return result;

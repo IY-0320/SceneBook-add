@@ -5,9 +5,10 @@
 // fidelity control. `precise` is the number of Precise pictures per image.
 const REFERENCES_V5 = Object.freeze({ vibe: false, precise: 8, total: 8, outfit: true, fidelity: false, strengthMax: 5, bucket: true });
 const REFERENCES_V45 = Object.freeze({ vibe: true, precise: 1, total: 4, outfit: false, fidelity: true, strengthMax: 1, bucket: false });
+// characters: distinct characters a picture can carry (NovelAI's model page: V5 up to 22, V4.5 up to 6).
 export const MODELS = Object.freeze({
-    'nai-diffusion-5-full': { label: 'V5 Full', family: 5, characters: 32, tokens: 1471, references: REFERENCES_V5, quality: 'very aesthetic, masterpiece, no text' },
-    'nai-diffusion-5-curated': { label: 'V5 Curated', family: 5, characters: 32, tokens: 703, references: REFERENCES_V5, quality: 'very aesthetic, masterpiece, no text' },
+    'nai-diffusion-5-full': { label: 'V5 Full', family: 5, characters: 22, tokens: 1471, references: REFERENCES_V5, quality: 'very aesthetic, masterpiece, no text' },
+    'nai-diffusion-5-curated': { label: 'V5 Curated', family: 5, characters: 22, tokens: 703, references: REFERENCES_V5, quality: 'very aesthetic, masterpiece, no text' },
     'nai-diffusion-4-5-full': { label: 'V4.5 Full', family: 4.5, characters: 6, tokens: 512, references: REFERENCES_V45, quality: 'location, very aesthetic, masterpiece, no text' },
     'nai-diffusion-4-5-curated': { label: 'V4.5 Curated', family: 4.5, characters: 6, tokens: 512, references: REFERENCES_V45, quality: 'location, masterpiece, no text, -0.8::feet::, rating:general' },
 });
@@ -143,6 +144,29 @@ export function buildPayload(sceneInput, configInput, seed) {
     };
     if (model.family === 5) parameters.straight_alpha = !!c.transparent;
     return { input: prompt, model: c.model, action: 'generate', parameters };
+}
+// Retouching a picture SceneBook drew: img2img redraws the whole picture from it, infill
+// redraws only the white part of the mask (NovelAI's inpainting model, "<model>-inpainting").
+// The mask is a black and white PNG of the picture's size, in 8 x 8 pixel blocks.
+export const EDIT_MODES = ['img2img', 'infill'];
+export function normalizeEdit(edit) {
+    if (edit === undefined || edit === null) return null;
+    if (typeof edit !== 'object' || !EDIT_MODES.includes(edit.mode)) fail('편집 방식을 확인하세요.');
+    if (typeof edit.source !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(edit.source)) fail('손볼 그림을 확인하세요.');
+    const infill = edit.mode === 'infill', round = v => Math.round(v * 1000) / 1000;
+    const strength = round(number(edit.strength ?? (infill ? 1 : 0.7), 0.01, infill ? 1 : 0.99, '편집 강도'));
+    const noise = infill ? 0 : round(number(edit.noise ?? 0, 0, 0.99, '노이즈'));
+    if (infill && (typeof edit.mask !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(edit.mask) || edit.mask.length > 8000000)) fail('인페인트 마스크를 확인하세요.');
+    return { mode: edit.mode, source: edit.source.toLowerCase(), strength, noise, ...(infill ? { mask: edit.mask } : {}) };
+}
+// Turns a generation request into an edit of `image` (the source picture as base64 PNG).
+export function applyEdit(payload, edit, image, seed) {
+    const p = payload.parameters;
+    payload.action = edit.mode;
+    if (edit.mode === 'infill' && !/-inpainting$/.test(payload.model)) payload.model = `${payload.model}-inpainting`;
+    Object.assign(p, { image, strength: edit.strength, noise: edit.noise, extra_noise_seed: seed, color_correct: true });
+    if (edit.mode === 'infill') Object.assign(p, { mask: edit.mask, add_original_image: true, img2img: { strength: edit.strength, noise: 0, extra_noise_seed: seed, color_correct: true } });
+    return payload;
 }
 export function paragraphs(source) {
     return String(source).split(/\n\s*\n/).map(x => x.trim()).filter(Boolean);

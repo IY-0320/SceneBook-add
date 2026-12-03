@@ -7,7 +7,20 @@ export function charactersPage(page,{api,open,state}){
     if(!choices.some(([where])=>where===state.scope))state.scope=api.visualScope();
     const editingScope=state.scope,c=api.visualSettings(editingScope),fields={},contextKey=api.contextKey();page.dataset.contextKey=contextKey;
     page.append(el('p','ap2-lead','등장인물의 외형을 적어 두면 그림마다 같은 모습으로 그립니다. 이름은 채팅에 나오는 이름과 같게 적으세요.'));
-    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();drafts.push({id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''});render(true);},true,'fa-plus'),button('캐릭터 카드에서 가져오기',()=>{const ch=api.character();if(!ch)throw new Error('현재 캐릭터가 없습니다.');remember();drafts.push({id:crypto.randomUUID(),name:ch.name??'',appearance:ch.description??ch.data?.description??'',outfit:'',negative:''});render(true);notice('캐릭터 설명을 가져왔습니다. 외형 묘사만 남기고 정리하세요.');},false,'fa-user-plus'));
+    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();drafts.push({id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''});render(true);},true,'fa-plus'),cardImport());
+    // From a card of this chat (the character, a group member or the user's persona): the AI reads
+    // the card and writes appearance tags (one request); if it cannot, the description is copied as before.
+    function cardImport(){
+        const cards=api.castCards?.()??[];
+        if(!cards.length)return button('캐릭터 카드에서 가져오기',()=>{throw new Error('지금 채팅에 캐릭터가 없습니다.');},false,'fa-user-plus');
+        return actionMenu(cards.map(card=>({label:`${card.name}${card.player?' (나)':''}`,icon:card.player?'fa-user':'fa-user-plus',run:async()=>{
+            if(drafts.some(x=>x.name===card.name))throw new Error(`“${card.name}”은 이미 있습니다.`);
+            let looks=null;notice(`AI가 ${card.name}의 카드에서 외형 태그를 뽑는 중입니다 (AI 요청 1회).`);
+            try{looks=await api.extractLooks(card);}catch(error){notice(`외형 태그를 뽑지 못해 카드 설명을 그대로 가져왔습니다 · ${error.message}`,true);}
+            remember();drafts.push({id:crypto.randomUUID(),name:card.name,appearance:looks?.appearance??card.text,outfit:looks?.outfit??'',negative:'',player:card.player});render(true);
+            if(looks)notice(`${card.name}의 외형 태그를 채웠습니다. 확인하고 고쳐 주세요.`);
+        }})),'캐릭터 카드에서 가져오기');
+    }
     const scopeChoice=field('저장 범위',editingScope,{choices}),scopeHelp=el('p','ap2-muted');page.append(scopeChoice.wrap,scopeHelp,toolbar);
     // Selecting a layer reads it; it must never copy the previous layer
     // into the new destination through the automatic input save handler.
@@ -25,7 +38,7 @@ export function charactersPage(page,{api,open,state}){
     const undo=button('되돌리기',()=>{if(!history.length)return;drafts=history.pop();render(true);},false,'fa-rotate-left');toolbar.append(undo);
     const render=(save=false)=>{undo.disabled=!history.length;list.replaceChildren();if(!drafts.length)list.append(el('p','ap2-empty','등록한 인물이 없습니다. 인물 추가를 눌러 이름과 외형을 적어 보세요.'));for(const [i,item]of drafts.entries()){
         const card=el('details','ap2-character'), f={};card.open=drafts.length===1||!item.name;const title=el('summary','',item.name||'새 인물');card.append(title);
-        for(const [key,label,multi,placeholder]of [['name','이름',false,'채팅에 나오는 이름'],['appearance','고정 외형',true,'예: girl, long pink hair, amber eyes, slender'],['outfit','기본 복장',true,'예: white dress, brown boots'],['negative','인물 제외 요소',true,'']])addField(card,f,key,label,item[key]??'',{multiline:multi,placeholder});
+        for(const [key,label,multi,placeholder]of [['name','이름',false,'채팅에 나오는 이름'],['appearance','고정 외형',true,'예: girl, long hair, pink hair, purple eyes, petite · 남자: boy, mature male, tall male, broad shoulders'],['outfit','기본 복장',true,'예: white dress, brown boots'],['negative','인물 제외 요소',true,'예: 남자가 여성스럽게 나오면 makeup, lipstick']])addField(card,f,key,label,item[key]??'',{multiline:multi,placeholder});
         addField(card,f,'player','플레이어 캐릭터',item.player,{type:'checkbox',help:'내가 연기하는 인물이면 켜세요. 1인칭 시점 설정에 쓰입니다.'});
         card.addEventListener('input',()=>{Object.assign(item,readFields(f));title.textContent=item.name||'새 인물';});
         const variants=el('details','ap2-character');variants.append(el('summary','',`다른 외형 프로필 · ${(item.profiles??[]).length}개`));

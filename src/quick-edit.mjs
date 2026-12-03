@@ -4,6 +4,7 @@ import { presetStyle } from './presets.mjs';
 import { viewpointIssue, fromAbove } from './viewpoint.mjs';
 import { PAGE_FORMATS, PAGE_GRIDS, STRIP_HEIGHTS, gridFor } from './comic.mjs';
 import { el, button, field, modal, segmented, notice as addonNotice } from './ui.mjs'; // [add] notice
+import { POSES, defaultLead, swapTags, posePlaces } from './romance.mjs';
 import { quickPresetPicker } from './addon/style-presets.mjs'; // [add] 씬북+ 그림체 프리셋
 
 // Under a camera field: a viewpoint no camera can take, in one sentence, with its fix below.
@@ -53,6 +54,12 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     },false,'fa-wand-magic-sparkles');rewrite.title='적은 내용대로 AI가 장면·구도·인물 프롬프트를 고쳐 씁니다. AI 요청이 한 번 발생합니다.';
     const assist=el('section','ap2-quick-assist'),askRow=el('div','ap2-quick-ask');askRow.append(ask.wrap,rewrite);assist.append(askRow,status);main.append(assist);
     const presetSlot=el('div');main.append(presetSlot); // [add] 씬북+ 그림체 프리셋 자리 (AI로 고쳐 쓰기와 장면 사이)
+    // Romance staging for two people: one tap sets the camera, the canvas, the shared tags,
+    // both people's tags and where they stand. Nothing is drawn until 다시 그리기.
+    const romance=el('section','ap2-edit-block ap2-quick-romance'),romanceHead=el('header','');romanceHead.append(el('h3','','로맨스 연출'),el('p','ap2-muted','두 사람의 구도 · 화면 비율 · 태그를 한 번에 바꿉니다. 한 번 더 누르면 원래대로 돌아갑니다.'));
+    const poseChips=el('div','ap2-chips'),poseLine=el('div','ap2-quick-pose');poseChips.setAttribute('role','group');poseChips.setAttribute('aria-label','로맨스 연출');poseLine.hidden=true;
+    romance.append(romanceHead,poseChips,poseLine);main.append(romance);
+    let pose=null,lead=0,partner=1,before=null;
 
     // A scene whose final prompt was typed by hand is sent exactly as written.
     const exact=el('p','ap2-note');exact.textContent='이 그림은 최종 프롬프트를 직접 고쳐 만들었습니다. 아래 내용이 그대로 전송되며 메인 프롬프트·그림체·구도는 따로 붙지 않습니다.';main.append(exact);
@@ -81,6 +88,41 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     prompt.input.addEventListener('input',warning.update);
     cameraBox.append(chips.wrap,camera.wrap,warning.wrap,shapeRow,seedRow);
     const peopleBox=block('인물','인물마다 외형·복장·행동을 따로 적습니다.'),people=el('div','ap2-quick-people');peopleBox.append(people);
+    const touch=f=>f.input.dispatchEvent(new Event('input',{bubbles:true}));
+    // Takes the current pose's tags out again; `restore` also puts back the camera, canvas and places from before it.
+    function unstage(restore){
+        if(!pose)return;
+        prompt.input.value=swapTags(prompt.read(),pose.shared,'');touch(prompt);
+        for(const [i,tags]of [[lead,pose.lead],[partner,pose.partner]])if(cast[i]){cast[i].input.value=swapTags(cast[i].read(),tags,'');touch(cast[i]);}
+        if(restore&&before){camera.input.value=before.camera;touch(camera);size=before.size;shape.set(before.size);before.places.forEach((place,i)=>{if(draft.characters?.[i])Object.assign(draft.characters[i],place);});before=null;}
+        pose=null;
+    }
+    function stage(next,who=null){
+        const previousLead=lead;unstage(!next);
+        if(next){
+            if(!before)before={camera:camera.read(),size,places:(draft.characters??[]).map(c=>({x:c.x,y:c.y}))};
+            lead=who??defaultLead(next,cast.map(f=>f.read()));
+            partner=who!==null&&previousLead!==lead&&cast[previousLead]?previousLead:cast.findIndex((_,i)=>i!==lead);
+            prompt.input.value=swapTags(prompt.read(),'',next.shared);touch(prompt);
+            cast[lead].input.value=swapTags(cast[lead].read(),'',next.lead);touch(cast[lead]);
+            cast[partner].input.value=swapTags(cast[partner].read(),'',next.partner);touch(cast[partner]);
+            camera.input.value=next.camera;touch(camera);size=next.size;shape.set(next.size);
+            const places=posePlaces(next,draft.characters,lead,partner);Object.assign(draft.characters[lead],places.lead);Object.assign(draft.characters[partner],places.partner);
+            pose=next;
+        }
+        syncPose();
+    }
+    function syncPose(){
+        for(const chip of poseChips.children)chip.setAttribute('aria-pressed',String(chip.dataset.pose===pose?.id));
+        poseLine.hidden=!pose;if(!pose)return poseLine.replaceChildren();
+        const name=i=>draft.characters?.[i]?.name||`인물 ${i+1}`,mutual=pose.lead.startsWith('mutual#');
+        poseLine.replaceChildren(el('span','ap2-muted',`${pose.label} · ${name(lead)} ${mutual?'↔':'→'} ${name(partner)}`));
+        if(!mutual)poseLine.append(button('하는 쪽 바꾸기',()=>stage(pose,partner),false,'fa-right-left'));
+    }
+    for(const item of POSES){
+        const chip=el('button','ap2-chip-button',item.label);chip.type='button';chip.dataset.pose=item.id;chip.title=`${item.camera} · ${item.shared}`;
+        chip.addEventListener('click',()=>stage(pose?.id===item.id?null:item));poseChips.append(chip);
+    }
 
     function fill(){
         const final=!!draft.finalPrompt,panels=!final&&draft.page?.panels?.length?draft.page.panels:null;
@@ -119,6 +161,8 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
             const f=field(flatPage?`${name} · ${n}번째로 나오는 칸`:name,c.prompt??'',{multiline:true,rows:3});f.input.addEventListener('input',()=>warning.update());people.append(f.wrap);return f;
         });
         peopleBox.hidden=!cast.length;chips.sync();warning.update();
+        // The fields were just rebuilt from the scene: whatever pose was applied is part of it now.
+        pose=null;before=null;romance.hidden=final||!!panels||cast.length<2;syncPose();
     }
     // The edited scene, and the picture-level prompts that go with it.
     function read(){

@@ -1,6 +1,7 @@
 import { safeImagePath,sourceKey } from '../plugin/core.mjs';
 import { narrativeBlocks } from './context.mjs';
 import { sceneLabel } from './scene-label.mjs';
+import { shownUrl } from './lettering.mjs';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function exportMessages(chat,placement='end'){
@@ -12,7 +13,7 @@ export function exportMessages(chat,placement='end'){
 }
 export function exportHtml(messages,assets,title='삽화 채팅'){
     const figure=({job})=>{
-        const image=assets.get(job.url);if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image??''))throw new Error('내보낼 PNG를 확인할 수 없습니다.');
+        const image=assets.get(shownUrl(job));if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image??''))throw new Error('내보낼 PNG를 확인할 수 없습니다.');
         const label=sceneLabel(job.scene);
         return `<figure><img src="${image}" alt="${escape(label||'삽화')}">${label?`<figcaption>${escape(label)}</figcaption>`:''}</figure>`;
     };
@@ -27,7 +28,7 @@ export function exportHtml(messages,assets,title='삽화 채팅'){
 }
 export async function downloadChat(chat,title,placement='end'){
     const messages=exportMessages(structuredClone(chat),placement),assets=new Map();
-    const urls=[...new Set(messages.flatMap(m=>m.images.map(i=>i.job.url)))];
+    const urls=[...new Set(messages.flatMap(m=>m.images.map(i=>shownUrl(i.job))))];
     if(urls.length>200)throw new Error('한 번에 최대 200개의 삽화를 내보낼 수 있습니다.');
     let total=0;
     for(const url of urls){
