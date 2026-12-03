@@ -17,6 +17,8 @@
     2. 넣기로 한 **원본 기능 변경은 씬북+ 코드에 그대로 따라 넣는다**(화면·디자인만 바뀐 것과 구분해서 설명). 씬북+ 편의 기능은 그대로 이어 간다.
     3. 계획·보고에는 버전 표기보다 **바뀐 코드가 무엇이고 어떻게 넣었는지**를 먼저 쓴다. **버전 표기만 바꾸는 일은 절대 없다**(사용자는 그걸 "사기"라고 함). 계획 글이 그렇게 읽히지 않게 쓸 것.
   - 고친 뒤에는 **실제 SillyTavern으로 확인**하고 결과를 쉬운 말로 알려 주기(6번).
+  - **깡통 업데이트 노트(글꾸)는 사용자가 "작성해 달라"고 할 때만 씀**(12-03 사용자 지시). 버전을 올릴 때도 노트 내용은 먼저 쓰지 말 것.
+  - **실리에서 업데이트되게 하기:** 작업은 `ccr-…` 브랜치에서 하고, 사용자가 쓰려면 기본 브랜치 `claude/scenebook-extension-features-jxvwlo`로 fast-forward push(`git push origin HEAD:claude/scenebook-extension-features-jxvwlo`). 실리는 기본 브랜치에서 받음.
 - **버전별로 한 일** (사용자 기준 묶음)
   - `0.5.3-add.1` (11-26) 첫 버전: 문단 뒤(자동), 그림체 프리셋, 큰 그림 보기(확대·넘기기), 갤러리 삭제, 분석 답 길이, 터치 도구·업데이트 뒤 새로고침.
   - `0.6.2-add.1.1.0` (11-27~28, 예전 add.2·3·4 포함):
@@ -52,7 +54,8 @@
   - **프리셋 · 백업 목록**(`backupPresetList`, 사용자 요청): 평소 ★ + 적용 중만, 검색은 전체, '전체 보기 (N개)'/'즐겨찾기만 보기'('프리셋 저장' 버튼 옆, studio.mjs `presetsAll`로 유지), 줄마다 ★ 버튼. 즐겨찾기가 바뀌면 `ap2-plus-favorites` 이벤트로 열린 목록을 다시 그림(탭 캐시 때문에 팝업에서 바꾼 ★가 안 보이던 것). 줄 이름은 `:scope > span`(★ 버튼 안에도 span 있음).
   - 확인 `st-plus-features.cjs <폴더> <NovelAI PNG>` (PNG는 tEXt Comment JSON으로 만들 수 있음). style·qe·merge·merge31은 팝업에 맞춰 `choose()` 도우미로 고침.
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
-- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.5'), 업데이트 기록 `notes/post/kkangtong-updates.html`(따로 붙이는 블록). 둘 다 사용자에게 줬음.
+- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.31'), 업데이트 기록 최신 상자는 버전 이름·날짜만 `0.6.31-add.1.2.0 · 2026. 12. 03`으로 바꿈. **12-03 새 기능은 노트에 아직 안 적음**(사용자가 요청하면 씀. 그때 메모: 숨긴 그림, 프리셋 고르기 팝업·검색·★·개수 제한 없음, 프리셋 · 백업은 ★만, 이미지 읽기 프리셋 삭제·투명 배경, 재생성·연필 그림 형식, 그리고 **'원본으로 돌아가면 30개 넘는 프리셋이 지워짐' 경고 강조**).
+  - 업데이트 기록 완성본은 `notes/post/kkangtong-updates.html`(본문과 따로 붙이는 블록). 0.6.5-add.1.2.0 때 둘 다 사용자에게 줬음.
 - **다음에 할 수 있는 것**: 9번 참고.
 
 ## 1. 프로젝트 한눈에
@@ -79,6 +82,7 @@
   - `autopic2_hidden_jobs` (갤러리에서 숨긴 그림), `autopic2_analysis_length` (분석 답 길이)
   - `autopic2_active_style` (빠른 선택에서 고른 프리셋 이름, `\u0000none`=사용 안 함)
   - `autopic2_job_formats` (그림 id → 형식), `autopic2_output_rules` (직접 고친 출력 규칙), `autopic2_prompt_presets` (저장한 지시문·지시문 세트)
+  - `autopic2_deleted_files` (완전 삭제한 그림 id — 숨긴 그림 보기에서 뺌), `autopic2_preset_favorites` (★ 즐겨찾기 프리셋 이름 목록)
 
 ### src/addon 파일
 
@@ -89,14 +93,16 @@
 | `viewer.mjs` | 큰 그림 보기(원본 openViewer와 같은 모양으로 부름). 예전엔 ui.mjs의 viewer를 고쳐 썼으나 원본이 viewer를 src/viewer.mjs로 옮겨서 addon으로 가져옴 |
 | `migrate.mjs` | 0.6.2-add.1이 원본 자리로 옮긴 갤러리 숨김·분석 답 길이를 씬북+ 자리로 되돌림 |
 | `auto-placement.mjs` | 문단 뒤(자동): `autoPosition`(인용문→문단번호→2-gram 유사도), AI 지시 규칙, 번역 화면용 `anchorByOrder`(문단 수가 같을 때만) |
-| `style-presets.mjs` | 프리셋 빠른 선택(시작 탭), 적용 중 표시, `restyle`(재생성은 지금 그림체 설정, '사용 안 함'이면 그림 원래 그림체), `pinQuickStyle`(연필에서 고른 그림체 고정), 그림 고치기의 프리셋 칸, 최종 확인의 확인용 표시, 큰 그림 제목용 `styleName` |
-| `gallery-delete.mjs` | 갤러리 삭제(실리에서만 숨기기 / 이미지 파일까지 완전 삭제, 모든 스와이프 기록 정리, 채팅 바뀌면 손대지 않음) |
+| `style-presets.mjs` | 프리셋 빠른 선택(시작 탭, '고르기' → 팝업), 적용 중 표시, `restyle`(재생성은 지금 그림체 설정, '사용 안 함'이면 그림 원래 그림체), `pinQuickStyle`(연필에서 고른 그림체 고정), 그림 고치기의 프리셋 칸, 최종 확인의 확인용 표시, 큰 그림 제목용 `styleName` |
+| `gallery-delete.mjs` | 갤러리 삭제(실리에서만 숨기기 / 이미지 파일까지 완전 삭제, 모든 스와이프 기록 정리, 채팅 바뀌면 손대지 않음), 완전 삭제 기록(`rememberRemoved`), 숨긴 그림 되살리기(`restoreHidden`) |
 | `viewer-swipe.mjs` | 큰 그림 좌우 넘기기·←/→ 키, 끝에서 처음으로 순환, 확대 중엔 넘기지 않음 |
 | `zoom.mjs` | 큰 그림 확대(두 손가락·두 번 톡톡·휠·더블클릭·끌기·버튼·+/−/0 키) |
 | `chat-helpers.mjs` | 씬북+ CSS, 터치 화면에서 도구 아이콘 탭해야 보이기, 버전 ‹ › 바로 넘기기 + 자체 저장 큐 |
 | `analysis-response.mjs` | AI가 장면 쓰기 응답 읽기 보강(설명 문장·`<think>`·코드블록 섞여도), 분석 답 길이 설정(자동/직접 입력) |
 | `update-reload.mjs` | manifest `hooks.update`로 업데이트 뒤 자동 새로고침(답변 받는 중엔 대기, 입력창에 글 있으면 안 함) |
-| `import-preset.mjs` | 이미지 읽기의 '프리셋 빠른 저장' 버튼과 예/아니오 창 |
+| `import-preset.mjs` | 이미지 읽기의 '프리셋 빠른 저장' 버튼과 예/아니오 창, '프리셋 삭제'(팝업 여러 개 골라 삭제), 읽은 뒤 '투명 배경' 스위치(V5만) |
+| `preset-picker.mjs` | 프리셋 고르기 팝업(검색·★·여러 개 고르기 모드), '이름 + 고르기' 칸(`presetChooser`), ★ 기록, 프리셋 · 백업 목록(`backupPresetList`: 평소 ★·적용 중만, 검색·전체 보기, ★ 바뀌면 `ap2-plus-favorites` 이벤트로 다시 그림) |
+| `regen-format.mjs` | 재생성·같은 시드·연필이 그림 형식을 따르게(`formatScenes`: 같으면 그대로, →삽화는 바로, →만화·웹툰은 `analyze`로 장면 다시 쓰기 AI 1번), 연필 창 '그림 형식' 칸 |
 | `gallery-format.mjs` | 갤러리 '그림 형식' 칸, 그림 형식 기록·짐작 |
 | `output-rules.mjs` · `output-rules-store.mjs` | 지시문 편집 창의 출력 규칙 고치기(칸·기본 규칙으로), 저장소(원본 injection/prompts가 읽음) |
 | `prompt-presets.mjs` | 저장한 지시문(지시문 편집 창 탭마다) · 지시문 세트(프롬프트 탭 'AI 지시문 · 프롬프트 공유' 칸) |
@@ -109,6 +115,8 @@
 3. **큰 그림 보기:** 확대, 채팅 삽화는 같은 장면 버전끼리 넘기기(채팅도 그 버전으로 바뀜), 갤러리는 다른 그림으로, 끝↔처음 순환.
 4. **갤러리 삭제:** ⋯ → 삭제 → 실리에서만 삭제 / 완전히 삭제. 고른 그림엔 체크 표시만(테두리 없음).
 5. **AI 장면 쓰기:** 그림 설정 → 수동 분석 → 분석 답 길이(자동/직접 입력). 빈 답이면 안내.
+11. **프리셋 고르기 팝업:** 시작 탭·맨 위 프리셋 칸·그림 고치기에서 '고르기' → 검색·★ 즐겨찾기. 프리셋 개수 제한 없음. 프리셋 · 백업은 평소 ★만, 검색·전체 보기, 줄마다 ★.
+12. **이미지 읽기 프리셋 삭제·투명 배경**, 13. **갤러리 숨긴 그림**(범위 칸 '숨긴 그림' → 갤러리에 다시 보이기), 14. **그림 형식 따르기**(그림 설정 형식을 바꾸고 재생성하면 그 형식으로, 연필 창 '그림 형식' 칸은 그 그림만. 삽화→만화·웹툰은 AI 요청 1번).
 6. **편의:** 터치 화면 도구 아이콘, 갤러리 닫아도 확장 칸 유지, 버전 ‹ › 바로 넘기기, 업데이트 뒤 자동 새로고침, 삽화 위 아이콘 흰색 고정.
 
 ### 원본 0.6.2와 다른 점 (11-27에 사용자에게 설명한 내용 — 내부 참고용, 글꾸에는 비교하는 말 쓰지 않기)
@@ -135,6 +143,10 @@
 - 원본 함수 `frame()`(requestAnimationFrame)은 **화면을 그리기 전에** 끝남. '그린 뒤에' 하려면 rAF 안에서 setTimeout.
 - **계획 글에 '버전 표기 바꾸기'가 앞에 나오면 사용자는 코드는 안 바꾸고 번호만 바꾸는 걸로 읽음**(0.6.3 때 "사기"라고 지적). 원본을 합칠 땐 바뀐 코드와 넣는 방법부터 쓰고, 버전은 맨 뒤에.
 - 출력 규칙과 지시문을 헷갈리지 말 것: 구도 규칙(CAMERA_RULE)은 **기본 지시문 안**에 있음. 처음에 '출력 규칙을 고친 사람은 안 들어간다'고 잘못 말했다가 바로잡음.
+- **원본 씬북은 프리셋이 30개를 넘으면 목록을 통째로 비움**(원본 설정 정리 `fallback`). 씬북+는 제한을 없앴으므로, 사용자가 원본으로 돌아가면 프리셋이 사라짐 → 내보내기로 백업하라고 안내. 사용자가 나중에 깡통 노트에서 강조하기로 함.
+- **씬북 창 탭은 `signature()`가 같으면 예전 화면을 그대로 씀.** 화면에 영향을 주는 씬북+ 값은 signature에 넣거나(적용 중 프리셋 `api.activeStyle()`), 바뀔 때 이벤트로 다시 그림(★ `ap2-plus-favorites`).
+- **투명 배경은 V5에서만** 됨(켜진 채 V4.5 프리셋을 적용하면 오류로 막힘) → 프리셋 적용 때 V5가 아니면 끔.
+- **실리 확장 관리 창의 버전 번호는 페이지를 열 때 manifest를 한 번 읽은 값.** 업데이트 뒤 새로고침 전에는 예전 번호가 보임(12-03 사용자 질문). 씬북 창 제목으로 실제 버전 확인. **확장 업데이트는 서버 플러그인을 바꾸지 않음**(플러그인은 원본 것 그대로 씀, 저장소의 `server-plugin`은 원본과 같음).
 - 코드 검토(/code-review)로 9건 수정함. "프리셋 빠른 선택은 자동 삽화를 끄지 않음"은 사용자에게 설명한 의도된 동작이라 유지.
 
 ## 5. 원본 업데이트 합치기
@@ -185,6 +197,11 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-merge31.cjs <폴더>` 원본 0.6.31 병합 확인(맨 위 프리셋 칸↔빠른 선택·배지, 이름 바꾸기, 즐겨찾기·인물별, 큰 그림 손보기·말풍선 그림, 이 그림만 삭제+파일). 이미지 폴더에 11111111-…~44444444-… PNG 필요(파이썬으로 단색 PNG 만들면 됨)
   - 0.6.31 병합 뒤 tabs·gen·style·len3·rules·gfmt·prompt-presets·lenlabel·compact·qe·merge·fix·sel·zoom·ver·merge31 통과(import-preset은 원본이 안 바뀌어 생략). gfmt는 인물별 줄 때문에 선택자를 `.ap2-gallery-people + .ap2-muted`로 바꿈.
   - 0.6.5-add.1.2.0에서 tabs·gen·rules·style·gfmt·prompt-presets·import-preset·compact·len3 통과. (gen·style의 "Internal S…" 오류는 가짜 서버 응답 때문이라 무시)
+  - `st-plus-features.cjs <확장 폴더> <NovelAI PNG>` 12-03 새 기능 전부(팝업·검색·★, 프리셋 · 백업 ★만·전체 보기, 이미지 읽기 삭제·투명 배경, 숨긴 그림, 재생성·연필 그림 형식과 AI 요청 수). NovelAI PNG는 tEXt `Comment`에 JSON을 넣어 파이썬으로 만들 수 있음.
+  - `st-preset-load.cjs` 프리셋 30/100/300/1000개 속도(복사본의 상한을 풀고 돌렸던 것, 지금은 상한 없음).
+  - `st-upd.cjs` 실리 업데이트 API 부르기. **실제 업데이트 확인법:** 확장 폴더를 `git clone -b claude/scenebook-extension-features-jxvwlo <저장소>`로 바꾸고 `git reset --hard <예전 커밋>` → `/api/extensions/update`(POST `{extensionName:'SceneBook-add',global:false}`) → 새로고침 → 씬북 창 제목 확인. 12-03에 0.6.5 → 0.6.31-add.1.2.0 확인.
+  - **0.6.31-add.1.2.0에서 18개 통과**: tabs·gen·style·qe·merge·merge31·rules·prompt-presets·gfmt·lenlabel·compact·fix·sel·zoom·ver·len3·import-preset·plus-features. style·qe는 줄줄이 돌릴 때 한 번 실패('다시 그리기' 버튼 2개)했지만 혼자·같은 순서로 다시 돌리면 통과(타이밍으로 봄, 연필 창은 하나만 열림 확인).
+  - 프리셋 · 백업 줄 이름은 `:scope > span`으로 찾을 것(★ 버튼 안에도 span이 있음). 팝업 고르기는 `choose()` 도우미.
   - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
 - 실리 서버가 꺼져 있으면(컨테이너 재시작 등) `st-app` 폴더에서 `(setsid nohup node server.js --port 8000 > $W/st.log 2>&1 &)`로 다시 켬. 고친 확장은 매번 `data/default-user/extensions/SceneBook-add/`에 다시 복사해야 반영됨.
 - 인자로 스크린샷 경로를 받는 스크립트는 `.png`로 끝나는 경로를 넘길 것.
@@ -194,6 +211,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
 
 - 본문: `notes/post/kkangtong-post.html` (사용자가 올린 글 기준으로 맞춤: 자주 묻는 질문은 `details open` + `<div>`, @import·주석 없음. 1.2.0 기능까지 반영)
 - **업데이트 기록(따로 붙이는 블록):** 원본 `notes/post/updates-src.html` → `node notes/post/updates-inline.cjs notes/post` → 완성본 `notes/post/kkangtong-updates.html`. class 앞머리 `.sbpu`. **사용자는 어두운 최신 상자 디자인을 좋아함.** 쓰는 법은 `notes/kkangtong-rules.md`의 '업데이트 글꾸'.
+- **업데이트 노트·본문은 사용자가 작성해 달라고 할 때만 고침**(12-03 지시). 요청을 받으면 0번 '깡통 글 상태'의 메모를 참고.
 - 기능이 바뀌면 본문(카드·자주 묻는 질문)과 업데이트 기록을 둘 다 고치고, 두 블록은 **따로** 코드 블록으로 줌.
 - 디자인: 씬북처럼 흑백·회색 단계, 어두운 히어로·다운로드 상자, 덮개(Cover) 카드, 유리(Liquid Glass), 은은한 뉴모피즘, 스크롤 등장(Reveal), 접기/펼치기 Q&A. 다운로드 링크는 글 맨 끝(미괄식).
 - 글 문체: "~합니다/~입니다", 쉬운 말, 원본과 비교하는 표현 쓰지 않기(더~, ~보다, 달라졌다, 차이 등).
@@ -212,4 +230,6 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
 - 터묵스가 업데이트 중 꺼지면 로그 받아서 원인 확인.
 - 원본 씬북이 새로 나오면: 병합(1번 원칙) + 테스트 + 사용자 확인 뒤 버전 올리기 + 깡통 글 2개 갱신.
 - '전체 삽화'를 서버 최근 100개보다 많이 보이게 하려면 서버 플러그인(`server-plugin/autopic2/service.mjs` list의 100)을 바꾸고 사용자가 플러그인 교체·재시작해야 함 — 제안만 해 둔 상태(사용자 답 없음).
+- 사용자 기기에서 확장 관리 창이 `v0.6.5-add.1.2.0`으로 보인다고 함(12-03) → 새로고침·씬북 창 제목 확인을 안내함, 답 대기.
+- 깡통 업데이트 노트: 사용자가 요청하면 씀(0번 메모).
 - 저장소 기본 브랜치가 `claude/scenebook-extension-features-jxvwlo` 하나뿐 → 필요하면 `main`으로 정리하는 것 제안해 둠(사용자 결정 대기).
