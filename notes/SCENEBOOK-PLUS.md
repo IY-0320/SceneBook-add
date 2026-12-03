@@ -70,8 +70,14 @@
   - **프리셋 빠른 선택**: '고르기' 글자 버튼 → 이름 옆 `fa-list` 아이콘(`aria-label='프리셋 고르기'`), 줄 nowrap·이름 말줄임, 이름을 눌러도 팝업. PC·휴대폰 모두 이름과 아이콘이 한 줄로 확인(사용자가 PC 모습을 물음).
   - **프리셋 팝업 아래 흰 빈칸**: 휴대폰에서 목록 `max-height:60vh` 때문 → ≤650px에서 `flex:1 1 auto;max-height:none`(목록이 창 아래 16px까지).
   - **씬북 선택창(사용자 선택 '씬북 안 모든 선택 칸')**: `src/addon/select-sheet.mjs`(`initChatHelpers`에서 `initTidy`와 함께 켬). 터치(`pointer: coarse`)에서 `.ap2-dialog`·`#ap2-settings` 안 `<select>`를 톡 하면 기본 창 대신 `modal`+`ap2-compact` 아래 시트(제목=칸 이름, ✓, disabled 흐림, optgroup 제목). 고르면 value + input·change(bubbles)로 원래 저장. touchend는 손가락이 10px 넘게 움직였으면(밀어서 내리기) 무시. mousedown(터치 기기)·click도 막음. multiple·PC·키보드는 기본.
+- **12-03 5차 수정 (사용자 휴대폰 사진 4장, 시안 이미지를 먼저 보여 주고 고름)**:
+  - **선택창 가운데**: `select-sheet.mjs`가 `ap2-compact` 대신 `ap2-plus-center`(tidy.mjs: `.ap2-dialog.ap2-plus-center.ap2-plus-center{inset:0;width:min(380px,90vw);height:fit-content;max-height:80dvh;margin:auto;…}`, 휴대폰 전체 화면 규칙보다 우선).
+  - **확장 칸 갤러리 위쪽**: 지난번 CSS가 `.ap2-dialog`에만 걸려 확장 칸은 예전 모양(고르기 '고…' 잘림)이었음 → `:is(#ap2-settings,.ap2-dialog)`로 넓힘. **교훈: 씬북 화면은 큰 창과 확장 칸 두 곳에 그려지므로 둘 다 확인.**
+  - **확장 칸 메뉴 탭(사용자 선택 B '한 줄 탭 옆으로 밀기')**: `#ap2-settings .ap2-settings .ap2-nav`를 flex 한 줄(원본 `.ap2-nav`가 `flex-direction:column`이라 row 지정 필요)·알약 모양·오른쪽 끝 흐림, ⛶·?는 `.ap2-hostbar-tools` 가로로 오른쪽. 탭을 누르거나 칸을 열면 고른 탭이 줄 가운데로(`nav.scrollLeft`, 페이지는 안 움직임).
+  - **프리셋 · 백업(사용자 선택 '다) 목록만 + 메뉴')**: `preset-picker.mjs` `backupPresetList`가 원본 이름 칸·'프리셋 저장'을 숨기고 맨 위 줄 '설명 · [+ 새로 저장] · ⋯'을 만듦. 새로 저장은 가운데 창에서 이름을 받아 원본 이름 칸에 넣고 원본 저장 버튼을 누름(원본 저장 코드 그대로). ⋯ = 전체 보기/즐겨찾기만 보기 + 원본 이전 설정·내보내기·가져오기(`tidyBackupBox(box)`, studio.mjs [add] 한 줄, 원본 줄은 숨기고 그 버튼을 누름). 줄 = ★ · 이름(말줄임) · 적용 중 또는 [적용] · ⋮(적용·삭제).
+  - 시안 그림은 스크래치패드에 HTML로 그려 Playwright로 찍어 보냄(아이콘은 실리 `public/css/fontawesome.min.css`·`solid.min.css`를 파일 경로로 씀, 인터넷 CDN 안 됨).
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
-- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.31'), 업데이트 기록 최신 상자는 버전 이름·날짜만 `0.6.31-add.1.2.0 · 2026. 12. 03`으로 바꿈. **12-03 새 기능은 노트에 아직 안 적음**(사용자가 요청하면 씀. 그때 메모: 숨긴 그림, 프리셋 고르기 팝업·검색·★·개수 제한 없음, 프리셋 · 백업은 ★만, 이미지 읽기 프리셋 삭제·투명 배경, 재생성·연필 그림 형식(고른 형식 기억·예전 지시 불러오기), 갤러리 삭제(채팅에서 빼고 파일 남김)·위쪽 정리·칩 한 줄, 프리셋 아이콘 버튼, 휴대폰 씬북 선택창, 아이콘 반투명·큰 그림 톡 숨김, 프리셋은 그림체만 적용, 갤러리 고르기·전체 선택·선택 해제, 9번 '다음 할 일'로 바뀌는 것들, 그리고 **'원본으로 돌아가면 30개 넘는 프리셋이 지워짐' 경고 강조**).
+- **깡통 글 상태**: 본문 `notes/post/kkangtong-post.html`(1.2.0 기능까지 반영, 카드 7개, 첫 줄 '원본 씬북 0.6.31'), 업데이트 기록 최신 상자는 버전 이름·날짜만 `0.6.31-add.1.2.0 · 2026. 12. 03`으로 바꿈. **12-03 새 기능은 노트에 아직 안 적음**(사용자가 요청하면 씀. 그때 메모: 숨긴 그림, 프리셋 고르기 팝업·검색·★·개수 제한 없음, 프리셋 · 백업은 ★만, 이미지 읽기 프리셋 삭제·투명 배경, 재생성·연필 그림 형식(고른 형식 기억·예전 지시 불러오기), 갤러리 삭제(채팅에서 빼고 파일 남김)·위쪽 정리·칩 한 줄, 프리셋 아이콘 버튼, 휴대폰 씬북 선택창(가운데), 확장 칸 메뉴 탭 한 줄, 프리셋 · 백업 목록 + ⋯ 메뉴, 아이콘 반투명·큰 그림 톡 숨김, 프리셋은 그림체만 적용, 갤러리 고르기·전체 선택·선택 해제, 9번 '다음 할 일'로 바뀌는 것들, 그리고 **'원본으로 돌아가면 30개 넘는 프리셋이 지워짐' 경고 강조**).
   - 업데이트 기록 완성본은 `notes/post/kkangtong-updates.html`(본문과 따로 붙이는 블록). 0.6.5-add.1.2.0 때 둘 다 사용자에게 줬음.
 - **다음에 할 수 있는 것**: 9번 참고.
 
@@ -237,6 +243,8 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-tidy.cjs <폴더>` PC·Pixel 7: 프리셋 이름·아이콘 한 줄, 이름 눌러 팝업·목록 아래 빈칸 px, 그림체·인물 칩 한 줄(휴대폰), 갤러리 툴바 줄, 선택 칸 톡 → 씬북 선택창(범위·모델 칸 값·저장), 밀다가 손 떼면 안 뜸, PC는 안 뜸. 스크린샷 `pc-*`·`phone-*`.
   - 갤러리 '고르기'는 이제 아이콘이라 `getByRole('button',{name:'고르기',exact:true})`(카드 이름 'p0 · 고르기'와 겹침). 고르기 줄 메뉴는 `.ap2-menu-trigger` → `.ap2-action-panel:popover-open` 버튼. `st-gallery-pick`은 서버 기록 가짜에 같은 그림을 넣음(삭제 뒤 숨긴 그림에 보이게).
   - 12-03 네 번째 수정 뒤 tidy(PC·휴대폰)·gallery-pick·sel·tabs·zoom·merge31·gfmt·prompt-presets·tap-preset·format-reuse(webtoon·cuts)·plus-features·fix·ver·style 통과, qe는 줄줄이 돌릴 때 또 실패 → 혼자 통과(타이밍).
+  - `st-tidy2.cjs <폴더>` 확장 칸(휴대폰·PC): 메뉴 탭 한 줄·⛶·? 같은 줄 오른쪽·뒤쪽 탭 누르면 밀림, 갤러리 툴바, 그림 위치 칸 → 가운데 선택창(위아래·좌우 여백 같음)·저장, 프리셋 · 백업 맨 위 줄·⋯ 메뉴·전체 보기·새로 저장 창(가운데)·줄 ⋮ 삭제. 스크린샷 `*-drawer-*`·`*-center-sheet`·`*-backup*`·`*-save`. (설정을 바꾼 뒤 새로고침하려면 저장을 기다려야 함)
+  - 프리셋 · 백업 '전체 보기'는 이제 맨 위 ⋯ 메뉴 안(`.ap2-plus-backup-top .ap2-menu-trigger`). `st-plus-features` 고침.
   - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
 - 실리 서버가 꺼져 있으면(컨테이너 재시작 등) `st-app` 폴더에서 `(setsid nohup node server.js --port 8000 > $W/st.log 2>&1 &)`로 다시 켬. 고친 확장은 매번 `data/default-user/extensions/SceneBook-add/`에 다시 복사해야 반영됨.
 - 인자로 스크린샷 경로를 받는 스크립트는 `.png`로 끝나는 경로를 넘길 것.

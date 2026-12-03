@@ -1,11 +1,11 @@
 // 씬북+ · 씬북 디자인 선택창
 // 터치 화면(휴대폰)에서 씬북 창 안의 선택 칸(<select>)을 누르면 폰 기본 선택창 대신
-// 아래에서 올라오는 씬북 모양 창을 띄웁니다. 고르면 선택 칸 값이 바뀌고 원래처럼 저장됩니다.
+// 화면 가운데에 씬북 모양 창을 띄웁니다. 고르면 선택 칸 값이 바뀌고 원래처럼 저장됩니다.
 // PC(마우스)와 키보드는 기본 선택창 그대로입니다. 여러 개 고르는 칸은 건드리지 않습니다.
 import { el, modal } from '../ui.mjs';
 
 const STYLE=`
-.ap2-plus-select-sheet .ap2-body{display:flex;flex-direction:column;gap:4px;padding-bottom:calc(14px + env(safe-area-inset-bottom))}
+.ap2-plus-select-sheet .ap2-body{display:flex;flex-direction:column;gap:6px;padding-bottom:16px}
 .ap2-plus-select-group{margin:10px 4px 2px;font-size:.8em;opacity:.65}
 .ap2-plus-select-option{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;min-height:46px;padding:10px 14px;border-radius:12px;background:var(--ap2-1);color:var(--ap2-fg);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ap2-plus-select-option>span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -33,7 +33,7 @@ function titleOf(select){
 
 export function openSelectSheet(select){
     addStyle();
-    const {dialog,body}=modal(titleOf(select));dialog.classList.add('ap2-compact','ap2-plus-select-sheet');
+    const {dialog,body}=modal(titleOf(select));dialog.classList.add('ap2-plus-center','ap2-plus-select-sheet');
     body.setAttribute('role','radiogroup');body.setAttribute('aria-label',titleOf(select));
     let first=null;
     const row=option=>{

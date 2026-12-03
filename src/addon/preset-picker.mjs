@@ -2,7 +2,7 @@
 // 프리셋이 많아져도 찾기 쉽도록, 칸에는 '지금 프리셋 + 고르기' 버튼만 두고 누르면 팝업을 엽니다.
 // 팝업: 이름·프롬프트 검색, ★ 즐겨찾기 묶음이 맨 위, 각 줄에서 ★ 켜고 끄기.
 // 같은 팝업을 시작 탭 빠른 선택, 맨 위 프리셋 칸, 그림 고치기(연필), 이미지 읽기의 프리셋 삭제에 씁니다.
-import { el, button, iconButton, modal, confirmAction, notice } from '../ui.mjs';
+import { el, button, iconButton, modal, confirmAction, notice, actionMenu } from '../ui.mjs';
 import { LOOKS } from '../framing.mjs';
 
 // 즐겨찾기는 프리셋 이름 목록으로 따로 둡니다(원본 설정 정리가 모르는 값을 지우므로).
@@ -122,22 +122,50 @@ export function presetChooser({label='프리셋',presets=[],current=-1,noneText=
     return{wrap,set(index){at=index;show();},read:()=>at};
 }
 
-// '프리셋 · 백업' 목록: 평소에는 ★ 즐겨찾기와 적용 중인 프리셋만, 검색하면 전체에서 찾고,
-// '전체 보기'를 누르면 나머지도 펼칩니다. 각 줄의 ★로 즐겨찾기를 켜고 끕니다.
-// box: 목록을 넣을 칸, presets: 프리셋 목록, active: 적용 중 번호(-1 없음),
-// actions(preset, index): 줄 오른쪽 버튼들(적용·삭제), showAll/setShowAll: 펼친 상태(탭을 다시 그려도 유지)
-const BACKUP_CSS='.ap2-plus-backup-star{flex:none}.ap2-plus-backup-star i{opacity:.35}.ap2-plus-backup-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}.ap2-plus-backup-bar{margin:0 0 12px}';
+// '프리셋 · 백업' 칸 (목록만 + 메뉴):
+//  맨 위 줄: 설명 · [+ 새로 저장] · [⋯](전체 보기 · 이전 설정 · 내보내기 · 가져오기)
+//  검색 칸, 그 아래 프리셋 줄: ★ · 이름 · 적용 중 · [적용] · [⋮](적용 · 삭제)
+// 평소에는 ★ 즐겨찾기와 적용 중인 프리셋만, 검색하면 전체에서 찾고, '전체 보기'로 나머지도 펼칩니다.
+// 원본의 이름 칸·저장 버튼·이전 설정·내보내기·가져오기는 그대로 두고 숨긴 뒤 이 버튼들이 대신 누릅니다(원본 저장 동작 그대로).
+// box: 칸, presets: 프리셋 목록, active: 적용 중 번호(-1 없음), actions(preset,index): [적용, 삭제] 버튼,
+// showAll/setShowAll: 펼친 상태(탭을 다시 그려도 유지). 원본 버튼이 다 붙은 뒤 tidyBackupBox(box)를 부릅니다.
+const BACKUP_CSS=`
+.ap2-plus-backup-top{display:flex;align-items:center;gap:6px;margin:0 0 10px}
+.ap2-plus-backup-top>.ap2-muted{flex:1;min-width:0;margin:0}
+.ap2-plus-backup-top>.ap2-button,.ap2-plus-backup-top .ap2-menu-trigger{flex:none}
+.ap2-plus-backup-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ap2-plus-backup-list .ap2-preset-row{gap:8px;padding:4px 4px 4px 4px;border-radius:12px;background:var(--ap2-1)}
+.ap2-plus-backup-list .ap2-preset-row>span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+.ap2-plus-backup-star{flex:none;background:none!important}.ap2-plus-backup-star i{opacity:.35}.ap2-plus-backup-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}
+.ap2-plus-backup-list .ap2-action-menu{flex:none}
+.ap2-plus-backup-hidden{display:none!important}
+`;
+function askName(onSave){
+    const {dialog,body}=modal('새 프리셋 저장');dialog.classList.add('ap2-plus-center');
+    body.append(el('p','ap2-muted','지금 설정(모델·크기·프롬프트·참조)을 이 이름으로 저장합니다.'));
+    const input=el('input','ap2-plus-picker-search');input.placeholder='새 프리셋 이름';input.setAttribute('aria-label','새 프리셋 이름');body.append(input);
+    const footer=el('footer','ap2-footer');
+    const save=async()=>{const name=input.value.trim();if(!name){notice('프리셋 이름을 입력하세요.',true);input.focus();return;}if(await onSave(name)!==false)dialog.close();};
+    footer.append(button('취소',()=>dialog.close()),button('저장',save,true,'fa-plus'));dialog.append(footer);
+    input.addEventListener('input',e=>e.stopPropagation());input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void save();}});
+    requestAnimationFrame(()=>input.focus());
+}
 export function backupPresetList({box,presets=[],active=-1,actions,showAll=false,setShowAll=()=>{}}){
     addStyle();
     if(!document.getElementById('ap2-plus-backup-css')){const style=document.createElement('style');style.id='ap2-plus-backup-css';style.textContent=BACKUP_CSS;document.head.append(style);}
-    if(!presets.length)return;
     let all=showAll;
-    const search=el('input','ap2-plus-picker-search');search.type='search';search.placeholder='프리셋 검색 (전체에서 찾기)';search.setAttribute('aria-label','프리셋 검색');
-    const list=el('div','ap2-plus-backup-list'),more=button('',()=>{all=!all;setShowAll(all);render();},false,'fa-list');more.classList.add('ap2-plus-backup-more');
-    // '전체 보기' 버튼은 바로 위 '프리셋 저장' 버튼 옆에 둡니다(같은 줄로 묶음).
-    const save=box.lastElementChild;
-    if(save?.tagName==='BUTTON'){const line=el('div','ap2-actions ap2-plus-backup-bar');save.replaceWith(line);line.append(save,more);box.append(search,list);}
-    else box.append(search,list,more);
+    // 원본 이름 칸·저장 버튼은 숨기고 맨 위 [+ 새로 저장]이 대신 씁니다.
+    const nameField=box.querySelector('.ap2-field'),saveButton=box.lastElementChild?.tagName==='BUTTON'?box.lastElementChild:null;
+    nameField?.classList.add('ap2-plus-backup-hidden');saveButton?.classList.add('ap2-plus-backup-hidden');
+    const desc=box.querySelector(':scope > p.ap2-muted'),top=el('div','ap2-plus-backup-top');
+    if(desc)desc.replaceWith(top);top.append(desc??el('p','ap2-muted',''));
+    const add=button('새로 저장',()=>askName(async name=>{const input=nameField?.querySelector('input');if(!input||!saveButton)return false;input.value=name;saveButton.click();return true;}),true,'fa-plus');
+    top.append(add);if(!desc)box.prepend(top);
+    box._plusBackup={top,extras:[],all:()=>all,toggle:()=>{all=!all;setShowAll(all);render();},count:presets.length};
+    rebuildMenu(box);
+    if(!presets.length)return;
+    const search=el('input','ap2-plus-picker-search');search.type='search';search.placeholder=`프리셋 검색 (${presets.length}개)`;search.setAttribute('aria-label','프리셋 검색');
+    const list=el('div','ap2-plus-backup-list');box.append(search,list);
     function render(){
         const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();list.replaceChildren();
         const shown=orderedPresets(presets).filter(({preset,index})=>query?matchesQuery(preset,query):all||fav.has(preset.name)||index===active);
@@ -145,18 +173,37 @@ export function backupPresetList({box,presets=[],active=-1,actions,showAll=false
             const on=fav.has(preset.name),row=el('div','ap2-preset-row');
             const star=iconButton(on?'즐겨찾기에서 빼기':'즐겨찾기','fa-star',()=>{setPresetFavorite(preset.name,!on);render();});
             star.classList.add('ap2-plus-backup-star');star.setAttribute('aria-pressed',String(on));
-            row.append(star,el('span','',preset.name));
-            if(index===active)row.append(el('b','ap2-active-badge','적용 중'));
-            row.append(...actions(preset,index));list.append(row);
+            const name=el('span','',preset.name);name.title=presetPreview(preset.config);row.append(star,name);
+            const [apply,remove]=actions(preset,index);
+            if(index===active)row.append(el('b','ap2-active-badge','적용 중'));else row.append(apply);
+            const menu=actionMenu([{label:'적용',icon:'fa-check',run:()=>apply.click()},{label:'삭제',icon:'fa-trash-can',danger:true,run:()=>remove.click()}],`${preset.name} 더 보기`,{compact:true});
+            menu.querySelector('.ap2-menu-trigger i')?.classList.replace('fa-ellipsis','fa-ellipsis-vertical');
+            row.append(menu);list.append(row);
         }
         const starCount=presets.filter(p=>fav.has(p.name)).length;
-        if(!shown.length)list.append(el('p','ap2-muted',query?'검색 결과가 없습니다.':'★ 즐겨찾기한 프리셋이 여기에 보입니다. 전체 보기나 검색에서 ★를 눌러 추가하세요.'));
-        else if(!query&&!all&&!starCount)list.append(el('p','ap2-muted','★ 즐겨찾기한 프리셋이 여기에 보입니다. 전체 보기에서 ★를 눌러 추가하세요.'));
-        more.hidden=!!query;more.lastChild.textContent=all?'즐겨찾기만 보기':`전체 보기 (${presets.length}개)`;
+        if(!shown.length)list.append(el('p','ap2-muted',query?'검색 결과가 없습니다.':'★ 즐겨찾기한 프리셋이 여기에 보입니다. ⋯ 메뉴의 전체 보기나 검색에서 ★를 눌러 추가하세요.'));
+        else if(!query&&!all&&!starCount)list.append(el('p','ap2-muted','★ 즐겨찾기한 프리셋이 여기에 보입니다. ⋯ 메뉴의 전체 보기에서 ★를 눌러 추가하세요.'));
+        rebuildMenu(box);
     }
     search.addEventListener('input',event=>{event.stopPropagation();render();});
     // 다른 곳(고르기 팝업 등)에서 ★를 바꾸면 다시 그림. 목록이 화면에서 빠지면 듣기를 멈춤
     const refresh=()=>{if(!list.isConnected){document.removeEventListener(FAV_EVENT,refresh);return;}render();};
     document.addEventListener(FAV_EVENT,refresh);
     render();
+}
+// 맨 위 ⋯ 메뉴: 전체 보기 / 즐겨찾기만 보기 + 원본 이전 설정·내보내기·가져오기
+function rebuildMenu(box){
+    const state=box._plusBackup;if(!state)return;
+    const items=[];
+    if(state.count)items.push({label:state.all()?'즐겨찾기만 보기':`전체 보기 (${state.count}개)`,icon:'fa-list',run:state.toggle});
+    for(const b of state.extras)items.push({label:b.textContent.trim(),icon:[...(b.querySelector('i')?.classList??[])].find(c=>c.startsWith('fa-')&&c!=='fa-solid')??'',run:()=>b.click()});
+    const menu=actionMenu(items,'프리셋 메뉴',{compact:true});
+    state.menu?state.menu.replaceWith(menu):state.top.append(menu);state.menu=menu;
+}
+// 원본 '이전 설정 · 내보내기 · 가져오기' 줄을 숨기고 ⋯ 메뉴로 옮깁니다.
+export function tidyBackupBox(box){
+    const state=box._plusBackup;if(!state)return;
+    const row=[...box.querySelectorAll(':scope > .ap2-actions')].pop();if(!row)return;
+    state.extras=[...row.querySelectorAll(':scope > button')];row.classList.add('ap2-plus-backup-hidden');
+    rebuildMenu(box);
 }

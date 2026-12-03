@@ -17,7 +17,7 @@ import { charactersPage } from './characters-ui.mjs';
 import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
-import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
 const PAGES=[
@@ -363,6 +363,7 @@ function imagePage(page,{api,open}){
     const upload=el('input');upload.type='file';upload.accept='.json';upload.hidden=true;
     transfer.append(upload,button('가져오기',()=>upload.click(),false,'fa-file-import'));
     upload.addEventListener('change',async event=>{event.stopPropagation();try{const file=upload.files[0];if(!file)return;if(file.size>1000000)throw new Error('1MB 이하 설정 파일을 선택하세요.');api.importSettings(JSON.parse(await file.text()));await open('image',true);notice('설정을 가져왔습니다. 자동 삽화는 꺼져 있습니다.');}catch(e){notice(e.message,true);}});
+    tidyBackupBox(presets); // [add] 씬북+ 이전 설정·내보내기·가져오기를 ⋯ 메뉴로
 }
 function displayPage(page,{api}){
     const c=api.settings(),fields={};
