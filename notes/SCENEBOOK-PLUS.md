@@ -258,6 +258,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - 갤러리 '고르기'는 이제 아이콘이라 `getByRole('button',{name:'고르기',exact:true})`(카드 이름 'p0 · 고르기'와 겹침). 고르기 줄 메뉴는 `.ap2-menu-trigger` → `.ap2-action-panel:popover-open` 버튼. `st-gallery-pick`은 서버 기록 가짜에 같은 그림을 넣음(삭제 뒤 숨긴 그림에 보이게).
   - 12-03 네 번째 수정 뒤 tidy(PC·휴대폰)·gallery-pick·sel·tabs·zoom·merge31·gfmt·prompt-presets·tap-preset·format-reuse(webtoon·cuts)·plus-features·fix·ver·style 통과, qe는 줄줄이 돌릴 때 또 실패 → 혼자 통과(타이밍).
   - `st-tidy2.cjs <폴더>` 확장 칸(휴대폰·PC): 메뉴 탭 한 줄·⛶·? 같은 줄 오른쪽·뒤쪽 탭 누르면 밀림, 갤러리 툴바, 그림 위치 칸 → 가운데 선택창(위아래·좌우 여백 같음)·저장, 프리셋 · 백업 맨 위 줄·⋯ 메뉴·전체 보기·새로 저장 창(가운데)·줄 ⋮ 삭제. 스크린샷 `*-drawer-*`·`*-center-sheet`·`*-backup*`·`*-save`. (설정을 바꾼 뒤 새로고침하려면 저장을 기다려야 함)
+  - **테스트 실리 오염 주의**: `autopic2_output_rules`(직접 고친 출력 규칙)나 `analysisPrompt`가 남아 있으면 웹툰·컷 규칙이 안 붙어 `st-plus-features`의 웹툰 재생성이 single로 나옴(직접 고친 규칙은 그림 형식을 따라 바뀌지 않는 게 원래 동작). 실패하면 먼저 이 두 값을 지우고 다시 돌릴 것.
   - `st-reorder.cjs <폴더>` 꾹 눌러 순서(휴대폰, CDP 진짜 터치): 짧게 밀기=스크롤만, 갤러리 탭 맨 앞으로 · 탭 안 열림 · 새로고침/큰 창 같음, 인물 3번째 맨 위로 · 바로 저장 · 되돌리기. 끝나면 인물 목록·탭 순서 되돌림.
   - `st-fold.cjs <폴더>` 구역 접기(휴대폰): 처음 모두 접힘·요약, 자동 삽화 펼침, 그림체 바꾸면 요약, 새로고침 뒤 유지, 큰 창도 같음, 끝나면 `{all:true}`.
   - 프리셋 · 백업 '전체 보기'는 이제 맨 위 ⋯ 메뉴 안(`.ap2-plus-backup-top .ap2-menu-trigger`). `st-plus-features` 고침.
