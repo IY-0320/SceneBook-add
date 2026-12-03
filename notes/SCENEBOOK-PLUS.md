@@ -236,7 +236,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - 12-03 세 번째 수정 뒤 format-reuse(webtoon·cuts)·gallery-pick·place-fmt·plus-features·merge31·gfmt·sel·fix·tabs·tap-preset·zoom·ver 통과, qe·style 혼자 통과.
   - `st-tidy.cjs <폴더>` PC·Pixel 7: 프리셋 이름·아이콘 한 줄, 이름 눌러 팝업·목록 아래 빈칸 px, 그림체·인물 칩 한 줄(휴대폰), 갤러리 툴바 줄, 선택 칸 톡 → 씬북 선택창(범위·모델 칸 값·저장), 밀다가 손 떼면 안 뜸, PC는 안 뜸. 스크린샷 `pc-*`·`phone-*`.
   - 갤러리 '고르기'는 이제 아이콘이라 `getByRole('button',{name:'고르기',exact:true})`(카드 이름 'p0 · 고르기'와 겹침). 고르기 줄 메뉴는 `.ap2-menu-trigger` → `.ap2-action-panel:popover-open` 버튼. `st-gallery-pick`은 서버 기록 가짜에 같은 그림을 넣음(삭제 뒤 숨긴 그림에 보이게).
-  - 12-03 네 번째 수정 뒤 tidy(PC·휴대폰)·gallery-pick·sel·tabs·zoom·merge31·gfmt·prompt-presets·tap-preset·format-reuse(webtoon) 통과.
+  - 12-03 네 번째 수정 뒤 tidy(PC·휴대폰)·gallery-pick·sel·tabs·zoom·merge31·gfmt·prompt-presets·tap-preset·format-reuse(webtoon·cuts)·plus-features·fix·ver·style 통과, qe는 줄줄이 돌릴 때 또 실패 → 혼자 통과(타이밍).
   - `st-prompt-presets.cjs <스크린샷.png>`, `st-import-preset.cjs <PNG> <스크린샷.png>`처럼 인자가 필요한 것은 인자 없이 돌리면 중간에 멈춤.
 - 실리 서버가 꺼져 있으면(컨테이너 재시작 등) `st-app` 폴더에서 `(setsid nohup node server.js --port 8000 > $W/st.log 2>&1 &)`로 다시 켬. 고친 확장은 매번 `data/default-user/extensions/SceneBook-add/`에 다시 복사해야 반영됨.
 - 인자로 스크린샷 경로를 받는 스크립트는 `.png`로 끝나는 경로를 넘길 것.
