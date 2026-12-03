@@ -460,7 +460,7 @@ async function manualGenerate(target,mode,text='',size='',format=''){
         scenes=[{title:'',prompt:text,camera:'',negative:'',after:target.snapshot.blocks.at(-1).index,evidence:'',characters:[]}];
     }else{
         // A format picked here applies to this reply only.
-        if(format&&(pagesAllowed(target.config)||format==='single'))target.config=withCuts({...target.config,pageFormat:format});
+        if(format&&(pagesAllowed(target.config)||format==='single'))config=target.config=withCuts({...target.config,pageFormat:format}); /* [add] 씬북+ 고른 형식을 그릴 때까지 유지 (전에는 그리기 직전 설정값으로 돌아가 웹툰 컷 배치=답변 아래로 감) */
         scenes=await analyze(target,[],text);
         if(!scenes.length)throw new Error('AI가 이 답변에서 그릴 장면을 찾지 못했습니다. 요청 사항을 적거나 직접 쓰기로 만들어 보세요.');
     }
