@@ -7,9 +7,10 @@ import { LOOKS } from '../framing.mjs';
 
 // 즐겨찾기는 프리셋 이름 목록으로 따로 둡니다(원본 설정 정리가 모르는 값을 지우므로).
 const FAV_KEY='autopic2_preset_favorites';
+const FAV_EVENT='ap2-plus-favorites'; // 즐겨찾기가 바뀌면 열린 목록을 다시 그림
 const stContext=()=>{try{return SillyTavern.getContext();}catch{return null;}};
 export function presetFavorites(){const value=stContext()?.extensionSettings?.[FAV_KEY];return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string'):[]);}
-function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[FAV_KEY]=[...set];c.saveSettingsDebounced?.();}
+function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[FAV_KEY]=[...set];c.saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}
 export function setPresetFavorite(name,on){const set=presetFavorites();if(on)set.add(name);else set.delete(name);writeFavorites(set);}
 export function renamePresetFavorite(from,to){const set=presetFavorites();if(!set.has(from))return;set.delete(from);set.add(to);writeFavorites(set);}
 export function dropPresetFavorites(names){const set=presetFavorites();let changed=false;for(const name of names)changed=set.delete(name)||changed;if(changed)writeFavorites(set);}
@@ -111,4 +112,40 @@ export function presetChooser({label='프리셋',presets=[],current=-1,noneText=
     const open=button(presets.length?'고르기':'프리셋 없음',()=>openPresetPicker({title:title??label,presets,current:at,noneLabel,onPick:async index=>{const before=at;at=index;show();try{await onPick(index);}catch(e){at=before;show();throw e;}}}),false,'fa-list');
     open.disabled=!presets.length;line.append(name,open);wrap.append(line);show();
     return{wrap,set(index){at=index;show();},read:()=>at};
+}
+
+// '프리셋 · 백업' 목록: 평소에는 ★ 즐겨찾기와 적용 중인 프리셋만, 검색하면 전체에서 찾고,
+// '전체 보기'를 누르면 나머지도 펼칩니다. 각 줄의 ★로 즐겨찾기를 켜고 끕니다.
+// box: 목록을 넣을 칸, presets: 프리셋 목록, active: 적용 중 번호(-1 없음),
+// actions(preset, index): 줄 오른쪽 버튼들(적용·삭제), showAll/setShowAll: 펼친 상태(탭을 다시 그려도 유지)
+const BACKUP_CSS='.ap2-plus-backup-star{flex:none}.ap2-plus-backup-star i{opacity:.35}.ap2-plus-backup-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}.ap2-plus-backup-more{align-self:flex-start;margin-top:4px}';
+export function backupPresetList({box,presets=[],active=-1,actions,showAll=false,setShowAll=()=>{}}){
+    addStyle();
+    if(!document.getElementById('ap2-plus-backup-css')){const style=document.createElement('style');style.id='ap2-plus-backup-css';style.textContent=BACKUP_CSS;document.head.append(style);}
+    if(!presets.length)return;
+    let all=showAll;
+    const search=el('input','ap2-plus-picker-search');search.type='search';search.placeholder='프리셋 검색 (전체에서 찾기)';search.setAttribute('aria-label','프리셋 검색');
+    const list=el('div','ap2-plus-backup-list'),more=button('',()=>{all=!all;setShowAll(all);render();},false,'fa-list');more.classList.add('ap2-plus-backup-more');
+    box.append(search,list,more);
+    function render(){
+        const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();list.replaceChildren();
+        const shown=orderedPresets(presets).filter(({preset,index})=>query?matchesQuery(preset,query):all||fav.has(preset.name)||index===active);
+        for(const {preset,index} of shown){
+            const on=fav.has(preset.name),row=el('div','ap2-preset-row');
+            const star=iconButton(on?'즐겨찾기에서 빼기':'즐겨찾기','fa-star',()=>{setPresetFavorite(preset.name,!on);render();});
+            star.classList.add('ap2-plus-backup-star');star.setAttribute('aria-pressed',String(on));
+            row.append(star,el('span','',preset.name));
+            if(index===active)row.append(el('b','ap2-active-badge','적용 중'));
+            row.append(...actions(preset,index));list.append(row);
+        }
+        const starCount=presets.filter(p=>fav.has(p.name)).length;
+        if(!shown.length)list.append(el('p','ap2-muted',query?'검색 결과가 없습니다.':'★ 즐겨찾기한 프리셋이 여기에 보입니다. 전체 보기나 검색에서 ★를 눌러 추가하세요.'));
+        else if(!query&&!all&&!starCount)list.append(el('p','ap2-muted','★ 즐겨찾기한 프리셋이 여기에 보입니다. 전체 보기에서 ★를 눌러 추가하세요.'));
+        more.hidden=!!query;more.lastChild.textContent=all?'즐겨찾기만 보기':`전체 보기 (${presets.length}개)`;
+    }
+    search.addEventListener('input',event=>{event.stopPropagation();render();});
+    // 다른 곳(고르기 팝업 등)에서 ★를 바꾸면 다시 그림. 목록이 화면에서 빠지면 듣기를 멈춤
+    const refresh=()=>{if(!list.isConnected){document.removeEventListener(FAV_EVENT,refresh);return;}render();};
+    document.addEventListener(FAV_EVENT,refresh);
+    render();
 }

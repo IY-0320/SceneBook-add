@@ -32,7 +32,7 @@ const {chromium}=require('playwright');const path=require('path');const out=proc
  await tab('시작');const quick=page.locator('.ap2-plus-chooser-field',{hasText:'적용할 프리셋'});
  console.log('시작 탭 빠른 선택 값',await quick.locator('.ap2-plus-chooser-name').textContent());
  await tab('그림 설정');
- console.log('그림 설정 맨 위',await page.locator('.ap2-preset-detail summary').first().textContent(),'| 프리셋 · 백업 적용 중 배지',await page.locator('.ap2-preset-row',{has:p.locator('.ap2-active-badge')}).locator('span').first().textContent().catch(()=>'없음'));
+ console.log('그림 설정 맨 위',await page.locator('.ap2-preset-detail summary').first().textContent(),'| 프리셋 · 백업 적용 중 배지',await page.locator('.ap2-preset-row',{has:p.locator('.ap2-active-badge')}).locator(':scope > span').first().textContent().catch(()=>'없음'));
  await page.getByRole('button',{name:'이름 바꾸기'}).click();await p.waitForTimeout(400);
  const ask=p.locator('dialog.ap2-compact').last();await ask.locator('input').fill('당쓰2');await ask.getByRole('button',{name:'저장'}).click();await p.waitForTimeout(900);
  console.log('이름 바꾼 뒤',JSON.stringify(await st()),'|',await page.locator('.ap2-preset-detail summary').first().textContent());

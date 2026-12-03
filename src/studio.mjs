@@ -17,7 +17,7 @@ import { charactersPage } from './characters-ui.mjs';
 import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
-import { presetChooser, openPresetPicker, orderedPresets, presetFavorites, matchesQuery, renamePresetFavorite, dropPresetFavorites } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
 const PAGES=[
@@ -263,6 +263,7 @@ function promptPage(page,{api,open}){
 }
 // [add] '프리셋 · 백업'을 펼쳐 두었는지 (탭을 다시 그려도 유지)
 let presetsOpen=false;
+let presetsAll=false; // [add] 씬북+ 프리셋 · 백업 '전체 보기' 펼친 상태
 function imagePage(page,{api,open}){
     const c=api.settings(),fields={};
     const styleActive=api.activeStyle?.()??-1; /* [add] 적용 중 표시용 */
@@ -355,8 +356,7 @@ function imagePage(page,{api,open}){
     presets.append(el('p','ap2-muted','프리셋은 모델·크기·프롬프트·참조를 묶어 저장합니다.'));
     const presetName=field('새 프리셋 이름','');presetName.input.addEventListener('input',event=>event.stopPropagation());presets.append(presetName.wrap);
     presets.append(button('프리셋 저장',()=>{const name=presetName.read().trim();if(!name)throw new Error('프리셋 이름을 입력하세요.');const latest={...api.settings(),...readFields(fields)},list=[...(latest.presets??[])];if(list.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');list.push({name,config:latest});api.saveSettings({...latest,presets:list});return open('image',true);},false,'fa-plus'));
-    /* [add] 씬북+: 검색 칸, ★ 즐겨찾기 먼저 */const presetRows=[],presetSearch=el('input','ap2-plus-picker-search');presetSearch.type='search';presetSearch.placeholder='프리셋 검색';presetSearch.setAttribute('aria-label','프리셋 검색');presetSearch.hidden=!(c.presets??[]).length;presets.append(presetSearch);presetSearch.addEventListener('input',event=>{event.stopPropagation();const q=presetSearch.value.trim().toLocaleLowerCase();for(const [row,item] of presetRows)row.hidden=!matchesQuery(item,q);});const presetStars=presetFavorites();
-    for(const {index:presetIndex,preset:p} of orderedPresets(c.presets)){const row=el('div','ap2-preset-row');presetRows.push([row,p]);row.append(el('span','',`${presetStars.has(p.name)?'★ ':''}${p.name}`));if(presetIndex===styleActive)row.append(el('b','ap2-active-badge','적용 중'));/* [add] 적용 중 표시 */row.append(button('적용',()=>{{const next={...api.settings(),...p.config,automatic:'off'};if(MODELS[next.model]?.family!==5)next.transparent=false;/* [add] 투명 배경은 V5에서만 */api.saveSettings(next);}api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();dropPresetFavorites([p.name]);/* [add] */api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);}));presets.append(row);}
+    /* [add] 씬북+: ★ 즐겨찾기만 보이기 · 검색 · 전체 보기 */backupPresetList({box:presets,presets:c.presets??[],active:styleActive,showAll:presetsAll,setShowAll:v=>{presetsAll=v;},actions:p=>[button('적용',()=>{{const next={...api.settings(),...p.config,automatic:'off'};if(MODELS[next.model]?.family!==5)next.transparent=false;/* [add] 투명 배경은 V5에서만 */api.saveSettings(next);}api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();dropPresetFavorites([p.name]);/* [add] */api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);})]});
     const transfer=el('div','ap2-actions');presets.append(transfer);
     transfer.append(button('이전 설정',()=>{const entries=api.settingsHistory(),{dialog,body}=modal('이전 설정');if(!entries.length){body.append(el('p','','저장된 이전 설정이 없습니다. 다음 변경부터 자동 보관합니다.'));return;}for(const entry of entries){const row=el('div','ap2-card');row.append(el('strong','',`${new Date(entry.time).toLocaleString()} · ${entry.reason}`),el('p','ap2-muted',`${MODELS[entry.settings.model]?.label??entry.settings.model??'기존 설정'} · ${entry.settings.width??'?'} × ${entry.settings.height??'?'}`),button('복구',()=>{api.restoreSettings(entry.settings);dialog.close();return open('image',true);}));body.append(row);}},false,'fa-clock-rotate-left'));
     transfer.append(button('내보내기',()=>downloadJson({schema:1,settings:api.settings()},'scenebook-settings.json'),false,'fa-file-export'));

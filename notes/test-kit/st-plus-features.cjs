@@ -48,12 +48,18 @@ const out=process.argv[2]||'.',naiPng=process.argv[3];
  await page.getByRole('button',{name:'이름 바꾸기'}).click();await p.waitForTimeout(300);
  const ask=p.locator('dialog.ap2-compact').last();await ask.locator('input').fill('수채화 37');await ask.getByRole('button',{name:'저장'}).click();await p.waitForTimeout(900);
  console.log('이름 바꾼 뒤',JSON.stringify(await st()));
- // 3. 프리셋 · 백업 검색
+ // 3. 프리셋 · 백업: 평소 ★·적용 중만, 검색은 전체, 전체 보기, 줄의 ★
  await page.locator('summary',{hasText:'프리셋 · 백업'}).click();await p.waitForTimeout(300);
- const rows=page.locator('.ap2-preset-row');console.log('백업 목록',await rows.count(),'첫 줄',await rows.first().locator('span').first().textContent());
- await page.locator('.ap2-preset-row').first().scrollIntoViewIfNeeded();
- await page.locator('input.ap2-plus-picker-search').last().fill('수채화');await p.waitForTimeout(200);
- console.log('백업 "수채화" 검색 보이는 줄',await rows.evaluateAll(r=>r.filter(x=>!x.hidden).map(x=>x.querySelector('span').textContent)));
+ const rows=page.locator('.ap2-preset-row'),names=()=>rows.evaluateAll(r=>r.map(x=>x.querySelector(':scope > span').textContent));
+ console.log('백업 평소',JSON.stringify(await names()));
+ const more=page.locator('.ap2-plus-backup-more');await more.scrollIntoViewIfNeeded();console.log('전체 보기 버튼',await more.textContent());
+ await more.click();await p.waitForTimeout(200);console.log('전체 보기 줄 수',await rows.count(),'| 버튼',await more.textContent());
+ await more.click();await p.waitForTimeout(200);console.log('다시 접기 줄 수',await rows.count());
+ const bs=page.locator('input.ap2-plus-picker-search').last();await bs.fill('수채화');await p.waitForTimeout(200);
+ console.log('백업 "수채화" 검색',JSON.stringify(await names()),'버튼 숨김',await more.isHidden());
+ await rows.filter({hasText:'수채화'}).first().locator('.ap2-plus-backup-star').click();await p.waitForTimeout(200);
+ await bs.fill('');await p.waitForTimeout(200);console.log('★ 누른 뒤 평소',JSON.stringify(await names()),'즐겨찾기',JSON.stringify((await st()).fav));
+ await rows.filter({hasText:'수채화'}).first().locator('.ap2-plus-backup-star').click();await p.waitForTimeout(200);console.log('★ 끈 뒤 평소',JSON.stringify(await names()));
  // 4. 이미지 읽기: 프리셋 삭제 · 투명 배경
  await tab('프롬프트');await page.getByRole('button',{name:'이미지에서 가져오기'}).first().click();await p.waitForTimeout(500);
  const imp=p.locator('dialog',{hasText:'이미지 읽기'}).last();
