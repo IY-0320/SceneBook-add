@@ -1,6 +1,7 @@
 // 씬북+ · 갤러리 삭제
 // 실리에서만 삭제: 씬북 갤러리에서만 숨깁니다. 채팅과 이미지 파일은 그대로입니다.
 // 완전히 삭제: 이미지 파일을 지우고, 갤러리와 지금 열린 채팅에서도 뺍니다. (다른 채팅은 건드리지 않습니다.)
+// 삭제(hideEverywhere): 갤러리와 지금 열린 채팅에서 빼고, 이미지 파일은 남깁니다. '숨긴 그림'에서 다시 보이게 할 수 있습니다.
 import { host } from './host.mjs';
 
 const hiddenKey=()=>`${host.KEY}_hidden_jobs`;
@@ -64,4 +65,12 @@ export async function deleteIllustrationImages(jobs,permanent){
     // 지우는 동안 다른 채팅으로 옮겼으면 그 채팅은 건드리지 않습니다.
     if(done.length){if(context().getCurrentChatId?.()===chatId)await removeFromCurrentChat(done);else result.chatChanged=true;}
     return result;
+}
+
+// 갤러리 '삭제': 숨김 기록에 적고 지금 채팅(다른 스와이프 기록 포함)에서 뺍니다. 파일은 지우지 않습니다.
+export async function hideEverywhere(jobs){
+    const ids=jobs.map(job=>job.id).filter(Boolean);
+    rememberDeleted(ids);
+    const removed=ids.length?await removeFromCurrentChat(ids):0;
+    return{hidden:ids.length,removed,ids};
 }

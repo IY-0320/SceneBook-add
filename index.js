@@ -36,7 +36,7 @@ import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from 
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
-import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden } from './src/addon/gallery-delete.mjs';
+import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden, hideEverywhere } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
 // 씬북+ 분석 답 길이: 보조 모델로 장면 쓰기(원본 새 기능)는 그 칸의 길이를, 그 밖에는 씬북+ 설정(자동/직접 정하기)을 씁니다.
@@ -1083,7 +1083,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     hideFromGallery:async(ids,value=true)=>{const latest=settings(),list=new Set(latest.galleryHidden??[]);for(const id of ids)value?list.add(id):list.delete(id);saveSettings({...latest,galleryHidden:[...list]});},
     deleteImages,
     // [add] 씬북+ 숨긴 그림 기록 · 프리셋 빠른 선택 (완전 삭제는 원본 deleteImages가 씬북+ 방식으로 지움)
-    deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),
+    deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),hideEverywhere:jobs=>hideEverywhere(jobs),
     activeStyle:()=>activeStyleIndex(),setActiveStyle:name=>writeActiveStyle(name),clearActiveStyle:()=>writeActiveStyle(STYLE_NONE),applyStyle:index=>applyStylePreset(index),
     showPlans,chatImages:()=>context().chat.flatMap(message=>Object.values(message.extra?.[KEY]?.views??{}).flatMap(view=>(view.slots??[]).flatMap(slot=>slot.versions??[]))),
     settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,...value}),{reason:'복구 전',force:true});context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},

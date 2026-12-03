@@ -2,6 +2,7 @@ import { sceneLabel, sceneHint } from './scene-label.mjs';
 import { el, button, iconButton, actionMenu, modal, inspect, confirmAction, notice, setText, setFlag, choiceChips } from './ui.mjs';
 import { openViewer } from './addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
 import { formatFilter, rememberFormats } from './addon/gallery-format.mjs'; // [add] 씬북+ 그림 형식 칸
+import { tidyGallery } from './addon/tidy.mjs'; // [add] 씬북+ 갤러리 위쪽 정리
 
 // The server's job list is read once and reused; it is read again on request
 // or after a couple of minutes. New pictures of this chat come from the chat itself.
@@ -14,8 +15,8 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
     filter.setAttribute('aria-label','갤러리 범위');
     for(const [value,label]of VIEWS){const option=el('option','',label);option.value=value;filter.append(option);}
     const plusFormat=formatFilter(el);rememberFormats(api.chatImages()); // [add] 그림 형식 칸 (이 채팅 그림 형식 기록)
-    const selectButton=button('고르기',()=>setSelecting(!selecting),false,'fa-check-double');selectButton.title='여러 장을 골라 숨기거나 삭제합니다.';
-    bar.append(search,filter,plusFormat.select/* [add] */,selectButton,actionMenu([{label:'새로고침',icon:'fa-rotate-right',run:refresh},{label:'채팅 내보내기',icon:'fa-file-export',run:()=>api.exportChat()}]));
+    const selectButton=button('고르기',()=>setSelecting(!selecting),false,'fa-check-double');selectButton.title='여러 장을 골라 숨기거나 삭제합니다.';selectButton.classList.add('ap2-icon-button');selectButton.setAttribute('aria-label','고르기');/* [add] 아이콘만 */
+    bar.append(search,filter,plusFormat.select/* [add] */,selectButton,actionMenu([{label:'새로고침',icon:'fa-rotate-right',run:refresh},{label:'채팅 내보내기',icon:'fa-file-export',run:()=>api.exportChat()}],'더 보기',{compact:true}/* [add] 아이콘만 */));tidyGallery(page); // [add]
     // Shown while choosing: how many are chosen and what to do with them.
     const tray=el('div','ap2-gallery-tray'),trayCount=el('span','ap2-gallery-tray-count'),trayActions=el('div','ap2-actions');tray.append(trayCount,trayActions);tray.hidden=true;
     const count=el('p','ap2-muted'),list=el('div','ap2-gallery'),pager=el('div','ap2-gallery-pager');count.setAttribute('role','status');
@@ -56,19 +57,27 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
         notice(done.length===items.length?`${done.length}장을 삭제했습니다.`:`${done.length}장을 삭제했습니다. ${items.length-done.length}장은 지우지 못했습니다.`,done.length!==items.length);
         return true;
     }
+    async function plusErase(items){ // [add] 씬북+ 삭제: 갤러리·지금 채팅에서 빼고 파일은 남김
+        if(!await confirmAction('삭제',`${items.length}장을 갤러리와 지금 채팅에서 뺍니다. 이미지 파일은 지우지 않고 남겨 둡니다.`,'삭제'))return false;
+        const done=await api.hideEverywhere(items);chosen.clear();render();
+        notice(`${done.hidden}장을 삭제했습니다.${done.removed?` 채팅에서 ${done.removed}장을 뺐습니다.`:''}`);return true;
+    }
     function setSelecting(value){selecting=value;chosen.clear();setFlag(selectButton,'aria-pressed',value);setText(selectButton.querySelector('span'),value?'고르기 끝':'고르기');render();}
     function renderTray(){
         tray.hidden=!selecting;if(!selecting)return;
         setText(trayCount,chosen.size?`${chosen.size}장 고름`:'그림을 눌러 고르세요');
         const items=jobs.filter(job=>chosen.has(job.id)),none=!items.length;
         trayActions.replaceChildren(
-            button('이 쪽 모두',()=>{for(const job of matches.slice(pageIndex*size,(pageIndex+1)*size))chosen.add(job.id);render();},false,'fa-square-check'),
-            button(`전체 선택 (${matches.length})`,()=>{for(const job of matches)chosen.add(job.id);render();},false,'fa-check-double'), // [add] 씬북+ 모든 쪽
-            button('선택 해제',()=>{chosen.clear();render();},false,'fa-square'), // [add]
-            filter.value==='hidden'?button('다시 보이기',()=>hide(items.map(j=>j.id),false),false,'fa-eye'):button('갤러리에서 빼기',()=>hide(items.map(j=>j.id),true),false,'fa-eye-slash'),
-            button('완전히 삭제',()=>remove(items),false,'fa-trash-can'),
+            actionMenu([ /* [add] 씬북+ 고르기 메뉴로 묶음 */
+                {label:'이 쪽 모두',icon:'fa-square-check',run:()=>{for(const job of matches.slice(pageIndex*size,(pageIndex+1)*size))chosen.add(job.id);render();}},
+                {label:`전체 선택 (${matches.length})`,icon:'fa-check-double',run:()=>{for(const job of matches)chosen.add(job.id);render();}}, // [add] 씬북+ 모든 쪽
+                {label:'선택 해제',icon:'fa-square',run:()=>{chosen.clear();render();}}, // [add]
+            ],'선택'),
+            filter.value==='hidden'?button('다시 보이기',()=>hide(items.map(j=>j.id),false),false,'fa-eye'):button('빼기',()=>hide(items.map(j=>j.id),true),false,'fa-eye-slash'),
+            button('삭제',()=>plusErase(items),false,'fa-eraser'), // [add] 씬북+ 삭제
+            button('완전 삭제',()=>remove(items),false,'fa-trash-can'),
         );
-        const [,,clear,toggle,erase]=trayActions.children;clear.disabled=toggle.disabled=erase.disabled=none;erase.classList.add('ap2-danger'); // [add] 버튼 2개 더해 순서 바뀜
+        const [,toggle,plusHide,erase]=trayActions.children;toggle.disabled=plusHide.disabled=erase.disabled=none;erase.classList.add('ap2-danger');toggle.title=filter.value==='hidden'?'갤러리에 다시 보이기':'갤러리에서만 빼기 (채팅·파일 그대로)';plusHide.title='갤러리·지금 채팅에서 빼기 (파일은 남김)';erase.title='이미지 파일까지 지우기'; // [add] 고르기 메뉴·삭제
     }
     function render(){
         const query=search.value.trim().toLocaleLowerCase(),gone=hidden(),view=filter.value,lost=removed(); // [add] lost
@@ -124,6 +133,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>api.review(item)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(item)},
             hidden().has(item.id)?{label:'갤러리에 다시 보이기',icon:'fa-eye',close:true,run:()=>hide([item.id],false)}:{label:'갤러리에서 빼기',icon:'fa-eye-slash',close:true,run:()=>hide([item.id],true)},
+            {label:'삭제 (채팅에서도 빼기)',icon:'fa-eraser',run:async()=>{if(await plusErase([item]))view.dialog.close();}}, // [add] 씬북+ 삭제
             {label:'완전히 삭제',icon:'fa-trash-can',danger:true,run:async()=>{if(await remove([item]))view.dialog.close();}},
         ]})});
     }

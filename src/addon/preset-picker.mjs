@@ -41,8 +41,11 @@ const CSS=`
 .ap2-plus-picker-star i{color:var(--ap2-fg)!important;opacity:.35}
 .ap2-plus-picker-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}
 .ap2-plus-picker-tick{width:18px;height:18px;flex:none;margin:0 4px;accent-color:var(--ap2-fg)}
-.ap2-plus-chooser{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
-.ap2-plus-chooser-name{flex:1;min-width:120px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap2-plus-chooser{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
+.ap2-plus-chooser-name{flex:1 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.ap2-plus-chooser-name[aria-disabled=true]{cursor:default}
+.ap2-plus-chooser>.ap2-button{flex:none}
+@media (max-width:650px){.ap2-plus-picker .ap2-plus-picker-list{flex:1 1 auto;min-height:0;max-height:none}}
 `;
 function addStyle(){if(document.getElementById('ap2-plus-picker-css'))return;const style=document.createElement('style');style.id='ap2-plus-picker-css';style.textContent=CSS;document.head.append(style);}
 
@@ -102,15 +105,20 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
     return dialog;
 }
 
-// 칸: '지금 프리셋 이름 · [고르기]'. 누르면 위 팝업.
+// 칸: '지금 프리셋 이름 [≡]'. 이름이나 아이콘을 누르면 위 팝업.
 export function presetChooser({label='프리셋',presets=[],current=-1,noneText='고른 프리셋 없음',noneLabel='',onPick,title}){
     addStyle();
     const wrap=el('div','ap2-field ap2-plus-chooser-field');wrap.append(el('span','ap2-field-label',label));
     const line=el('div','ap2-plus-chooser'),name=el('span','ap2-plus-chooser-name');
     let at=current;
     const show=()=>{name.textContent=presets[at]?.name??noneText;name.title=presets[at]?presetPreview(presets[at].config):'';};
-    const open=button(presets.length?'고르기':'프리셋 없음',()=>openPresetPicker({title:title??label,presets,current:at,noneLabel,onPick:async index=>{const before=at;at=index;show();try{await onPick(index);}catch(e){at=before;show();throw e;}}}),false,'fa-list');
-    open.disabled=!presets.length;line.append(name,open);wrap.append(line);show();
+    const pick=()=>openPresetPicker({title:title??label,presets,current:at,noneLabel,onPick:async index=>{const before=at;at=index;show();try{await onPick(index);}catch(e){at=before;show();throw e;}}});
+    // 버튼은 아이콘만, 이름 옆에 둡니다. 이름을 눌러도 같은 팝업이 열립니다.
+    const open=iconButton(presets.length?'프리셋 고르기':'프리셋 없음','fa-list',pick);
+    open.disabled=!presets.length;
+    if(presets.length){name.setAttribute('role','button');name.tabIndex=0;name.addEventListener('click',()=>{try{pick();}catch(e){notice(e.message,true);}});name.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick();}});}
+    else name.setAttribute('aria-disabled','true');
+    line.append(name,open);wrap.append(line);show();
     return{wrap,set(index){at=index;show();},read:()=>at};
 }
 
