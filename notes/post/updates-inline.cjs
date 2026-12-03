@@ -10,6 +10,7 @@ const {chromium}=require('playwright');const fs=require('fs');
    const root=document.querySelector('.sbpu');let n=0;
    for(const el of [root,...root.querySelectorAll('*')]){
      if(![...el.childNodes].some(c=>c.nodeType===3&&c.textContent.trim()))continue;
+     if(/-webkit-text-fill-color/.test(el.getAttribute('style')??''))continue; // 이미 색을 고정한 요소(사용자가 준 부분)는 그대로
      const c=hex(getComputedStyle(el).color);
      el.setAttribute('style',(el.getAttribute('style')?el.getAttribute('style').replace(/;?\s*$/,';'):'')+`color:${c};color:${c} !important;-webkit-text-fill-color:${c} !important;`);n++;
    }
