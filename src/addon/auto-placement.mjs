@@ -50,10 +50,14 @@ function pageNote(config,format){
 }
 export const autoSceneCount=max=>autoSceneCountRule(max);
 // 화면에서 그림을 붙일 문단: 인용한 문단과 글이 같으면 그 문단, 아니면 문단 순서로 같은 자리.
+// (1.3.1에서 문단 나누기 보정이 들어가 같은 답변의 문단 수가 1.3.0과 달라질 수 있어, 두 방식 문단 수를 모두 봅니다.)
 export function plusDisplayParagraph(nodes,anchor,sourceCount){
     if(!anchor?.quote||!nodes.length)return null;
     const wanted=normalized(String(anchor.quote).replace(/[*_]/g,''));
-    return nodes.find(n=>normalized(n.textContent)===wanted)??anchorByOrder(nodes,anchor.index,sourceCount);
+    const exact=nodes.find(n=>normalized(n.textContent)===wanted);if(exact)return exact;
+    // sourceCount: 문단 수 하나, 또는 [지금 방식, 1.3.0 방식]. 화면 문단 수와 같은 쪽으로 찾습니다.
+    for(const total of [].concat(sourceCount)){const found=anchorByOrder(nodes,anchor.index,total);if(found)return found;}
+    return null;
 }
 
 // (예전 씬북+) renderInjection은 원본 함수입니다. 'auto'일 때만 'inline' 지시에 자동 배치 규칙을 더합니다.

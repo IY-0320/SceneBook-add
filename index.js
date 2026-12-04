@@ -34,6 +34,7 @@ import { connect as connectAddon } from './src/addon/host.mjs';
 import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤러리 그림 형식 기록
 import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from './src/addon/chat-helpers.mjs';
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
+import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
 import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden, hideEverywhere } from './src/addon/gallery-delete.mjs';
@@ -761,7 +762,7 @@ function renderMessage(index,shared=null) {
     const sourceParagraphs=()=>sourceCount??=illustrationBlocks(m.mes).length;
     // After its paragraph, else below the reply; a photo sent before any text goes first.
     const place=(figure,anchor,byText,photo=false)=>{
-        const after=byText?(photo?displayParagraph:plusDisplayParagraph)(paragraphs(),anchor,sourceParagraphs())/* [add] 씬북+ 문단 자리 찾기 (사진은 원본 방식) */:null;
+        const after=byText?(photo?displayParagraph(paragraphs(),anchor,sourceParagraphs()):plusDisplayParagraph(paragraphs(),anchor,[sourceParagraphs(),legacyCount(()=>illustrationBlocks(m.mes).length)]))/* [add] 씬북+ 문단 자리 찾기 (사진은 원본 방식, 문단 수는 지금 방식과 1.3.0 방식 둘 다) */:null;
         if(after){(inlineTails.get(after)??after).after(figure);inlineTails.set(after,figure);}
         else if(photo&&!(anchor?.index>0))content.prepend(figure);
         else content.append(figure);
