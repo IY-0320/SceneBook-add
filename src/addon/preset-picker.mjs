@@ -25,6 +25,8 @@ export function presetPreview(config){
     const look=lookName(config),style=String(config?.style??'').replace(/\s+/g,' ').trim();
     return[look,style?style.slice(0,90)+(style.length>90?'…':''):'메인 프롬프트 없음'].filter(Boolean).join(' · ');
 }
+// 프리셋 목록을 보여 주는 탭(시작 탭 빠른 선택 등)을 다시 그릴지 정하는 값: 프리셋 이름들 + 적용 중 번호
+export const presetSignature=api=>JSON.stringify([(api.settings().presets??[]).map(p=>p.name),api.activeStyle?.()??-1]);
 export const matchesQuery=(preset,query)=>!query||[preset.name,preset.config?.style,preset.config?.negative,lookName(preset.config)].join(' ').toLocaleLowerCase().includes(query);
 
 const CSS=`

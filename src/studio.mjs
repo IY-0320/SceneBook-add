@@ -17,7 +17,7 @@ import { charactersPage } from './characters-ui.mjs';
 import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
-import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
 const PAGES=[
@@ -439,7 +439,8 @@ export function studio(api,{page:first='home',host=null}={}){
         image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','bubbleLettering','bubbleFont','bubbleFontName','style','negative','look','quality','references'],
         display:['placement','displayWidth','compact','captions','imageTools','frame','frameWide','frameInk'],references:['model','references']};
     const signature=id=>{
-        if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),id==='image'?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0,api.activeStyle?.()/* [add] 씬북+ 고른 프리셋이 바뀌면 다시 그림 */]);}
+        if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),['image','prompt'].includes(id)/* [add] 씬북+ 프롬프트 탭 프리셋 칸도 */?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0,api.activeStyle?.()/* [add] 씬북+ 고른 프리셋이 바뀌면 다시 그림 */]);}
+        if(id==='home')return presetSignature(api); /* [add] 씬북+ 프리셋 빠른 선택: 프리셋이 바뀌면 다시 그림 */
         if(id==='characters')return `${api.contextKey()}`;
         if(id==='gallery')return `${api.contextKey()}|${api.chatImages().length}`;
         if(id==='queue')return JSON.stringify([api.queue().map(item=>[item.state,item.label,item.error]),api.queuePaused(),api.usage(),api.pendingDrafts().length]);
@@ -488,6 +489,7 @@ export function studio(api,{page:first='home',host=null}={}){
             // The page being edited already shows what it has just saved.
             if(page.dataset.dirty==='true')page.dataset.signature=signature(id);else revisit(id);
         }
+        revisit('home'); /* [add] 씬북+ 시작 탭 프리셋 빠른 선택 */
     });
     const charactersChanged=()=>{
         const page=cached.get('characters');if(!page)return;
