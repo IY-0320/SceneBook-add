@@ -1,5 +1,6 @@
 import { MODELS } from '../plugin/core.mjs';
 import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
+import { plusKoRule, plusNoKo, plusKoLine } from './addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
 
 // Multi-panel pages: one NovelAI picture laid out as a manga or comic page.
 // Only V5 reads the sentences that describe a page and its panels well enough,
@@ -125,7 +126,7 @@ export function pageRules(config,format='text'){
     if(cutMode(config))return`${cutRules(config)}\n${pageRules({...config,pageFormat:'webtoon'},format)}`;
     const label={manga:'black and white manga page',comic:'full color comic page',webtoon:'vertical webtoon strip'}[kind];
     const fixed=pagePanels(config),counts=fixed?[fixed]:[2,3,4],count=fixed?`exactly ${fixed}`:'2 to 4';
-    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last). Never add other text.':'No speech bubbles, captions, sound effects, numbers or other text anywhere.';
+    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last).'+plusKoRule(config)/* [add] 씬북+ 한국어 번역본 */+' Never add other text.':'No speech bubbles, captions, sound effects, numbers or other text anywhere.';
     const grids=counts.flatMap(n=>PAGE_GRIDS[n].map(([id,,desc])=>`${id} (${desc})`)).join('; ');
     const layout=kind==='webtoon'
         ?'Layout: panels stack in one column from top to bottom. Give each panel a height: short for a pause, a glance or a small reaction; medium; tall for the decisive beat, a full-body action or a wide view of the place. Never make every panel the same height.'
@@ -159,7 +160,7 @@ export function readPage(raw,compile=character=>character){
 const SPOKEN=/,?\s*speech bubble,?\s*Text:\s*([\s\S]*?)\s*$/i;
 // The lines of a page in reading order, each with the panel it is spoken in.
 export function pageLines(page){
-    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:(String(c.prompt??'').match(SPOKEN)?.[1]??'').replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).filter(line=>line.text));
+    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:(String(c.prompt??'').match(SPOKEN)?.[1]??'').replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).map(plusKoLine)/* [add] 씬북+ 대사와 [ko:] 번역 나누기 */.filter(line=>line.text));
 }
 // The scene and settings NovelAI receives for a page. The whole prompt is built
 // here and sent as written; each character is drawn once per panel they are in.
@@ -167,7 +168,7 @@ export function compilePage(scene,config,{look=''}={}){
     const page=scene.page,format=pageFormat({...config,pageFormat:scene.pageFormat??config.pageFormat});
     if(!page?.panels?.length||format==='single')return{scene,config};
     const count=page.panels.length,limit=MODELS[config.model].characters,cells=pageCells(page,format);
-    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i]),prompt:blushEars(c.prompt)}:{...c,prompt:blushEars(c.prompt)}));
+    const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i]),prompt:blushEars(plusNoKo(c.prompt))}:{...c,prompt:blushEars(plusNoKo(c.prompt))}/* [add] 씬북+ 번역은 그림에 안 보냄 */));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);

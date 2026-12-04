@@ -3,6 +3,7 @@
 // typeset to the bubble's own shape.
 import { safeImagePath } from '../plugin/core.mjs';
 import { plusWords, plusJoin } from './addon/cjk-wrap.mjs'; // [add] 씬북+ 일본어·중국어 줄 나누기
+import { plusTate, plusFitV, plusDrawV, plusOwnV } from './addon/tate.mjs'; // [add] 씬북+ 일본어 세로쓰기
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
 export const shownUrl=job=>safeImagePath(job?.lettered)?job.lettered:job?.url;
 const BASE=new URL('./vendor/bubbles/',import.meta.url);
@@ -359,7 +360,7 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
     }).filter(Boolean);
     ctx.putImageData(image,0,0);
     const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
-    const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest):null);
+    const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?(plusTate(lines[i])?plusFitV(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.w*.45)),smallest):fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest)):null); /* [add] 씬북+ 일본어는 세로로 맞춤 */
     // One page, one type size: the commonest fit, and smaller only where a bubble is tight.
     const sizes=set.filter(s=>s&&!s.loose).map(s=>s.size).sort((a,b)=>a-b),page=sizes.length?sizes[sizes.length>>1]:Math.round(W*.03*scale);
     const done=[];
@@ -367,11 +368,12 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
     for(const [i,inside] of insides.entries()){
         let placed=set[i];
         // A bubble drawn too small for its line gets a bubble of the size the line needs, over the old one.
-        if(lines[i]?.trim()&&(!inside||placed?.loose)){done.push(ownBubble(ctx,bubbles[i],inside,lines[i],font,page,W,H));ctx.textAlign='center';ctx.textBaseline='middle';continue;}
+        if(lines[i]?.trim()&&(!inside||placed?.loose)){done.push((plusTate(lines[i])?plusOwnV:ownBubble)(ctx,bubbles[i],inside,lines[i],font,page,W,H)); /* [add] 씬북+ */ctx.textAlign='center';ctx.textBaseline='middle';continue;}
         if(!inside||!placed){done.push(null);continue;}
-        if(placed.size>page)placed=fit(ctx,inside,lines[i],font,page,smallest);
+        if(placed.size>page)placed=(placed.vertical?plusFitV:fit)(ctx,inside,lines[i],font,page,smallest); /* [add] 씬북+ */
         const dark=inside.paper[0]*.299+inside.paper[1]*.587+inside.paper[2]*.114<110;
         ctx.font=`${font.weight} ${placed.size}px ${font.family}`;ctx.fillStyle=dark?'#f4f4f4':'#141414';
+        if(placed.vertical)plusDrawV(ctx,inside.x0,inside.y0,placed,font,ctx.fillStyle);else /* [add] 씬북+ 세로쓰기 */
         for(const [k,line] of placed.lines.entries())ctx.fillText(line,inside.x0+placed.cx,inside.y0+placed.top+(k+.5)*placed.lineHeight);
         done.push({size:placed.size,lines:placed.lines.length,loose:!!placed.loose});
     }

@@ -49,6 +49,7 @@ import { captionFor } from './src/captions.mjs';
 import { retouchEditor } from './src/retouch.mjs';
 import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
+import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
 import { PAGE_FORMATS, pageFormat, pagesAllowed, readPage, compilePage, cutMode, withCuts, pageCells, pageLines } from './src/comic.mjs';
@@ -93,6 +94,7 @@ function cleanSettings(value,lenient=false) {
     if(![0,2,3,4,5,6].includes(c.panelCount))c.panelCount=0;
     c.speechBubbles=c.speechBubbles===true;
     c.bubbleLettering=c.bubbleLettering!==false;
+    c.bubbleTranslate=c.bubbleTranslate===true; // [add] 씬북+ 한국어 번역본
     if(!BUBBLE_FONTS.some(([id])=>id===c.bubbleFont))c.bubbleFont='plex';
     c.bubbleFontName=typeof c.bubbleFontName==='string'?c.bubbleFontName.slice(0,100):'';
     if(!['story','stack'].includes(c.cutLayout))c.cutLayout='story';
@@ -630,7 +632,7 @@ async function editBubbles(target,slot,job){
     }
     return new Promise(resolve=>{
         let saved=false;
-        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,onSave:async(next,sounds,places)=>{
+        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,plusLang:plusLangs(boxes,pageLines(job.pageScene?.page),job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas,pairLines)/* [add] 씬북+ 원문 · 한국어 */,onSave:async(next,sounds,places)=>{
             ensureCurrent();
             const before={lettered:job.lettered,letters:job.letters};
             await writeBubbles(job,boxes,next,spare,places,sounds);

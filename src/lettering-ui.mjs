@@ -1,5 +1,6 @@
 import { el, button, field, modal } from './ui.mjs';
 import { EFFECT_FONTS, EFFECT_SIZES } from './lettering.mjs';
+import { plusLangSwitch } from './addon/bubble-translate.mjs'; // [add] 씬북+ 원문 · 한국어
 const peekAt=(canvas,box)=>{
     const peek=el('canvas','ap2-bubble-peek'),pad=8,x=Math.max(0,box.x0-pad),y=Math.max(0,box.y0-pad),w=Math.min(canvas.width,box.x1+pad)-x,h=Math.min(canvas.height,box.y1+pad)-y;
     peek.width=w;peek.height=h;peek.getContext('2d').drawImage(canvas,x,y,w,h,0,0,w,h);return peek;
@@ -7,7 +8,7 @@ const peekAt=(canvas,box)=>{
 // One row per bubble, top to bottom: a look at the bubble and the line that goes in it.
 // Below them, lettering outside the bubbles, found or marked by hand: each is left as drawn
 // unless a word is typed for it or it is set to be wiped. `spare` are lines that found no bubble.
-export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],onSave}){
+export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],onSave,plusLang=null/* [add] 씬북+ */}){
     const {dialog,body}=modal('말풍선 · 효과음','말풍선마다 들어갈 대사를 고칩니다. 비워 두면 그 말풍선은 빈 채로 둡니다.');
     const list=el('div','ap2-bubble-list'),inputs=[];
     for(const [i,box] of boxes.entries()){
@@ -15,6 +16,7 @@ export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],on
         row.append(peekAt(canvas,box),input.wrap);list.append(row);
     }
     if(boxes.length)body.append(list);
+    plusLangSwitch(body,list,inputs,plusLang); /* [add] 씬북+ 원문 · 한국어 바꾸기 */
     if(spare.length){const left=el('div','ap2-bubble-spare');left.append(el('p','ap2-muted','말풍선을 찾지 못한 대사'),...spare.map(text=>el('p','',text)));body.append(left);}
     // Lettering outside the bubbles. The detector misses much hand lettering, so a place can
     // also be marked by hand: 자리 표시 is switched on and a box is dragged over the picture.

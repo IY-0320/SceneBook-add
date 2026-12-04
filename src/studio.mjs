@@ -301,6 +301,7 @@ function imagePage(page,{api,open}){
     const lettering=addField(pageBox,fields,'bubbleLettering','대사는 씬북이 써넣기',c.bubbleLettering!==false,{type:'checkbox',help:'NovelAI가 그린 말풍선을 찾아, 뭉개진 글자를 지우고 대사를 또렷한 글자로 다시 써넣습니다. 끄면 NovelAI가 그린 글자 그대로 둡니다. 처음 쓸 때 말풍선 찾는 도구(약 26MB)를 한 번 불러옵니다.'});
     const bubbleFont=addField(pageBox,fields,'bubbleFont','말풍선 글꼴',BUBBLE_FONTS.some(([id])=>id===c.bubbleFont)?c.bubbleFont:'plex',{choices:BUBBLE_FONTS.map(([id,label])=>[id,label]),help:'목록의 글꼴은 처음 쓸 때 Google Fonts에서 받아옵니다. 받지 못하면 기기 기본 글꼴로 씁니다.'});
     const bubbleFontName=addField(pageBox,fields,'bubbleFontName','글꼴 이름',c.bubbleFontName??'',{placeholder:'예: 나눔스퀘어라운드',help:'기기나 SillyTavern에 이미 있는 글꼴 이름을 적습니다.'});
+    const plusKo=addField(pageBox,fields,'bubbleTranslate','한국어 번역본 생성하기',c.bubbleTranslate===true,{type:'checkbox',help:'영어, 일본어, 중국어 등으로 된 대사의 한국어 번역을 장면을 쓸 때 함께 만들어 둡니다. 그림에는 원래 대사가 들어가고, 말풍선 · 효과음 창에서 [한국어]를 누르면 번역으로 바꿀 수 있습니다. AI를 따로 부르지 않습니다.'});lettering.closest('.ap2-field').after(plusKo.closest('.ap2-field')); /* [add] 씬북+ 한국어 번역본 */
     for(const input of [bubbles,lettering,bubbleFont])input.addEventListener('change',()=>syncPage());
     fields.pageFormat={read:()=>format};fields.panelCount={read:()=>panels};
     // Panels on one page (pages only).
@@ -320,7 +321,7 @@ function imagePage(page,{api,open}){
         scenesLabel.textContent=pageMode?'최대 페이지':'최대 장 수';
         scenesRow.title='AI가 그릴 만한 순간만 골라 이 수 안에서 그립니다. 짧거나 조용한 답변은 한 장만 그릴 수 있습니다.';
         countRow.hidden=!(pageMode||cuts);layoutRow.hidden=!cuts;bubbles.closest('.ap2-field').hidden=!(pageMode||cuts);
-        lettering.closest('.ap2-field').hidden=!(pageMode||cuts)||!bubbles.checked;bubbleFont.closest('.ap2-field').hidden=lettering.closest('.ap2-field').hidden||!lettering.checked;bubbleFontName.closest('.ap2-field').hidden=bubbleFont.closest('.ap2-field').hidden||bubbleFont.value!=='custom';
+        lettering.closest('.ap2-field').hidden=!(pageMode||cuts)||!bubbles.checked;bubbleFont.closest('.ap2-field').hidden=lettering.closest('.ap2-field').hidden||!lettering.checked;bubbleFontName.closest('.ap2-field').hidden=bubbleFont.closest('.ap2-field').hidden||bubbleFont.value!=='custom';plusKo.closest('.ap2-field').hidden=bubbleFont.closest('.ap2-field').hidden; /* [add] 씬북+ */
         const about=PAGE_FORMATS.find(([id])=>id===format)?.[2]??'';
         pageHelp.textContent=!v5?`${about} 웹툰 컷과 만화 페이지는 V5 모델에서만 그립니다.`:about;
     }
@@ -437,7 +438,7 @@ export function studio(api,{page:first='home',host=null}={}){
     const display=id=>{const page=cached.get(id);for(const node of pages.children){const on=node===(page??loading);if(node.hidden===on)node.hidden=!on;}};
     // What a page was built from. A page is rebuilt only when this no longer matches.
     const DEPENDS={prompt:['look','style','negative','quality','leanPrompt','analysisPrompt','injectionPrompt','model'],
-        image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','bubbleLettering','bubbleFont','bubbleFontName','style','negative','look','quality','references'],
+        image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','bubbleLettering','bubbleTranslate'/* [add] 씬북+ */,'bubbleFont','bubbleFontName','style','negative','look','quality','references'],
         display:['placement','displayWidth','compact','captions','imageTools','frame','frameWide','frameInk'],references:['model','references']};
     const signature=id=>{
         if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),['image','prompt'].includes(id)/* [add] 씬북+ 프롬프트 탭 프리셋 칸도 */?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0,api.activeStyle?.()/* [add] 씬북+ 고른 프리셋이 바뀌면 다시 그림 */]);}

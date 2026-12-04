@@ -1,0 +1,49 @@
+// 씬북+ · 말풍선 대사 한국어 번역본
+// '한국어 번역본 생성하기'를 켜면 장면을 쓰는 AI가 한국어가 아닌 대사 뒤에 [ko: 번역]을 함께 적습니다.
+// 이 번역은 NovelAI에 보내기 전에 지우고(그림에는 원래 대사만), 말풍선 · 효과음 창에서
+// '원문 / 한국어'를 눌러 대사 칸에 바로 넣을 수 있게 합니다. 추가 AI 호출은 없습니다.
+import { el, button } from '../ui.mjs';
+
+const KO=/\s*\[\s*ko\s*:\s*([^\]]*)\]/i;
+const unquote=text=>String(text??'').replace(/^["“”'‘’「」『』\s]+|["“”'‘’「」『』\s]+$/g,'').trim();
+const HANGUL=/[가-힣]/;
+
+// 장면 쓰기 지시에 덧붙이는 문장 (설정이 켜져 있을 때만)
+export function plusKoRule(config){
+    if(!config?.speechBubbles||config.bubbleLettering===false||config.bubbleTranslate!==true)return'';
+    return' When that line is not in Korean, write its natural Korean translation right after it as " [ko: <Korean line>]"; this note is removed before drawing.';
+}
+// NovelAI에 보내는 인물 프롬프트에서 번역 표시를 뺍니다.
+export const plusNoKo=prompt=>typeof prompt==='string'?prompt.replace(new RegExp(KO.source,'gi'),'').trimEnd():prompt;
+// pageLines의 한 줄: 대사와 번역을 나눕니다. 대사가 이미 한국어면 번역은 비웁니다.
+export function plusKoLine(line){
+    const raw=String(line.text??''),match=raw.match(KO);
+    const text=unquote(match?raw.replace(match[0],''):raw),ko=match&&!HANGUL.test(text)?unquote(match[1]):'';
+    return{...line,text,ko};
+}
+
+// 말풍선 · 효과음 창 위쪽의 '원문 / 한국어' 바꾸기. langs={source:[], ko:[]} (말풍선 순서)
+const STYLE=`
+.ap2-plus-lang{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
+.ap2-plus-lang>p{flex:1 1 100%;margin:0;font-size:.85em;opacity:.7}
+.ap2-plus-lang>button{flex:1 1 0;min-width:0}
+`;
+export function plusLangSwitch(body,list,inputs,langs){
+    const has=list=>Array.isArray(list)&&list.some(text=>String(text??'').trim());
+    if(!langs||!has(langs.ko)||!inputs.length)return;
+    if(!document.getElementById('ap2-plus-lang-css')){const style=document.createElement('style');style.id='ap2-plus-lang-css';style.textContent=STYLE;document.head.append(style);}
+    const fill=texts=>{for(const [i,input] of inputs.entries()){const text=String(texts[i]??'').trim();if(text){input.input.value=text;input.input.dispatchEvent(new Event('input',{bubbles:true}));}}};
+    const bar=el('div','ap2-plus-lang');
+    bar.append(el('p','','대사 칸에 넣을 말을 고릅니다. 고른 뒤에도 칸에서 직접 고칠 수 있고, [적용]을 눌러야 그림에 들어갑니다.'),
+        button('원문',()=>fill(langs.source??[]),false,'fa-language'),
+        button('한국어',()=>fill(langs.ko),false,'fa-closed-captioning'));
+    list.before(bar);
+}
+
+// 말풍선 순서대로 원문 · 한국어 대사. 말풍선 짝짓기는 위치로만 하므로 같은 짝을 두 번 만들어 맞춥니다.
+export function plusLangs(boxes,lines,cells,canvas,pairLines){
+    if(!boxes?.length||!lines?.some(line=>line.ko))return null;
+    const source=pairLines(boxes,lines,cells,canvas.width,canvas.height).texts;
+    const ko=pairLines(boxes,lines.map(line=>({...line,text:line.ko||line.text})),cells,canvas.width,canvas.height).texts;
+    return{source,ko};
+}
