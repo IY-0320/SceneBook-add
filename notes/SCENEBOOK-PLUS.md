@@ -6,7 +6,7 @@
 ## 0. 지금 상태 (2026-12-03 기준, 먼저 읽기)
 
 - **씬북+ 작업 다시 진행 중.** (11-27에 잠시 멈췄다가 11-28에 사용자가 오류 수정·새 기능을 요청해 다시 시작)
-- **지금 버전: `0.6.31-add.1.3.0`** (원본 씬북 0.6.31 기반, 12-03 사용자 지시로 1.3.0으로 올림. 처음엔 사용자가 0.6.5-add.1.3.0이라 했다가 기반이 0.6.31이라 알리자 정정). 마지막 커밋은 `git log -1`로 확인.
+- **지금 버전: `0.6.31-add.1.3.1`** (12-04 오류 수정으로 1.3.1, 사용자 지시) (원본 씬북 0.6.31 기반, 12-03 사용자 지시로 1.3.0으로 올림. 처음엔 사용자가 0.6.5-add.1.3.0이라 했다가 기반이 0.6.31이라 알리자 정정). 마지막 커밋은 `git log -1`로 확인.
 - **사용자 규칙 (꼭 지킬 것)**
   - **버전 숫자는 수정 중에 올리지 않음.** 사용자가 "끝냈다/버전 올려"라고 할 때만 올림. 형식은 `원본버전-add.1.X.0`. 원본을 합치면 앞부분만 원본 번호로 바꾸고 add 숫자는 그대로(사용자 결정, 0.6.3 때).
     올릴 곳: `manifest.json` version, `src/addon/info.mjs`, `ADD.md`, 이 파일, 그리고 **깡통 업데이트 글꾸**(7번).
@@ -41,6 +41,7 @@
     - **저장한 지시문 · 지시문 세트**(`prompt-presets.mjs`, 키 `extensionSettings.autopic2_prompt_presets`={analysis,injection,sets}). 이름은 내가 추천해 사용자가 받아들임. 공통 프롬프트는 그림체 프리셋이 맡으므로 넣지 않음.
     - **탭 표시 지연 수정**: `studio.mjs` `frame()`을 rAF+setTimeout으로(그린 뒤 페이지 만들기), 탭 버튼 `transition:none`(`style.css`에 [add] 한 줄). 휴대폰 속도 264ms→80ms.
   - `0.6.31-add.1.3.0` (12-03, 사용자가 '이쯤 되니 됐다'며 올림): 아래 '씬북+ 새 기능'과 12-03 2~8차 수정 전부. 프리셋 고르기 창(검색·★·개수 제한 없음), 프리셋 · 백업 목록(★·적용 중만, 새로 저장, ⋯·⋮ 메뉴), 이미지 읽기 프리셋 삭제·투명 배경, 갤러리 숨긴 그림, 그림 형식 따르기(재생성·연필), 갤러리 고르기·삭제(원본 고르기 방식 + 채팅에서도 빼기), 깔끔한 화면(탭 한 줄·갤러리 위쪽·칩 한 줄), 씬북 선택창, 구역 접기, 꾹 눌러 순서 바꾸기.
+  - `0.6.31-add.1.3.1` (12-04, 오류 수정이라 사용자가 1.3.1로): 12-03 9~11차(짝 안 맞는 따옴표 문단, 갤러리 고르기 표시 롤백, 수동 생성 창에서 고른 형식 유지)와 12-04 12~14차(⋯ 메뉴 뒤로가기·바깥 누르기, 프리셋 저장 바로 반영, 프리셋과 달라지면 묻고 반영).
 - **원본 0.6.6~0.6.31 병합 (12-03, 사용자에게 브리핑 후 '전부 넣기'로 진행 → `0.6.31-add.1.2.0`)**:
   - 원본 새 기능 그대로: 사진 주고받기, 로맨스 연출 칩, 대사 자막, 갤러리 ♥ 즐겨찾기·인물별, 그리는 중 표시, 그림 손보기(서버 플러그인 0.5.3), 말풍선 대사·효과음 글씨, 태그 다듬기들. 사용자는 원본 서버 플러그인을 씀.
   - 겹친 곳 연결: ① 프롬프트·그림 설정 탭 맨 위 원본 프리셋 칸(`presetManager`)은 두되 적용 중은 씬북+ 기록(`api.activeStyle`), 고르면 `setActiveStyle`, 이름 바꾸면 기록도 바꿈(사용자가 추천을 물어 내가 정함). 시작 탭 빠른 선택·프리셋 · 백업 배지도 유지. 탭 다시 그리기 signature에 `api.activeStyle()` 추가(안 하면 '사용 안 함' 뒤에도 다른 탭이 '적용 중'으로 남음). ② 원본 삭제('이 그림만 / 전체' + 파일까지)는 원본 코드, 파일 지우기는 `deleteImages` 첫 줄 [add]로 씬북+ `deleteIllustrationImages(…,true)`(결과에 `ids` 추가) + 말풍선 사본(`dropLettered`). ③ 씬북+ 큰 그림·넘기기에서 `shownUrl`(말풍선 얹은 그림). ④ 갤러리는 씬북+판에 즐겨찾기·인물별만 넣음. ⑤ 장면 쓰기 응답은 씬북+ 읽기 먼저, 실패하면 원본 `readAnalysisReply`(잘린 답의 다 쓴 장면 살리기). 정밀 분석 상태 추적은 원본 `readJsonReply`. ⑥ 문단 자리 `place()`는 사진만 원본 `displayParagraph`, 나머지는 `plusDisplayParagraph`. ⑦ 직접 고친 분석 출력 규칙 뒤에도 원본 `revisionRule` 붙임.
@@ -106,7 +107,7 @@
 - **무엇:** SillyTavern(실리) 확장 **씬북(ST-SceneBook)** 에 기능을 더한 개조판 **씬북+**.
   - 원본: https://github.com/tincansimagine/ST-SceneBook (원작자 허락 받음, GitHub 개조판 제작까지 허락 받음)
   - 이 저장소: https://github.com/IY-0320/SceneBook-add · 작업 브랜치 `claude/scenebook-extension-features-jxvwlo`
-- **기반 버전:** 원본 0.6.31 (`upstream/main` = 96fe930). 씬북+ 버전 표기 `0.6.31-add.1.3.0`.
+- **기반 버전:** 원본 0.6.31 (`upstream/main` = 96fe930). 씬북+ 버전 표기 `0.6.31-add.1.3.1`.
 - **병합 원칙 (사용자 결정, 0.6.2 병합 때):** 원본 0.5.4가 씬북+ 기능 거의 전부를 원본 방식으로 넣었음. **겹치는 기능은 씬북+ 코드를 쓰고, 원본에서는 새 기능만 가져온다.**
   - 처음엔 원본 방식으로 바꾼 0.6.2-add.1을 올렸다가 사용자가 되돌리라고 해서 0.6.2-add.2로 다시 만듦. add.1을 설치했던 사람을 위해 `src/addon/migrate.mjs`가 원본 자리(`galleryHidden`, `analysisLength`)의 값을 씬북+ 자리로 되돌림.
   - 원본에서 가져온 새 기능: 만화 페이지·웹툰 컷(comic.mjs), 답변 후 보조 모델(planSource 'separate'), 다른 탭 생성(persistChat), 구도 순서·시점 교정(viewpoint.mjs), 프롬프트 순서(prompt-order.mjs), 지시문 정리, 최대 응답 길이 안내.
@@ -132,7 +133,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `host.mjs` | 원본 index.js의 함수(settings, saveSettings, scheduleRender, notice, KEY, safeImagePath)를 addon에서 쓰기 위한 연결점. `initialize()`에서 `connect()` |
-| `info.mjs` | 화면 이름 `씬북+`, 버전 `${CLIENT_VERSION}-add.1.3.0` |
+| `info.mjs` | 화면 이름 `씬북+`, 버전 `${CLIENT_VERSION}-add.1.3.1` |
 | `viewer.mjs` | 큰 그림 보기(원본 openViewer와 같은 모양으로 부름). 한 번 톡이면 `.ap2-plus-bare`로 정보·버튼 숨김. 예전엔 ui.mjs의 viewer를 고쳐 썼으나 원본이 viewer를 src/viewer.mjs로 옮겨서 addon으로 가져옴 |
 | `migrate.mjs` | 0.6.2-add.1이 원본 자리로 옮긴 갤러리 숨김·분석 답 길이를 씬북+ 자리로 되돌림 |
 | `auto-placement.mjs` | 문단 뒤(자동): `autoPosition`(인용문→문단번호→2-gram 유사도), AI 지시 규칙(`autoPlacementRule(format,inlineRule,config)`), 칸 형식이면 quote 줄 안내 `pageNote`, 번역 화면용 `anchorByOrder`(문단 수가 같을 때만) |
