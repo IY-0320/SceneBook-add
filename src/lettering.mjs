@@ -2,6 +2,7 @@
 // The detector finds each bubble, whatever is written inside is wiped, and the line is
 // typeset to the bubble's own shape.
 import { safeImagePath } from '../plugin/core.mjs';
+import { plusWords, plusJoin } from './addon/cjk-wrap.mjs'; // [add] 씬북+ 일본어·중국어 줄 나누기
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
 export const shownUrl=job=>safeImagePath(job?.lettered)?job.lettered:job?.url;
 const BASE=new URL('./vendor/bubbles/',import.meta.url);
@@ -151,15 +152,15 @@ function rows(inside){
     }
     return{cx,cy,left,right};
 }
-const words=text=>text.trim().split(/\s+/).filter(Boolean);
+const words=text=>plusWords(text); /* [add] 씬북+ 일본어·중국어는 글자 사이에서도 줄 나눔 (원래: 띄어쓰기로만) */
 // Lines of at most `limit(k)` wide, or null when the text needs more than `count` lines.
 function wrap(tokens,measure,limit,count,cap=Infinity){
     const lines=[];let line='';
     for(const token of tokens){
-        const max=Math.min(cap,limit(lines.length)),next=line?`${line} ${token}`:token;
+        const max=Math.min(cap,limit(lines.length)),next=plusJoin(line,token); /* [add] 씬북+ 붙여 쓰는 조각 */
         if(measure(next)<=max){line=next;continue;}
         if(!line||lines.length+1>=count)return null;
-        lines.push(line);line=token;
+        lines.push(line);line=plusJoin('',token); /* [add] 씬북+ */
         if(measure(line)>Math.min(cap,limit(lines.length)))return null;
     }
     if(line)lines.push(line);
@@ -194,7 +195,7 @@ function fit(ctx,inside,text,font,largest,smallest){
 // A plain oval bubble around the line, centred on the bubble it replaces and kept on the page.
 function ownBubble(ctx,box,inside,text,font,size,W,H){
     ctx.font=`${font.weight} ${size}px ${font.family}`;
-    const measure=value=>ctx.measureText(value).width,tokens=words(text),lineHeight=size*1.24,widest=Math.max(...tokens.map(measure)),whole=measure(tokens.join(' '));
+    const measure=value=>ctx.measureText(value).width,tokens=words(text),lineHeight=size*1.24,widest=Math.max(...tokens.map(measure)),whole=measure(tokens.reduce(plusJoin,'')); /* [add] 씬북+ */
     // The wrap whose block is nearest a comfortable oval, a little under twice as wide as high.
     let best=null;
     for(let limit=widest;limit<=whole+1;limit+=Math.max(4,size*.5)){
