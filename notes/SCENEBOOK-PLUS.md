@@ -306,6 +306,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
 
 - 본문: `notes/post/kkangtong-post.html` (사용자가 올린 글 기준으로 맞춤: 자주 묻는 질문은 `details open` + `<div>`, @import·주석 없음. 1.2.0 기능까지 반영)
 - **업데이트 기록(따로 붙이는 블록):** 원본 `notes/post/updates-src.html` → `node notes/post/updates-inline.cjs notes/post` → 완성본 `notes/post/kkangtong-updates.html`. class 앞머리 `.sbpu`. **사용자는 어두운 최신 상자 디자인을 좋아함.** 쓰는 법은 `notes/kkangtong-rules.md`의 '업데이트 글꾸'.
+- **1.4.0 추가 본문(따로 붙이는 블록):** `notes/post/kkangtong-post-1.4.0.html` (번역본 · 원문/한국어 · 일본어 세로쓰기 · 프리셋에 반영하기 · 고친 문제, 펼치는 카드 없음). 세로쓰기 사진 `img/tate.webp`는 사용자가 준 사진.
 - **업데이트 노트·본문은 사용자가 작성해 달라고 할 때만 고침**(12-03 지시). 요청을 받으면 0번 '깡통 글 상태'의 메모를 참고.
 - 기능이 바뀌면 본문(카드·자주 묻는 질문)과 업데이트 기록을 둘 다 고치고, 두 블록은 **따로** 코드 블록으로 줌.
 - 디자인: 씬북처럼 흑백·회색 단계, 어두운 히어로·다운로드 상자, 덮개(Cover) 카드, 유리(Liquid Glass), 은은한 뉴모피즘, 스크롤 등장(Reveal), 접기/펼치기 Q&A. 다운로드 링크는 글 맨 끝(미괄식).
