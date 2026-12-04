@@ -3,6 +3,7 @@ import { initTidy } from './tidy.mjs';
 import { initSelectSheet } from './select-sheet.mjs';
 import { initFoldSections } from './fold-sections.mjs';
 import { initReorder } from './reorder.mjs';
+import { initMenuGuard } from './menu-guard.mjs';
 // 씬북+ · 채팅 화면 편의 기능
 // 0) 씬북+ 전용 스타일(적용 중 배지, 확대 버튼 등)을 넣습니다.
 // 1) 터치 화면에서는 삽화 위 도구 아이콘(수정·재생성)을 숨겨 두고, 그림을 한 번 누르면 잠시 보여 줍니다.
@@ -18,7 +19,7 @@ export function revealTools(figure){
 }
 
 export function initChatHelpers(){
-    initTidy();initSelectSheet();initFoldSections();initReorder(); // 화면 정리 · 씬북 디자인 선택창 · 구역 접기 · 꾹 눌러 순서 바꾸기
+    initTidy();initSelectSheet();initFoldSections();initReorder();initMenuGuard(); // 화면 정리 · 씬북 디자인 선택창 · 구역 접기 · 꾹 눌러 순서 바꾸기 · ⋯ 메뉴 뒤로가기/바깥 누르기
     if(!document.getElementById('ap2-tools-css')){
         const css=document.createElement('style');css.id='ap2-tools-css';
         // 씬북+ 전용 스타일은 원본 style.css를 건드리지 않도록 여기서 넣습니다.
