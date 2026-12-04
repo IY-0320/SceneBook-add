@@ -67,6 +67,10 @@
 - 주소: `https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/<이름>.webp` (공개 저장소 기본 브랜치). `width`/`height`/`loading="lazy"`/`alt`(무슨 화면인지) 꼭 넣기.
 - 찍기: `notes/post/shots.cjs` (Pixel 7 크기 412×860 ×2, PC 1100×760, 밝은 테마 'Paper Light', webp로 줄임).
 - 미리보기 스크린샷은 등장 효과를 꺼야 빈칸이 안 생김(`.sbp-reveal{animation:none}`).
+- **모양이 다른 사진 두 장을 한 줄에**(12-04): `.sbp-row{display:flex;gap:12px;align-items:center;max-width:520px;margin:0 auto}` + 각 `figure`에 `flex:<가로/세로 비율> 1 0` → 높이가 같아지고 휴대폰에서도 한 줄. 좁은 사진 밑 설명은 줄바꿈되니 두 장 아래에 설명 하나.
+- **추가 본문(업데이트한 것만 따로 올리는 블록)**(12-04 사용자 지시): 탭하면 열리는 카드 · 맨 위 어두운 히어로 상자 넣지 않음. 섹션 머리 + 흰 카드 + 사진만. 사진 설명은 짧게.
+- 미리보기 찍을 때 `loading="lazy"` 사진은 비어 보이므로 `eager`로 바꾼 사본으로 찍기.
+
 
 ## 업데이트 글꾸 (사용자가 기억해 두라고 함)
 
