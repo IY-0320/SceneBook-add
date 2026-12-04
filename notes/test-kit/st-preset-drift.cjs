@@ -1,4 +1,4 @@
-// 프리셋을 적용한 뒤 메인 프롬프트를 고치면 '저장됨' 아래에 "프리셋과 달라졌습니다 [프리셋에 반영] [그대로 두기]"가 뜨는지 (휴대폰 Pixel 7).
+// 프리셋을 적용한 뒤 메인 프롬프트를 고치면 그 구역 바로 아래에 "프리셋과 달라졌습니다 [프리셋에 반영] [그대로 두기]"가 뜨는지 (휴대폰 Pixel 7).
 // 반영 → 프리셋 메인 프롬프트가 고친 값 · 적용 중 다시 표시. 그대로 두기 → 프리셋 그대로 · 칸 사라짐. 끝나면 되돌림.
 // 인자: 스크린샷 폴더
 const {chromium,devices}=require('playwright');const path=require('path');
@@ -16,12 +16,16 @@ const out=process.argv[2]||'.';
  const host=p.locator('#ap2-settings'),page=host.locator('.ap2-page:not([hidden])');
  await host.locator('.ap2-nav-item',{hasText:'프롬프트'}).tap();await p.waitForTimeout(1200);
  const bar=page.locator('.ap2-plus-drift'),preset=()=>p.evaluate(()=>JSON.stringify(SillyTavern.getContext().extensionSettings.autopic2.presets[0].config.style));
- const state=async()=>`칸 ${await bar.isVisible()?'보임':'없음'}${await bar.isVisible()?` (${await bar.locator('p').first().textContent()})`:''} | 적용 중 기록 ${await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2_active_style)}`;
+ const where=()=>bar.evaluate(b=>b.previousElementSibling?.querySelector('h3,summary')?.textContent??b.previousElementSibling?.className).catch(()=>'-');
+ const state=async()=>`칸 ${await bar.isVisible()?'보임':'없음'}${await bar.isVisible()?` · 위치: ${await where()} 아래`:''}${await bar.isVisible()?` (${await bar.locator('p').first().textContent()})`:''} | 적용 중 기록 ${await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2_active_style)}`;
  console.log('처음',await state());
  const box=()=>{const l=page.locator('textarea.ap2-plus-drift-target');return page.evaluate(pg=>[...pg.querySelectorAll('textarea')].find(t=>t.value.startsWith('pixel art'))?.classList.add('ap2-plus-drift-target')).then(()=>l);};
  await (await box()).fill('pixel art, masterpiece');await p.waitForTimeout(1500);
  console.log('마지막 문단 지운 뒤',await state(),'| 프리셋',await preset());
  await bar.scrollIntoViewIfNeeded();await p.screenshot({path:path.join(out,'drift-bar.png')});
+ const uc=page.locator('section.ap2-section',{has:p.locator('h3',{hasText:'제외할 요소'})}).locator('textarea').first();
+ await uc.fill((await uc.inputValue())+', extra');await p.waitForTimeout(1500);console.log('UC도 고친 뒤',await state());
+ await bar.scrollIntoViewIfNeeded();await p.screenshot({path:path.join(out,'drift-bar-uc.png')});
  await bar.getByRole('button',{name:'프리셋에 반영'}).tap();await p.waitForTimeout(1500);
  console.log('반영 뒤',await state(),'| 프리셋',await preset(),'| 위 칸',await page.locator('.ap2-preset-detail > summary').first().textContent());
  // 다시 고치고 그대로 두기
