@@ -49,6 +49,22 @@ const out=process.argv[2]||'.',mode=process.argv[3]||'drawer';
  await p.goBack();await p.waitForTimeout(800);
  console.log('뒤로가기 뒤 → 메뉴(닫혀야)',await menuOpen(),'| 확장 칸/큰 창(그대로여야)',await hostOpen(),'| 닫는 처리기 불림(0이어야)',await p.evaluate(()=>window.__closedByBack),'| history',await hist());
  if(!await hostOpen()){await openHost();if(!await backup.evaluate(d=>d.open)){await backup.locator(':scope > summary').tap();await p.waitForTimeout(500);}}
+ // 1-2) 실제 휴대폰 뒤로가기: 브라우저가 메뉴를 먼저 닫고, 그다음 Escape 키가 옴(실리는 Escape로 확장 칸/큰 창을 닫음)
+ await trigger.scrollIntoViewIfNeeded();await trigger.tap();await p.waitForTimeout(500);
+ await p.evaluate(()=>{for(const panel of document.querySelectorAll('.ap2-action-panel:popover-open'))panel.hidePopover();});
+ await p.keyboard.press('Escape');await p.waitForTimeout(800);
+ console.log('먼저 닫힌 뒤 Escape → 메뉴',await menuOpen(),'| 확장 칸/큰 창(그대로여야)',await hostOpen(),'| history',await hist());
+ if(!await hostOpen()){await openHost();if(!await backup.evaluate(d=>d.open)){await backup.locator(':scope > summary').tap();await p.waitForTimeout(500);}}
+ // 1-3) 메뉴가 떠 있을 때 검색 칸 누르기 → 메뉴만 닫히고 키보드(입력 칸 선택) 안 뜸
+ await page.evaluate(n=>{n.style.paddingBottom='700px';}); /* 큰 창은 아래 여백이 없어 검색 칸이 메뉴 밑에 깔림 → 테스트에서만 여백 */
+ const search=backup.getByPlaceholder(/프리셋 검색/).first();await search.evaluate(n=>n.scrollIntoView({block:'start'}));await p.waitForTimeout(300);
+ await trigger.tap();await p.waitForTimeout(500);
+ console.log('검색 칸이 메뉴 밖에 보임',await search.evaluate(n=>{const r=n.getBoundingClientRect(),m=document.querySelector('.ap2-action-panel:popover-open')?.getBoundingClientRect();return !!m&&r.bottom<m.top;}));
+ await tapAt(search);await p.waitForTimeout(700);
+ console.log('검색 칸 누름 → 메뉴',await menuOpen(),'| 검색 칸 선택됨(안 돼야)',await search.evaluate(n=>document.activeElement===n));
+ await tapAt(search);await p.waitForTimeout(500);
+ console.log('메뉴 없을 때 검색 칸 누름 → 선택됨(돼야)',await search.evaluate(n=>document.activeElement===n));
+ await p.evaluate(()=>document.activeElement?.blur());await p.waitForTimeout(300);
  // 2) 바깥 누르기
  if(await manual.evaluate(d=>d.open)){await manual.locator(':scope > summary').tap();await p.waitForTimeout(300);}
  await manual.locator(':scope > summary').scrollIntoViewIfNeeded();

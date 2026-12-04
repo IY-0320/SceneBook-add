@@ -75,8 +75,10 @@ function sortable(box,{axis,items,handle,drop}){
     });
     const lift=()=>{
         if(!mine())return;const {item,x,y,touch,pointer}=press,from=items(box).indexOf(item);press=null;if(from<0)return;
-        const rect=item.getBoundingClientRect();
-        dragging={box,item,from,axis,touch,pointer,copy:floatCopy(item),dx:x-rect.left,dy:y-rect.top,x,y,scroll:scroller(axis==='x'?box:box.parentElement,axis),raf:0,place,finish};
+        const rect=item.getBoundingClientRect(),list=items(box);
+        /* 줄이 두 줄 이상으로 감기면(큰 창 메뉴 탭) 위아래 · 좌우 어디로든 끕니다. */
+        const free=axis==='x'&&list.some(n=>Math.abs(n.offsetTop-list[0].offsetTop)>2);
+        dragging={box,item,from,axis,free,touch,pointer,copy:floatCopy(item),dx:x-rect.left,dy:y-rect.top,x,y,scroll:scroller(axis==='x'?box:box.parentElement,axis),raf:0,place,finish};
         item.classList.add('ap2-plus-drag-slot');document.body.classList.add('ap2-plus-dragging');
         if(pointer!=null)try{box.setPointerCapture(pointer);}catch{} /* 마우스만 */
         navigator.vibrate?.(15);
@@ -87,6 +89,15 @@ function sortable(box,{axis,items,handle,drop}){
         const {copy,item}=d;
         const s=d.scroll,r=s===document.scrollingElement?{left:0,top:0,right:innerWidth,bottom:innerHeight}:s.getBoundingClientRect(),w=copy.offsetWidth,h=copy.offsetHeight;
         const clamp=(v,lo,hi)=>Math.min(Math.max(v,lo),Math.max(lo,hi)); /* 줄 밖으로 나가 잘리지 않게 */
+        if(d.free){
+            const b=box.getBoundingClientRect();
+            copy.style.left=`${clamp(d.x-d.dx,b.left,b.right-w)}px`;copy.style.top=`${clamp(d.y-d.dy,b.top,b.bottom-h)}px`;
+            const others=items(box).filter(n=>n!==item);
+            const before=others.find(n=>{const r=n.getBoundingClientRect();return d.y<r.top||(d.y<=r.bottom&&d.x<r.left+r.width/2);});
+            if(before){if(item.nextElementSibling!==before)before.before(item);}
+            else{const last=others.at(-1);if(last&&last.nextElementSibling!==item)last.after(item);}
+            return;
+        }
         if(d.axis==='x')copy.style.left=`${clamp(d.x-d.dx,r.left,r.right-w)}px`;else copy.style.top=`${clamp(d.y-d.dy,Math.max(0,r.top),Math.min(innerHeight,r.bottom)-h)}px`;
         const pos=d.axis==='x'?d.x:d.y;
         const others=items(box).filter(n=>n!==item);
@@ -96,6 +107,7 @@ function sortable(box,{axis,items,handle,drop}){
     }
     const autoScroll=()=>{
         const d=dragging;if(d?.box!==box)return;
+        if(d.free){d.raf=requestAnimationFrame(autoScroll);return;}
         const s=d.scroll,r=s===document.scrollingElement?{left:0,top:0,right:innerWidth,bottom:innerHeight}:s.getBoundingClientRect();
         const pos=d.axis==='x'?d.x:d.y,lo=d.axis==='x'?r.left:r.top,hi=d.axis==='x'?r.right:r.bottom;
         const step=pos<lo+EDGE?-Math.ceil((lo+EDGE-pos)/4):pos>hi-EDGE?Math.ceil((pos-(hi-EDGE))/4):0;

@@ -26,11 +26,13 @@ const out=process.argv[2]||'.';
    console.log(`'${name}' 가볍게 탭 → 열린 탭`,await active(),'| 들어 올림(없어야)',JSON.stringify(await lifted()));
  }
  await p.screenshot({path:path.join(out,'modal-tap.png')});
- // 꾹 눌러 끌기: '작업'을 '시작' 자리로
- const from=await center(nav.locator('.ap2-nav-item',{hasText:'작업'})),to=await center(nav.locator('.ap2-nav-item',{hasText:'시작'}));
+ // 꾹 눌러 끌기: 둘째 줄 '작업'을 첫째 줄 '프롬프트' 자리로(위로 · 왼쪽으로 자유롭게)
+ const from=await center(nav.locator('.ap2-nav-item',{hasText:'작업'})),to=await center(nav.locator('.ap2-nav-item',{hasText:'프롬프트'}));
  await touch('touchStart',from.x,from.y);await p.waitForTimeout(650);
- for(let i=1;i<=12;i++){await touch('touchMove',from.x+(to.x-10-from.x)*i/12,from.y+(to.y-from.y)*i/12);await p.waitForTimeout(30);}
- console.log('끄는 중 들어 올림',JSON.stringify(await lifted()));
+ const top0=await p.evaluate(()=>document.querySelector('.ap2-plus-drag-float')?.getBoundingClientRect().top);
+ for(let i=1;i<=12;i++){await touch('touchMove',from.x+(to.x-20-from.x)*i/12,from.y+(to.y-from.y)*i/12);await p.waitForTimeout(30);}
+ const top1=await p.evaluate(()=>document.querySelector('.ap2-plus-drag-float')?.getBoundingClientRect().top);
+ console.log('끄는 중 들어 올림',JSON.stringify(await lifted()),'| 떠 있는 복사본 위로 움직임(px, 0보다 커야)',Math.round(top0-top1),'| 탭',await tabs());
  await p.screenshot({path:path.join(out,'modal-drag.png')});
  await touch('touchEnd');await p.waitForTimeout(700);
  console.log('놓은 뒤 탭',await tabs(),'| 들어 올림(풀려야)',JSON.stringify(await lifted()),'| 저장',JSON.stringify(await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2_tab_order)));
