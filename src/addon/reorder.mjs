@@ -159,8 +159,9 @@ function watch(root){
 let started=false;
 export function initReorder(){
     if(started)return;started=true;addStyle();
-    document.addEventListener('touchmove',onTouchMove,{passive:false});
-    document.addEventListener('touchend',onTouchEnd);document.addEventListener('touchcancel',onTouchEnd);
+    // capture: 큰 창(원본 modal)은 touchend를 창 밖으로 내보내지 않으므로, 막히기 전에 먼저 받습니다(듣기만 함).
+    document.addEventListener('touchmove',onTouchMove,{capture:true,passive:false});
+    document.addEventListener('touchend',onTouchEnd,true);document.addEventListener('touchcancel',onTouchEnd,true);
     new MutationObserver(records=>{for(const r of records)for(const node of r.addedNodes)if(node instanceof HTMLDialogElement&&node.classList.contains('ap2-studio'))watch(node);}).observe(document.body,{childList:true});
     let tries=0;const find=()=>{const drawer=document.getElementById('ap2-settings');if(drawer){watch(drawer);return;}if(++tries<120)setTimeout(find,500);};find();
 }

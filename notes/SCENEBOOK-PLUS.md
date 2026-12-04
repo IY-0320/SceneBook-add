@@ -6,7 +6,7 @@
 ## 0. 지금 상태 (2026-12-04 기준, 먼저 읽기)
 
 - **씬북+ 작업 다시 진행 중.** (11-27에 잠시 멈췄다가 11-28에 사용자가 오류 수정·새 기능을 요청해 다시 시작)
-- **지금 버전: `0.6.31-add.1.4.1`** (12-04 22차 오류 수정(번역 버튼 뒤 그림 사라짐)으로 사용자 지시로 1.4.1. 12-04 새 기능(번역본 · 세로쓰기 등)이 들어가 사용자 지시로 1.4.0. 그 전 12-04에 오류 수정으로 1.3.1) (원본 씬북 0.6.31 기반, 12-03 사용자 지시로 1.3.0으로 올림. 처음엔 사용자가 0.6.5-add.1.3.0이라 했다가 기반이 0.6.31이라 알리자 정정). 마지막 커밋은 `git log -1`로 확인.
+- **지금 버전: `0.6.31-add.1.4.2`** (12-04 24차 오류 수정(큰 창 탭 꾹 누르기 · ⋯ 메뉴 뒤로가기/바깥 누르기)으로 사용자 지시로 1.4.2. 그 전 22차 오류 수정(번역 버튼 뒤 그림 사라짐)으로 사용자 지시로 1.4.1. 12-04 새 기능(번역본 · 세로쓰기 등)이 들어가 사용자 지시로 1.4.0. 그 전 12-04에 오류 수정으로 1.3.1) (원본 씬북 0.6.31 기반, 12-03 사용자 지시로 1.3.0으로 올림. 처음엔 사용자가 0.6.5-add.1.3.0이라 했다가 기반이 0.6.31이라 알리자 정정). 마지막 커밋은 `git log -1`로 확인.
 - **사용자 규칙 (꼭 지킬 것)**
   - **버전 숫자는 수정 중에 올리지 않음.** 사용자가 "끝냈다/버전 올려"라고 할 때만 올림. 형식은 `원본버전-add.1.X.0`. 원본을 합치면 앞부분만 원본 번호로 바꾸고 add 숫자는 그대로(사용자 결정, 0.6.3 때).
     올릴 곳: `manifest.json` version, `src/addon/info.mjs`, `ADD.md`, 이 파일, 그리고 **깡통 업데이트 글꾸**(7번).
@@ -42,6 +42,7 @@
     - **탭 표시 지연 수정**: `studio.mjs` `frame()`을 rAF+setTimeout으로(그린 뒤 페이지 만들기), 탭 버튼 `transition:none`(`style.css`에 [add] 한 줄). 휴대폰 속도 264ms→80ms.
   - `0.6.31-add.1.3.0` (12-03, 사용자가 '이쯤 되니 됐다'며 올림): 아래 '씬북+ 새 기능'과 12-03 2~8차 수정 전부. 프리셋 고르기 창(검색·★·개수 제한 없음), 프리셋 · 백업 목록(★·적용 중만, 새로 저장, ⋯·⋮ 메뉴), 이미지 읽기 프리셋 삭제·투명 배경, 갤러리 숨긴 그림, 그림 형식 따르기(재생성·연필), 갤러리 고르기·삭제(원본 고르기 방식 + 채팅에서도 빼기), 깔끔한 화면(탭 한 줄·갤러리 위쪽·칩 한 줄), 씬북 선택창, 구역 접기, 꾹 눌러 순서 바꾸기.
   - `0.6.31-add.1.3.1` (12-04, 오류 수정이라 사용자가 1.3.1로): 12-03 9~11차(짝 안 맞는 따옴표 문단, 갤러리 고르기 표시 롤백, 수동 생성 창에서 고른 형식 유지)와 12-04 12~14차(⋯ 메뉴 뒤로가기·바깥 누르기, 프리셋 저장 바로 반영, 프리셋과 달라지면 묻고 반영).
+  - `0.6.31-add.1.4.2` (12-04, 오류 수정이라 사용자가 1.4.2로): 23차 투명 배경(재생성 반영 · 프리셋 묻는 칸), 24차 큰 창 메뉴 탭을 가볍게 탭해도 꾹 누르기가 켜지던 문제 · ⋯ 메뉴 뒤로가기(휴대폰 가장자리 밀기)와 바깥 누르기가 실제 폰에서 안 고쳐져 있던 문제. **깡통 노트 · 본문 아직 안 씀**(요청하면).
   - `0.6.31-add.1.4.1` (12-04, 오류 수정이라 사용자가 1.4.1로): 22차 실리 번역 버튼으로 답변 글이 바뀌면 그림이 사라지던 문제. **깡통 업데이트 노트 · 본문은 아직 안 씀**(사용자가 이번엔 노트 파일만 고치라고 함 — 요청하면 '오류 수정 · 번역 버튼' 한 줄).
   - `0.6.31-add.1.4.0` (12-04, 새 기능이 들어가 사용자가 1.4.0으로): 12-04 15~21차(연필 다시 그리기 위치 보정, 묻는 칸을 고친 구역 아래로, 일본어 · 중국어 말풍선 줄 나누기, 한국어 번역본 · 원문/한국어 바꾸기, 일본어 세로쓰기와 말 단위 줄 나누기 · 어미 · 말줄임표, 손보기한 그림에도 대사).
 - **원본 0.6.6~0.6.31 병합 (12-03, 사용자에게 브리핑 후 '전부 넣기'로 진행 → `0.6.31-add.1.2.0`)**:
@@ -105,7 +106,8 @@
   - **12-04 20차(사용자: 「待ってるから / ね。」는 어미가 한 세트라 떼면 안 됨 — 「待ってるから、ね」처럼 쉼표가 있으면 뗄 수 있음. 「……」는 줄이 넘치면 혼자 한 줄로 떨어져도 됨: …… / いってらっしゃい / ハーニー)**: `tate.mjs` `breakCost`에 종조사 규칙(문장 끝 ね · よ · な · わ · ぞ · さ · か가 문장부호와 붙었거나 마지막이고 앞이 히라가나면 9 = 사실상 안 뗌), `splitDots`로 앞 글자에 붙은 말줄임표(…‥・. 두 개 이상)를 따로 떼고 그 앞 끊기는 0.5. 넘치지 않으면 붙은 그대로. `st-letter-tate.cjs` -5 추가. **사용자가 일본어 끊어쓰기 감각을 직접 알려 줌 — 일본어 줄 나눔은 종조사 · 문절 단위를 지킬 것. (처음 노트에 '어미'라고 썼다가 사용자가 표현이 맞는지 물어 '종조사'로 고침 — ね · よ는 어미가 아니라 문장 끝에 붙는 조사)**
   - **12-04 21차(사용자 사진: 손보기로 고친 그림에는 씬북이 써넣은 말풍선 대사가 아예 없고 NovelAI 글자만 남음)**: 원인 = 손보기(`openRetouch`)는 원래 그림(`job.url`, 글자 얹기 전)으로 새 버전을 그리고, 장면이 `finalPrompt` 장면이라 `pageScene`이 없어 `letterNew`를 안 탐 → 새 버전에 `lettered` · `letters` 없음. → `src/addon/retouch-letters.mjs`: 손보기 창을 열 때 원래 버전 기억(`plusRememberRetouch`), 새 버전이 오면(`edit.source`) 원래 버전의 `pageScene`을 넘겨주고 같은 말풍선 자리 · 대사 · 효과음으로 `writeBubbles`(`plusRetouchLetters`). index.js [add] 3줄(import, openRetouch, 생성 직후). 손보기가 말풍선을 칠해 모양이 바뀌면 말풍선 · 효과음 창에서 다시 맞추면 됨. `st-retouch-letters.cjs`(가짜 생성 응답, 이미지 폴더에 55555555 · 66666666 · 77777777 png 필요)로 확인: 새 버전에 lettered · texts · pageScene, 회색 줄(NovelAI 글자 흉내)이 지워지고 세로 일본어가 들어감.
   - **12-04 22차(사용자: 그림이 있는 답변을 실리 번역 버튼으로 번역하면 그림이 안 보이고, 채팅을 나갔다 오면 보임. 거기서 원문으로 바꾸면 또 안 보임)**: 원인 = 실리 번역 확장(`onMessageTranslateClick`)은 `extra.display_text`를 넣거나 지운 뒤 `updateMessageBlock`으로 `.mes_text`를 통째로 다시 쓰는데 **이벤트를 안 보냄** → 씬북 그림(`.ap2-figure`)이 지워져도 `scheduleRender`가 안 불림. (원본 0.6.31도 같음) 고침: 새 `src/addon/rerender-watch.mjs` `plusWatchRerender(schedule)` — `#chat`을 MutationObserver로 보고 `.ap2-figure`/`.ap2-tools`가 빠지면 `scheduleRender()`. 씬북이 스스로 다시 그릴 때도 불리지만 `renderMessage`가 서명이 같고 그림이 붙어 있으면 바로 끝나서 되풀이 없음. `index.js` `[add]` 두 줄(import, 이벤트 등록 줄 다음). 테스트 `st-translate-redraw.cjs`: 고치기 전 번역 · 원문 · 다시 번역 모두 그림 0 → 고친 뒤 0.7초 안에 1(처음 자리 그대로). `st-quote` · `st-bubble-lang` 이상 없음. **사용자 기기에서 해결 확인(12-04).**
-  - **12-04 23차(사용자: 투명 배경을 껐는데 적용이 잘 안 됨 · 끈 뒤 다른 프리셋을 적용했다 돌아오면 다시 켜져 있음)**: 원인 ① `restyle`(재생성 · 같은 시드 · 연필이 지금 그림체로 덮어쓰기)의 덮어쓰는 목록에 `transparent`가 없어, 투명 배경으로 그린 그림은 꺼도 투명 배경으로 다시 그려짐. ② 프리셋에 `transparent`가 저장되고 `applyStylePreset`이 적용하는데, `driftedPreset`(→`matchesStyle`)은 메인 프롬프트 · UC · 모델만 비교해 투명 배경만 바꾸면 묻는 칸이 안 뜸 → 프리셋에 켜진 값이 남음. 사용자 선택: **묻는 칸으로 반영**. 고침(`src/addon/style-presets.mjs`만): `restyle`에 `transparent` 포함 + V5 아니면 false(비교는 `!!`로, 예전 그림 이름표 안 바뀌게), `driftedPreset`은 프리셋에 transparent가 있고 지금 값과 다르면 달라짐(`matchesStyle`은 그대로 — 적용 중 표시 · 큰 그림 제목 프리셋 이름 영향 없음), 연필 그림체 프리셋 `extra`에도 transparent(V5 아니면 false). 테스트 `st-transparent.cjs`: 고치기 전 묻는 칸 없음 · 반영 안 됨 · 재생성 요청 transparent true → 고친 뒤 모두 통과. `st-preset-drift` · `st-plus-features` 이상 없음. 사용자 기기 확인 아직.
+  - **12-04 23차(사용자: 투명 배경을 껐는데 적용이 잘 안 됨 · 끈 뒤 다른 프리셋을 적용했다 돌아오면 다시 켜져 있음)**: 원인 ① `restyle`(재생성 · 같은 시드 · 연필이 지금 그림체로 덮어쓰기)의 덮어쓰는 목록에 `transparent`가 없어, 투명 배경으로 그린 그림은 꺼도 투명 배경으로 다시 그려짐. ② 프리셋에 `transparent`가 저장되고 `applyStylePreset`이 적용하는데, `driftedPreset`(→`matchesStyle`)은 메인 프롬프트 · UC · 모델만 비교해 투명 배경만 바꾸면 묻는 칸이 안 뜸 → 프리셋에 켜진 값이 남음. 사용자 선택: **묻는 칸으로 반영**. 고침(`src/addon/style-presets.mjs`만): `restyle`에 `transparent` 포함 + V5 아니면 false(비교는 `!!`로, 예전 그림 이름표 안 바뀌게), `driftedPreset`은 프리셋에 transparent가 있고 지금 값과 다르면 달라짐(`matchesStyle`은 그대로 — 적용 중 표시 · 큰 그림 제목 프리셋 이름 영향 없음), 연필 그림체 프리셋 `extra`에도 transparent(V5 아니면 false). 테스트 `st-transparent.cjs`: 고치기 전 묻는 칸 없음 · 반영 안 됨 · 재생성 요청 transparent true → 고친 뒤 모두 통과. `st-preset-drift` · `st-plus-features` 이상 없음. **사용자 기기 확인 완료(해결).**
+  - **12-04 24차(사용자: ① 마법봉 → 씬북+ 큰 창에서 시작 · 참조 · 갤러리 탭을 가볍게 탭해도 꾹 눌러 순서 바꾸기가 켜짐 ② 1.4.0에서 고쳤다던 ⋯ 메뉴 뒤로가기(가장자리 밀기) · 바깥 누르기가 실제 폰 확장 칸에서 그대로)**: 원인 ① 큰 창(원본 `modal()`, `src/ui.mjs:84`)이 touchstart/touchend를 창 밖으로 못 나가게 막음 → `reorder.mjs`가 document에서 듣던 touchend가 안 와서 0.45초 타이머가 안 꺼짐(끌고 놓아도 안 끝남). ② 12차는 Escape 키만 막았는데 안드로이드 뒤로가기(가장자리 밀기)는 Escape가 아니라 브라우저 history 뒤로가기로 옴. 바깥 누르기는 실제 폰 브라우저가 우리 pointerdown 검사보다 먼저 메뉴를 닫으면 '안 떠 있음'으로 보고 click을 그냥 보냄. 테스트는 Escape · 에뮬레이터 순서로 흉내 내서 통과했던 것. 고침(`src/addon/`만): `reorder.mjs` document touchmove/touchend/touchcancel을 capture로(듣기만). `menu-guard.mjs` ⋯ 메뉴가 열리면(`toggle` capture) `history.pushState({ap2PlusMenu:true})`, 뒤로가기(window capture `popstate`)가 그 칸을 빼면 `stopImmediatePropagation` + 메뉴만 닫음, 다른 방법으로 닫히면 `history.back()`으로 칸을 치우고 그 popstate도 삼킴. 바깥 누르기는 '메뉴 밖 pointerdown 뒤 1초 안에 닫힘(beforetoggle)'을 적고 0.6초 안의 click을 삼킴(항목 누름은 pointerdown이 메뉴 안이라 빠짐 — beforetoggle 안의 `window.event`는 beforetoggle 자신이라 쓸 수 없음). 테스트 `st-reorder-modal.cjs`(고치기 전: 탭만 해도 들어 올림 · 놓아도 안 풀림 → 고친 뒤 통과), `st-menu-guard.cjs`를 실제 폰처럼 바꿈(popstate로 닫는 처리기 + `page.goBack()`, window capture pointerdown에서 먼저 hidePopover; 확장 칸 · 큰 창 둘 다; 고치기 전 둘 다 재현 → 고친 뒤 통과). `st-reorder` · `st-preset-drift` 이상 없음. 사용자 기기 확인 아직.
   - 탭: `extensionSettings.autopic2_tab_order=[page id…]`, 확장 칸·큰 창 `.ap2-nav`가 생기면 바로 적용(모르는/빠진 id는 원래 순서로 뒤에).
   - 인물: 원본 `characters-ui.mjs`에 `[add]` 한 줄 `list._plusMove(from,to)`(remember → splice → `render(true)`). 원본 인물 탭은 input 때 바로 저장하므로 놓자마자 저장됨(사용자 선택 '인물도 바로 저장'), 되돌리기 가능.
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
@@ -121,7 +123,7 @@
 - **무엇:** SillyTavern(실리) 확장 **씬북(ST-SceneBook)** 에 기능을 더한 개조판 **씬북+**.
   - 원본: https://github.com/tincansimagine/ST-SceneBook (원작자 허락 받음, GitHub 개조판 제작까지 허락 받음)
   - 이 저장소: https://github.com/IY-0320/SceneBook-add · 작업 브랜치 `claude/scenebook-extension-features-jxvwlo`
-- **기반 버전:** 원본 0.6.31 (`upstream/main` = 96fe930). 씬북+ 버전 표기 `0.6.31-add.1.4.1`.
+- **기반 버전:** 원본 0.6.31 (`upstream/main` = 96fe930). 씬북+ 버전 표기 `0.6.31-add.1.4.2`.
 - **병합 원칙 (사용자 결정, 0.6.2 병합 때):** 원본 0.5.4가 씬북+ 기능 거의 전부를 원본 방식으로 넣었음. **겹치는 기능은 씬북+ 코드를 쓰고, 원본에서는 새 기능만 가져온다.**
   - 처음엔 원본 방식으로 바꾼 0.6.2-add.1을 올렸다가 사용자가 되돌리라고 해서 0.6.2-add.2로 다시 만듦. add.1을 설치했던 사람을 위해 `src/addon/migrate.mjs`가 원본 자리(`galleryHidden`, `analysisLength`)의 값을 씬북+ 자리로 되돌림.
   - 원본에서 가져온 새 기능: 만화 페이지·웹툰 컷(comic.mjs), 답변 후 보조 모델(planSource 'separate'), 다른 탭 생성(persistChat), 구도 순서·시점 교정(viewpoint.mjs), 프롬프트 순서(prompt-order.mjs), 지시문 정리, 최대 응답 길이 안내.
@@ -147,7 +149,7 @@
 | 파일 | 하는 일 |
 |---|---|
 | `host.mjs` | 원본 index.js의 함수(settings, saveSettings, scheduleRender, notice, KEY, safeImagePath)를 addon에서 쓰기 위한 연결점. `initialize()`에서 `connect()` |
-| `info.mjs` | 화면 이름 `씬북+`, 버전 `${CLIENT_VERSION}-add.1.4.1` |
+| `info.mjs` | 화면 이름 `씬북+`, 버전 `${CLIENT_VERSION}-add.1.4.2` |
 | `viewer.mjs` | 큰 그림 보기(원본 openViewer와 같은 모양으로 부름). 한 번 톡이면 `.ap2-plus-bare`로 정보·버튼 숨김. 예전엔 ui.mjs의 viewer를 고쳐 썼으나 원본이 viewer를 src/viewer.mjs로 옮겨서 addon으로 가져옴 |
 | `migrate.mjs` | 0.6.2-add.1이 원본 자리로 옮긴 갤러리 숨김·분석 답 길이를 씬북+ 자리로 되돌림 |
 | `auto-placement.mjs` | 문단 뒤(자동): `autoPosition`(인용문→문단번호→2-gram 유사도), AI 지시 규칙(`autoPlacementRule(format,inlineRule,config)`), 칸 형식이면 quote 줄 안내 `pageNote`, 번역 화면용 `anchorByOrder`(문단 수가 같을 때만) |
@@ -166,7 +168,7 @@
 | `tidy.mjs` | 화면 정리 CSS(갤러리 툴바 아이콘 줄·고르기 줄, 휴대폰 칩 한 줄)와 고른 칩으로 옆 스크롤(`initTidy`, `tidyGallery`) |
 | `select-sheet.mjs` | 휴대폰에서 씬북 창 선택 칸을 화면 가운데 씬북 선택창으로(`initSelectSheet`, `openSelectSheet`) |
 | `paragraphs.mjs` | 문단 나누기 보정: 짝 안 맞는 따옴표가 뒤 글 전체를 한 문단으로 묶지 않게(`quoteContinues`, `context.mjs` narrativeBlocks에서 부름) |
-| `menu-guard.mjs` | ⋯ 메뉴 지킴이: 떠 있을 때 뒤로가기(Escape)는 메뉴만 닫기, 배경 눌러 닫을 때 아래 요소가 눌리지 않게 |
+| `menu-guard.mjs` | ⋯ 메뉴 지킴이: 떠 있을 때 뒤로가기(Escape · 휴대폰 history 뒤로가기)는 메뉴만 닫기, 배경 눌러 닫을 때 아래 요소가 눌리지 않게 |
 | `cjk-wrap.mjs` | 말풍선 대사 줄 나누기: 일본어·중국어(가나·한자)는 글자 사이에서도 줄을 나눔(줄 첫머리 금지 문장부호·작은 가나는 앞 글자에 붙임). `lettering.mjs`의 words·wrap·ownBubble에서 부름([add]) |
 | `retouch-letters.mjs` | 손본 그림에도 말풍선 대사: `plusRememberRetouch`(손보기 창 열 때 원래 버전 기억), `plusRetouchLetters`(새 버전에 같은 자리 · 대사 · 효과음으로 다시 써넣고 pageScene 넘겨줌). |
 | `tate.mjs` | 일본어(가나가 든) 대사 세로쓰기: `plusTate`(세로로 쓸 대사인지), `plusFitV`(말풍선 안 세로 줄 맞춤, 오른쪽 줄부터, `breakCost` 점수로 말 중간에서 안 끊음), `plusDrawV`(돌리는 글자 · 문장부호 자리), `plusOwnV`(작은 말풍선이면 세로로 긴 새 타원). `lettering.mjs` letter() [add]에서 부름. |
@@ -199,6 +201,7 @@
 
 - **원본 코드는 한 줄에 여러 문장이 붙어 있음.** 줄 중간에 `// 주석`을 넣으면 뒤 코드가 주석이 됨 → 삽화가 빈 회색 칸으로 보였던 원인. 줄 중간엔 `/* */`만.
 - **원본 파일 일부는 CRLF 줄바꿈.** 수정할 때 줄바꿈을 보존할 것(`notes/test-kit/patch.py` 참고, `newline=''`로 읽고 쓰기).
+- **휴대폰 동작은 실제 신호로 흉내 낼 것:** 안드로이드 뒤로가기(가장자리 밀기)는 Escape 키가 아니라 history 뒤로가기(popstate). 휴대폰 브라우저는 popover를 우리 리스너보다 먼저 닫기도 함. 큰 창(원본 modal)은 touch/pointer/click/key 이벤트를 창 밖으로 막으므로 document 리스너는 capture로. (24차: 12차 수정이 Escape · 에뮬레이터로만 확인돼 실제 폰에서 안 고쳐져 있었음)
 - **번역 확장과 다시 그리기 무한 반복:** 삽화가 지워지면 다시 붙이는 MutationObserver를 넣었다가 번역 확장과 서로 다시 그려 삽화가 사라짐 → 기능 제거. 원본은 번역 채팅에서도 잘 보여 줌.
 - **실리는 휴대폰에서 `touchstart`로 열린 칸을 닫음.** 씬북 창(modal)이 mousedown만 막고 있어서 갤러리 그림을 닫으면 확장 칸도 닫혔음 → `ui.mjs` modal에서 touchstart도 막음. (원본 0.5.4부터 원본 modal에도 들어가 있어 지금은 원본 코드 그대로)
 - **테마가 아이콘(`<i>`)을 회색으로 칠하고, 방금 누른 칸의 outline을 지움.** 아이콘 색은 `!important`로, 선택 표시는 outline에 의존하지 않기.
@@ -291,7 +294,8 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-tidy2.cjs <폴더>` 확장 칸(휴대폰·PC): 메뉴 탭 한 줄·⛶·? 같은 줄 오른쪽·뒤쪽 탭 누르면 밀림, 갤러리 툴바, 그림 위치 칸 → 가운데 선택창(위아래·좌우 여백 같음)·저장, 프리셋 · 백업 맨 위 줄·⋯ 메뉴·전체 보기·새로 저장 창(가운데)·줄 ⋮ 삭제. 스크린샷 `*-drawer-*`·`*-center-sheet`·`*-backup*`·`*-save`. (설정을 바꾼 뒤 새로고침하려면 저장을 기다려야 함)
   - **테스트 실리 오염 주의**: `autopic2_output_rules`(직접 고친 출력 규칙)나 `analysisPrompt`가 남아 있으면 웹툰·컷 규칙이 안 붙어 `st-plus-features`의 웹툰 재생성이 single로 나옴(직접 고친 규칙은 그림 형식을 따라 바뀌지 않는 게 원래 동작). 실패하면 먼저 이 두 값을 지우고 다시 돌릴 것.
   - `st-manual-format.cjs [png]` 설정이 웹툰 컷(아래로 쌓기)일 때 수동 생성 창에서 삽화를 고르고 AI가 장면 쓰기 → 고른 문단 뒤에 들어가는지(일본어 답변). 끝나면 되돌림.
-  - `st-menu-guard.cjs [png폴더]` 프리셋 · 백업 ⋯ 메뉴: 뒤로가기(Escape) 뒤 확장 칸 그대로, 배경('수동 분석' 자리) 눌러 닫아도 안 펼쳐짐, 메뉴 항목은 눌림, ⋯ 두 번 누르면 닫힘.
+  - `st-reorder-modal.cjs [폴더]` 큰 창(마법봉)에서 탭 가볍게 탭 → 안 들어 올림 · 그 탭 열림, 꾹 끌어 놓기 → 순서 바뀜 · 드래그 풀림.
+  - `st-menu-guard.cjs [png폴더] [drawer|modal]` 프리셋 · 백업 ⋯ 메뉴(실제 폰 흉내: popstate 닫는 처리기 + goBack, 브라우저가 먼저 닫는 바깥 누름): 뒤로가기 뒤 메뉴만 닫히고 확장 칸/큰 창 그대로 · history 칸 안 남음 · 메뉴 없을 땐 평소처럼 닫힘, 배경('수동 분석' 자리) 눌러 닫아도 안 펼쳐짐, 메뉴 항목은 눌림, ⋯ 두 번 누르면 닫힘.
   - `st-preset-refresh.cjs [png폴더]` 시작 탭을 먼저 연 뒤 그림 설정에서 새로 저장 → 시작 탭 빠른 선택 · 프롬프트 탭 프리셋 칸 팝업에 새 프리셋이 있는지. 끝나면 프리셋 되돌림.
   - `st-preset-drift.cjs [png폴더]` 프리셋 적용 뒤 메인 프롬프트를 고치면 묻는 칸이 뜨는지, 반영 → 프리셋 값 바뀜 · 적용 중 다시 표시, 그대로 두기 → 프리셋 그대로 · 칸 사라짐, 그림 설정 탭 모델 바꿔도 뜸. 끝나면 되돌림.
   - `st-letter-cjk.cjs [출력.png]` 합성 그림(흰 타원 말풍선)에 `letter()`로 일본어·한국어 대사를 넣어 -0/-1/-2 png로 저장. 셋째는 아주 작은 말풍선. (18차부터 일본어는 세로쓰기로 들어감)
