@@ -50,6 +50,7 @@ import { retouchEditor } from './src/retouch.mjs';
 import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
 import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
+import { plusWatchRerender } from './src/addon/rerender-watch.mjs'; // [add] 씬북+ 답변 글이 새로 그려지면 그림 다시 넣기
 import { plusRememberRetouch, plusRetouchLetters } from './src/addon/retouch-letters.mjs'; // [add] 씬북+ 손본 그림에도 대사
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
@@ -1128,6 +1129,7 @@ function initialize() {
         wand.append(holder);
     }
     for(const name of ['CHARACTER_MESSAGE_RENDERED','MESSAGE_EDITED','MESSAGE_UPDATED','MESSAGE_SWIPED','MESSAGE_DELETED','CHAT_CHANGED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>{if(name==='CHAT_CHANGED'){automatic.reset();receivedCount=0;clearInjection();queue.cancelWaiting();setWorkflowStatus('');document.dispatchEvent(new Event('scenebook-context-changed'));}scheduleRender();});
+    plusWatchRerender(scheduleRender); // [add] 씬북+ 번역 버튼 등으로 답변 글이 새로 그려지면 그림 다시 넣기
     // The chat's response length lives in SillyTavern's own settings: show its advice anew when they change.
     for(const name of ['MAIN_API_CHANGED','OAI_PRESET_CHANGED_AFTER','CHATCOMPLETION_SOURCE_CHANGED','CONNECTION_PROFILE_LOADED','SETTINGS_UPDATED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>document.dispatchEvent(new Event('scenebook-workflow-status')));
     if(c.eventTypes.CHARACTER_RENAMED)c.eventSource.on(c.eventTypes.CHARACTER_RENAMED,(oldAvatar,newAvatar)=>{
