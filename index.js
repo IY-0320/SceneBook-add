@@ -50,6 +50,7 @@ import { retouchEditor } from './src/retouch.mjs';
 import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
 import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
+import { plusRememberRetouch, plusRetouchLetters } from './src/addon/retouch-letters.mjs'; // [add] 씬북+ 손본 그림에도 대사
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
 import { fixViewpoint } from './src/viewpoint.mjs';
 import { PAGE_FORMATS, pageFormat, pagesAllowed, readPage, compilePage, cutMode, withCuts, pageCells, pageLines } from './src/comic.mjs';
@@ -410,7 +411,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
+            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             if(inserted&&position===checked.length-1)notify(checked.length>1?`삽화 ${checked.length}장 생성 완료`:`삽화 생성 완료${label?` · ${label}`:''}`,{kind:'success'});
             }catch(e){if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
@@ -662,6 +663,7 @@ async function deleteImages(jobs){
 // Reference pictures are not sent with an edit.
 async function openRetouch(index,slot,job){
     if(!safeImagePath(job.url)||!job.config?.width)throw new Error('손볼 그림을 찾을 수 없습니다.');
+    plusRememberRetouch(job); /* [add] 씬북+ 손본 그림에도 대사 */
     const health=await checkHealth();
     if(!serverAtLeast(health.version,0,5,3))throw new Error(`그림 손보기에는 씬북 서버 플러그인 0.5.3 이상이 필요합니다(지금 ${health.version}). 서버 플러그인을 교체하고 SillyTavern을 재시작하세요.`);
     // The prompt exactly as it was sent; a picture from before 0.6.2 has it put together again.
