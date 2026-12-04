@@ -44,7 +44,10 @@ export function activeStyleIndex(){
 export function driftedPreset(){
     const name=readActiveStyle();if(!name||name===STYLE_NONE)return null;
     const now=host.settings(),index=(now.presets??[]).findIndex(p=>p.name===name);
-    return index>=0&&!matchesStyle(now.presets[index],now)?{preset:now.presets[index],index}:null;
+    if(index<0)return null;
+    const preset=now.presets[index],clear=preset.config?.transparent!==undefined&&!!preset.config.transparent!==!!now.transparent;
+    // 투명 배경은 '지금 적용 중인 프리셋' 판단(matchesStyle)에는 넣지 않고, 달라졌는지 묻는 데에만 씁니다.
+    return!matchesStyle(preset,now)||clear?{preset,index}:null;
 }
 // 이미 만든 그림을 다시 만들 때 쓰는 그림체: 씬북 창의 지금 그림체 설정(모델·Steps·메인 프롬프트·제외할 요소·그림체 등)을
 // 그 그림의 설정 위에 덮어씁니다. 크기·시드·장면은 그 그림 그대로입니다.
@@ -56,8 +59,11 @@ export function restyle(config){
         const look=now.look??'',own=typeof config.look==='string'?config.look:splitLook(config).look;
         return own===look?config:{...config,look};
     }
-    const next={...config,...Object.fromEntries(STYLE_KEYS.filter(k=>now[k]!==undefined).map(k=>[k,structuredClone(now[k])]))};
-    return STYLE_KEYS.every(k=>sameValue(next[k],config[k]))?config:next;
+    // 투명 배경도 지금 설정을 따릅니다(꺼 두면 투명 배경으로 그렸던 그림도 배경을 그려 다시 그림). V5가 아니면 끕니다.
+    const keys=[...STYLE_KEYS,'transparent'];
+    const next={...config,...Object.fromEntries(keys.filter(k=>now[k]!==undefined).map(k=>[k,structuredClone(now[k])]))};
+    if(MODELS[next.model]?.family!==5)next.transparent=false;
+    return keys.every(k=>k==='transparent'?!!next[k]===!!config[k]:sameValue(next[k],config[k]))?config:next;
 }
 export function applyStylePreset(index){
     const now=host.settings(),preset=now.presets?.[index];if(!preset)throw new Error('프리셋을 찾을 수 없습니다.');
@@ -107,7 +113,8 @@ export function quickPresetPicker({presets,config,fields,characters,isFinal,fiel
         if(index<0||!preset){extra={};set(fields.style,original.style);set(fields.negative,original.negative);set(fields.look,original.look);chosen='';return;}
         const model=MODELS[preset.config.model??config.model];
         if(model&&characters()>model.characters)throw new Error(`이 프리셋의 모델은 인물 ${model.characters}명까지 지원합니다.`);
-        extra=Object.fromEntries(STYLE_KEYS.filter(k=>!['style','negative','look'].includes(k)&&preset.config[k]!==undefined).map(k=>[k,structuredClone(preset.config[k])]));
+        extra=Object.fromEntries([...STYLE_KEYS,'transparent'].filter(k=>!['style','negative','look'].includes(k)&&preset.config[k]!==undefined).map(k=>[k,structuredClone(preset.config[k])]));
+        if(extra.transparent!==undefined&&MODELS[extra.model??config.model]?.family!==5)extra.transparent=false; /* 투명 배경은 V5에서만 */
         set(fields.style,preset.config.style??'');set(fields.negative,preset.config.negative??'');
         if(typeof preset.config.look==='string')set(fields.look,preset.config.look);
         chosen=String(index);
