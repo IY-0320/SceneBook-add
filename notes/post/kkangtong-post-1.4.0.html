@@ -67,6 +67,9 @@ body{background:#f4f4f5;}
 .sbp .sbp-list{list-style:none;display:grid;gap:7px;margin-top:8px;}
 .sbp .sbp-list li{position:relative;padding-left:15px;font-size:.92em;color:#3f3f46;color:#3f3f46 !important;}
 .sbp .sbp-list li::before{content:"";position:absolute;left:2px;top:.7em;width:5px;height:5px;border-radius:50%;background:#1d1d20;}
+/* 모양이 다른 사진 두 장을 같은 높이로 나란히 (폭은 사진 비율대로) */
+.sbp .sbp-row{display:flex;gap:12px;align-items:center;justify-content:center;max-width:520px;margin:0 auto;}
+.sbp .sbp-row .sbp-shot{min-width:0;}
 .sbp .sbp-feat{display:grid;gap:14px;}
 .sbp .sbp-fcard{border-radius:16px;background:#ffffff;border:1px solid #e4e4e7;padding:clamp(16px,4.4vw,22px);
   box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .3s ease,transform .3s ease;}
@@ -129,9 +132,11 @@ body{background:#f4f4f5;}
         </ul>
   </div>
   <div class="sbp-show sbp-reveal">
-    <div class="sbp-one">
-      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/tate.webp" width="600" height="1255" loading="lazy" alt="세로 웹툰의 말풍선에 일본어 대사가 세로로 쓰인 모습"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">세로 웹툰 · 일본어 세로쓰기</figcaption></figure>
+    <div class="sbp-row">
+      <figure class="sbp-shot" style="flex:418 1 0;"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/tate-1.webp" width="200" height="478" loading="lazy" alt="일본어 대사 세로쓰기 예시 1"></figure>
+      <figure class="sbp-shot" style="flex:1615 1 0;"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/tate-2.webp" width="714" height="442" loading="lazy" alt="일본어 대사 세로쓰기 예시 2"></figure>
     </div>
+    <p style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;font-size:.8em;text-align:center;margin-top:7px;">세로쓰기 예시</p>
   </div>
 
   <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">PRESET</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">프리셋에 반영하기</h2></div></div>
