@@ -57,11 +57,22 @@ function columns(inside){
     }
     return{cx,cy,top,bottom};
 }
+// 「ね。……」처럼 앞 글자에 붙은 말줄임표를 따로 떼어 둡니다(줄이 넘치면 「……」가 혼자 한 줄로 갈 수 있게).
+function splitDots(tokens){
+    return tokens.flatMap(token=>{
+        const glued=token.startsWith(NOSPACE),bare=glued?token.slice(1):token,at=bare.search(DOTS);
+        return at>0?[(glued?NOSPACE:'')+bare.slice(0,at),NOSPACE+bare.slice(at)]:[token];
+    });
+}
 // 끊는 자리의 어색한 정도: 띄어쓰기 · 문장부호 뒤 0, 히라가나 다음 한자 · 가타카나(말 덩어리 사이) 0.3,
 // 한자 · 가타카나 다음 히라가나(焼|いて) 3, 히라가나 사이(いってらっ|しゃい) 5, 작은 가나 뒤 6, 가타카나 · 한자 묶음 안 8
-function breakCost(prev,token){
+// 어미(から|ね。처럼 문장 끝 ね · よ 등)는 앞말과 한 세트라 떼지 않음 9. 「……」 앞은 줄이 넘칠 때 떨어져도 됨 0.5.
+const ENDING=/^[ねよなわぞさか][、。，．,.!?！？…‥〜～ー]*$/,DOTS=/[…‥・.]{2,}/;
+function breakCost(prev,token,last_){
     if(!token.startsWith(NOSPACE))return 0;
-    const last=[...prev].at(-1),first=[...token.slice(1)][0];
+    const bare=token.slice(1),last=[...prev].at(-1),first=[...bare][0];
+    if(DOTS.test(bare.slice(0,2)))return .5;
+    if(ENDING.test(bare)&&(last_||/[、。，．,.!?！？…‥〜～]/.test(bare))&&HIRA.test(last))return 9;
     if(BREAK_AFTER.test(last))return 0;
     if(SMALL.test(last))return 6; /* 待っ|て처럼 작은 가나 뒤 */
     if(HIRA.test(last))return KANJI.test(first)||KATA.test(first)?.3:HIRA.test(first)?5:2;
@@ -72,9 +83,9 @@ function breakCost(prev,token){
 // 말풍선에 들어가는 세로 줄들. 글자 크기와 끊는 자리의 어색함을 함께 따져 가장 나은 것을 고릅니다
 // (어색함 1점마다 글자 크기 6%만큼 손해로 셈). 오른쪽 줄이 첫 줄입니다.
 export function plusFitV(ctx,inside,text,font,largest,smallest){
-    const {cx,cy,top,bottom}=columns(inside),{w}=inside,tokens=plusWords(text),n=tokens.length;
+    const {cx,cy,top,bottom}=columns(inside),{w}=inside,tokens=splitDots(plusWords(text)),n=tokens.length;
     if(!n)return null;
-    const pen=tokens.map((token,j)=>j?breakCost(tokens[j-1],token):0);
+    const pen=tokens.map((token,j)=>j?breakCost(tokens[j-1],token,j===n-1):0);
     // unit[i][j]: i~j-1 조각을 한 줄로 이었을 때 글자 크기 1 기준 길이
     const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1);let line='';for(let j=i;j<n;j++){line=plusJoin(line,tokens[j]);row[j+1]=tall(line,1);}return row;});
     const text_=(i,j)=>tokens.slice(i,j).reduce(plusJoin,'');
