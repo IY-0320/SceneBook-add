@@ -96,6 +96,11 @@ body{background:#f4f4f5;}
 
 
 /* ───── 1.4.0 추가 본문: 펼치지 않아도 바로 읽는 기능 카드 ───── */
+.sbp .sbp-num{font-size:.72em;font-weight:700;letter-spacing:.14em;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-h3{font-size:1.08em;font-weight:800;margin:4px 0 8px;line-height:1.4;color:#1d1d20;color:#1d1d20 !important;}
+.sbp .sbp-list{list-style:none;display:grid;gap:7px;margin-top:8px;}
+.sbp .sbp-list li{position:relative;padding-left:15px;font-size:.92em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-list li::before{content:"";position:absolute;left:2px;top:.7em;width:5px;height:5px;border-radius:50%;background:#1d1d20;}
 .sbp .sbp-feat{display:grid;gap:14px;}
 .sbp .sbp-fcard{border-radius:16px;background:#ffffff;border:1px solid #e4e4e7;padding:clamp(16px,4.4vw,22px);
   box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .3s ease,transform .3s ease;}
@@ -125,13 +130,13 @@ body{background:#f4f4f5;}
   <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">TRANSLATE</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">한국어 번역본</h2></div><p class="sbp-headnote" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">추가 AI 호출 없음</p></div>
   <div class="sbp-feat">
     <div class="sbp-fcard sbp-reveal">
-      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">01</p>
+      <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">01</p>
       <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">한국어 번역본 생성하기</h3>
       <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">영어 · 일본어 · 중국어 등으로 된 말풍선 대사의 한국어 번역을 장면을 쓸 때 함께 만들어 둡니다. 그림에는 원래 대사가 들어갑니다.</p>
       <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림 설정</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">대사는 씬북이 써넣기</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">한국어 번역본 생성하기</span></div>
     </div>
     <div class="sbp-fcard sbp-reveal">
-      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">02</p>
+      <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">02</p>
       <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">원문 · 한국어 바꾸기</h3>
       <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">[원문] [한국어]를 누르면 대사 칸이 그 말로 바뀝니다. 칸에서 직접 고친 뒤 [적용]을 누르면 그림에 들어갑니다.</p>
       <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림의 더 보기</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">말풍선 · 효과음</span></div>
@@ -141,15 +146,11 @@ body{background:#f4f4f5;}
   <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">VERTICAL</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">일본어 세로쓰기</h2></div></div>
   <div class="sbp-fcard sbp-reveal">
     <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">씬북이 써넣는 일본어 대사는 일본 만화처럼 오른쪽 줄부터 세로로 씁니다. 한국어 · 영어 대사는 가로로 씁니다.</p>
-    <div style="margin-top:12px;">
-      <div>
-        <ul class="sbp-list">
+    <ul class="sbp-list" style="margin-top:12px;">
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">줄은 말 덩어리와 문장부호 단위로 나눕니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">문장 끝에 붙는 ね · よ 같은 말(종조사)은 앞말과 붙여 둡니다.</li>
           <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">말줄임표(……)가 길면 앞말과 떼어 다음 줄로 넘깁니다.</li>
         </ul>
-      </div>
-    </div>
   </div>
   <div class="sbp-show sbp-reveal">
     <div class="sbp-one">
