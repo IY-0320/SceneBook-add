@@ -23,40 +23,6 @@ body{background:#f4f4f5;}
   .sbp .sbp-reveal{animation:sbpRise linear both;animation-timeline:view();animation-range:entry 0% entry 35%;}
 }
 
-/* ───── 히어로: 씬북 큰 그림 화면처럼 어두운 판 + 유리 ───── */
-.sbp .sbp-hero{position:relative;border-radius:22px;padding:clamp(24px,6.5vw,42px) clamp(16px,5vw,34px);
-  background:#0f0f11;clip-path:inset(0 round 22px);isolation:isolate;
-  box-shadow:0 18px 40px -20px rgba(0,0,0,.45);}
-.sbp .sbp-blob{position:absolute;border-radius:50%;filter:blur(40px);z-index:-1;}
-/* 색 방울은 상자 안쪽에만 두고 안쪽으로만 움직입니다. (사이트가 overflow:hidden을 풀어도 화면이 옆으로 밀리지 않게) */
-.sbp .sbp-blob.a{width:min(220px,55%);aspect-ratio:1;background:#ffffff;opacity:.16;top:0;right:0;animation:sbpFloatA 10s ease-in-out infinite;}
-.sbp .sbp-blob.b{width:min(180px,48%);aspect-ratio:1;background:#9a9aa6;opacity:.22;bottom:0;left:0;animation:sbpFloatB 12s ease-in-out infinite;}
-.sbp .sbp-blob.c{width:min(120px,30%);aspect-ratio:1;background:#ffffff;opacity:.08;top:40%;left:42%;animation:sbpFloatA 14s ease-in-out infinite;}
-@keyframes sbpFloatA{0%,100%{transform:translate(0,0);}50%{transform:translate(-20px,16px);}}
-@keyframes sbpFloatB{0%,100%{transform:translate(0,0);}50%{transform:translate(20px,-16px);}}
-
-.sbp .sbp-glass{position:relative;border-radius:16px;padding:clamp(18px,5vw,28px);
-  background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));
-  border:1px solid rgba(255,255,255,.14);
-  backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.18);}
-.sbp .sbp-glass::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.10) 46%,transparent 60%);
-  background-size:250% 100%;animation:sbpShine 8s ease-in-out infinite;}
-@keyframes sbpShine{0%,60%{background-position:120% 0;}100%{background-position:-120% 0;}}
-
-.sbp .sbp-hero, .sbp .sbp-hero *{color:#f4f4f5;color:#f4f4f5 !important;}
-.sbp .sbp-hero .sbp-eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:.74em;font-weight:600;letter-spacing:.12em;
-  padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#c9c9cf;color:#c9c9cf !important;}
-.sbp .sbp-dot{width:6px;height:6px;border-radius:50%;background:#4caf7a;animation:sbpPulse 2.4s infinite;}
-@keyframes sbpPulse{0%{box-shadow:0 0 0 0 rgba(76,175,122,.55);}100%{box-shadow:0 0 0 9px rgba(76,175,122,0);}}
-.sbp .sbp-hero .sbp-title{font-size:clamp(30px,9vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:14px 0 8px;color:#ffffff;color:#ffffff !important;}
-.sbp .sbp-hero .sbp-title b{color:#9a9aa6;color:#9a9aa6 !important;}
-.sbp .sbp-hero .sbp-lead{font-size:clamp(14px,3.8vw,16px);color:#c9c9cf;color:#c9c9cf !important;margin-bottom:18px;}
-.sbp .sbp-chips{display:flex;flex-wrap:wrap;gap:7px;}
-.sbp .sbp-hero .sbp-chip{font-size:.78em;font-weight:500;padding:5px 11px;border-radius:8px;background:rgba(255,255,255,.08);
-  border:1px solid rgba(255,255,255,.12);color:#e4e4e7;color:#e4e4e7 !important;}
-
 /* ───── 섹션 머리 ───── */
 .sbp .sbp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:42px 2px 14px;flex-wrap:wrap;}
 .sbp .sbp-kicker{font-size:.72em;font-weight:700;letter-spacing:.18em;color:#8e8e96;color:#8e8e96 !important;}
@@ -117,17 +83,7 @@ body{background:#f4f4f5;}
 
 <div class="sbp">
 
-  <section class="sbp-hero">
-    <span class="sbp-blob a"></span><span class="sbp-blob b"></span>
-    <div class="sbp-glass">
-      <span class="sbp-eyebrow" style="color:#c9c9cf;color:#c9c9cf !important;-webkit-text-fill-color:#c9c9cf !important;"><span class="sbp-dot"></span>UPDATE · 1.4.0</span>
-      <h1 class="sbp-title" style="color:#ffffff;color:#ffffff !important;-webkit-text-fill-color:#ffffff !important;">말풍선 대사, <b style="color:#9a9aa6;color:#9a9aa6 !important;-webkit-text-fill-color:#9a9aa6 !important;">한국어로도</b></h1>
-      <p class="sbp-lead" style="color:#c9c9cf;color:#c9c9cf !important;-webkit-text-fill-color:#c9c9cf !important;">다른 나라 말로 된 대사의 한국어 번역본을 함께 만들고, 일본어 대사는 일본 만화처럼 세로로 씁니다.</p>
-      <div class="sbp-chips"><span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">한국어 번역본</span><span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">원문 · 한국어 바꾸기</span><span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">일본어 세로쓰기</span><span class="sbp-chip" style="color:#e4e4e7;color:#e4e4e7 !important;-webkit-text-fill-color:#e4e4e7 !important;">프리셋에 반영하기</span></div>
-    </div>
-  </section>
-
-  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">TRANSLATE</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">한국어 번역본</h2></div><p class="sbp-headnote" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">추가 AI 호출 없음</p></div>
+  <div class="sbp-head sbp-reveal" style="margin-top:8px;"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">TRANSLATE</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">한국어 번역본</h2></div><p class="sbp-headnote" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">추가 AI 호출 없음</p></div>
   <div class="sbp-feat">
     <div class="sbp-fcard sbp-reveal">
       <p class="sbp-num" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">01</p>
