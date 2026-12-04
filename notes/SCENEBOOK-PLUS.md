@@ -93,6 +93,7 @@
   - **12-03 11차(사용자: 문단 뒤(자동) + 수동 생성 AI가 장면 쓰기 + 삽화를 골랐는데 계속 맨 끝, 창을 열면 웹툰 쪽이 골라져 있음)**: 원인 = 원본 `manualGenerate`(index.js)가 창에서 고른 형식을 `target.config`에만 넣고, 그리기 직전 `target.config=config`로 **창을 열 때의 설정(웹툰 컷)** 으로 되돌림. 웹툰 컷은 배치가 컷 배치를 따르므로(아래로 쌓기=`placement:'end'`) 삽화가 답변 아래로 감. → 형식을 바꿀 때 `config=target.config=...`로 함께 바꿈([add] 한 줄). 창의 형식 칸 처음 값은 그림 설정의 그림 형식을 그대로 보여 줌(씬북+가 설정을 바꾸는 곳은 없음). `st-manual-format.cjs`(V5, 설정 웹툰 컷·아래로 쌓기 → 창에서 삽화 → 4번째 문단 뒤)로 재현·확인.
   - **12-04 12차(사용자: ⋯ 메뉴(아래에서 올라오는 창)에서 뒤로가기 → 확장 칸까지 닫혀 채팅으로 감, 배경을 눌러 닫으면 아래 구역이 펼쳐짐)**: 원인 = ⋯ 메뉴(`actionMenu`, popover)는 확장 칸 안에 있어서 휴대폰 뒤로가기(Escape)가 메뉴를 닫은 뒤 SillyTavern Escape 처리(RossAscends-mods: 열린 drawer 닫기)까지 감. popover는 바깥을 누르는 순간 닫히지만 이어지는 click은 아래 요소로 감. → `src/addon/menu-guard.mjs`: 메뉴가 떠 있을 때 Escape는 메뉴만 닫고 멈춤, 메뉴 밖 누름의 click은 삼킴(⋯ 버튼 다시 눌러 닫기도 닫히기만). `st-menu-guard.cjs`로 재현·확인. 
   - **12-04 13차(사용자: 그림체를 프리셋으로 저장해도 시작 탭 '프리셋 빠른 선택'에 바로 안 뜸, 27개 그대로)**: 원인 = `studio.mjs` 탭 페이지는 `signature(id)`가 바뀔 때만 다시 만드는데 `home`은 signature가 `''`라 처음 목록을 계속 씀. 프롬프트 탭 맨 위 프리셋 칸도 signature에 프리셋 이름이 없어 같음. → `preset-picker.mjs` `presetSignature(api)`(프리셋 이름들+적용 중), signature에 home 추가 · 프리셋 이름 조건을 image+prompt로, 설정 바뀜 감시에서 `revisit('home')`([add] 줄들). `st-preset-refresh.cjs`로 재현(3개 그대로 → 4개).
+  - **12-04 14차(사용자: 메인 프롬프트 마지막 문단을 지우고 저장했는데, 연필에서 그 그림체 프리셋을 골라 재생성하면 지운 프롬프트가 되살아남. 그냥 재생성은 괜찮음)**: 원인 = 프리셋은 저장할 때의 값을 그대로 가짐(원본도 같은 방식: 고치면 적용 중만 풀리고 '기존 프리셋에 덮어쓰기'로 바꿈). 연필의 그림체 프리셋 칸은 프리셋의 예전 프롬프트로 그리고, `pinQuickStyle`이 그 프리셋을 지금 설정에도 다시 적용. 사용자 선택 = **묻고 반영**. → `src/addon/preset-drift.mjs` `presetDriftBar`: 프롬프트 탭 · 그림 설정 탭 '저장됨' 아래에 "적용 중이던 프리셋 “이름”과 달라졌습니다 [프리셋에 반영] [그대로 두기]". 반영 = 그 프리셋을 지금 설정으로 덮어씀(이름 그대로), 그대로 두기 = 적용 중 기록(`autopic2_active_style`)만 비움. 판단은 `style-presets.mjs` `driftedPreset()`(기록된 이름의 프리셋이 `matchesStyle`과 다르면). 탭 페이지는 화면 밖에서 먼저 만들어지므로 한 번 화면에 붙은 뒤 빠졌을 때만 듣기 멈춤(처음엔 isConnected로 바로 멈춰 안 뜨던 실수). `st-preset-drift.cjs`로 확인.
   - 탭: `extensionSettings.autopic2_tab_order=[page id…]`, 확장 칸·큰 창 `.ap2-nav`가 생기면 바로 적용(모르는/빠진 id는 원래 순서로 뒤에).
   - 인물: 원본 `characters-ui.mjs`에 `[add]` 한 줄 `list._plusMove(from,to)`(remember → splice → `render(true)`). 원본 인물 탭은 input 때 바로 저장하므로 놓자마자 저장됨(사용자 선택 '인물도 바로 저장'), 되돌리기 가능.
 - **깡통 업데이트 노트**: 원본 업데이트로 바뀐 기능은 적지 않음. 원본을 합쳐 앞부분 번호만 바뀌면 최신 버전 이름만 바꿈(사용자가 0.6.2-add.1.2.0 → 0.6.3-add.1.2.0으로 이름만 바꿔 올림. 0.6.5 때도 `updates-src.html`의 최신 이름만 0.6.5-add.1.2.0으로 바꿔 줌 — 사용자가 깡통에서도 이름만 바꾸면 됨).
@@ -151,6 +152,7 @@
 | `select-sheet.mjs` | 휴대폰에서 씬북 창 선택 칸을 화면 가운데 씬북 선택창으로(`initSelectSheet`, `openSelectSheet`) |
 | `paragraphs.mjs` | 문단 나누기 보정: 짝 안 맞는 따옴표가 뒤 글 전체를 한 문단으로 묶지 않게(`quoteContinues`, `context.mjs` narrativeBlocks에서 부름) |
 | `menu-guard.mjs` | ⋯ 메뉴 지킴이: 떠 있을 때 뒤로가기(Escape)는 메뉴만 닫기, 배경 눌러 닫을 때 아래 요소가 눌리지 않게 |
+| `preset-drift.mjs` | 적용 중이던 프리셋과 그림체 설정이 달라지면 '저장됨' 아래에서 묻고 반영(프리셋에 반영 · 그대로 두기) |
 | `reorder.mjs` | 꾹 눌러 드래그로 메뉴 탭·인물 카드 순서 바꾸기(`initReorder`, 키 `autopic2_tab_order`) |
 | `fold-sections.mjs` | 굵은 제목 구역 접기 · 지금 값 요약 · 펼친 것 기억(`initFoldSections`, 키 `autopic2_folds`) |
 | `prompt-presets.mjs` | 저장한 지시문(지시문 편집 창 탭마다) · 지시문 세트(프롬프트 탭 'AI 지시문 · 프롬프트 공유' 칸) |
@@ -271,6 +273,7 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - `st-manual-format.cjs [png]` 설정이 웹툰 컷(아래로 쌓기)일 때 수동 생성 창에서 삽화를 고르고 AI가 장면 쓰기 → 고른 문단 뒤에 들어가는지(일본어 답변). 끝나면 되돌림.
   - `st-menu-guard.cjs [png폴더]` 프리셋 · 백업 ⋯ 메뉴: 뒤로가기(Escape) 뒤 확장 칸 그대로, 배경('수동 분석' 자리) 눌러 닫아도 안 펼쳐짐, 메뉴 항목은 눌림, ⋯ 두 번 누르면 닫힘.
   - `st-preset-refresh.cjs [png폴더]` 시작 탭을 먼저 연 뒤 그림 설정에서 새로 저장 → 시작 탭 빠른 선택 · 프롬프트 탭 프리셋 칸 팝업에 새 프리셋이 있는지. 끝나면 프리셋 되돌림.
+  - `st-preset-drift.cjs [png폴더]` 프리셋 적용 뒤 메인 프롬프트를 고치면 묻는 칸이 뜨는지, 반영 → 프리셋 값 바뀜 · 적용 중 다시 표시, 그대로 두기 → 프리셋 그대로 · 칸 사라짐, 그림 설정 탭 모델 바꿔도 뜸. 끝나면 되돌림.
   - `st-quote.cjs [png]` 따옴표 짝 안 맞는 답변(“…" / "…” / 짝 맞음)에서 문단 뒤(자동) 수동 생성 그림이 3번째 문단 뒤에 들어가는지. 끝나면 첫 메시지·설정 되돌림.
   - `st-reorder.cjs <폴더>` 꾹 눌러 순서(휴대폰, CDP 진짜 터치): 짧게 밀기=스크롤만, 갤러리 탭 맨 앞으로 · 탭 안 열림 · 새로고침/큰 창 같음, 인물 3번째 맨 위로 · 바로 저장 · 되돌리기. 끝나면 인물 목록·탭 순서 되돌림.
   - `st-fold.cjs <폴더>` 구역 접기(휴대폰): 처음 모두 접힘·요약, 자동 삽화 펼침, 그림체 바꾸면 요약, 새로고침 뒤 유지, 큰 창도 같음, 끝나면 `{all:true}`.

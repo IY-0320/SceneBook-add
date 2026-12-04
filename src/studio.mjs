@@ -18,6 +18,7 @@ import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
 import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { presetDriftBar } from './addon/preset-drift.mjs'; // [add] 씬북+ 적용 중이던 프리셋과 달라지면 묻고 반영
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
 const PAGES=[
@@ -259,7 +260,7 @@ function promptPage(page,{api,open}){
     advanced.append(el('p','ap2-muted','대화 AI에게 삽화 지시를 쓰게 하는 지시문과 수동 분석 지시문을 고치거나, 프롬프트를 파일로 주고받습니다.'),
         button('지시문 편집 · 공유',()=>promptEditor({...api.settings(),...readFields(fields)},value=>{api.saveSettings({...api.settings(),...value});return open('prompt',true);},{initial:'injection'}),false,'fa-pen'));
     promptSetSection(advanced,{api,open}); /* [add] 씬북+ 지시문 세트 */
-    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));
+    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));presetDriftBar(page,{open,tab:'prompt'}); /* [add] 씬북+ 프리셋과 달라지면 묻고 반영 */
 }
 // [add] '프리셋 · 백업'을 펼쳐 두었는지 (탭을 다시 그려도 유지)
 let presetsOpen=false;
@@ -349,7 +350,7 @@ function imagePage(page,{api,open}){
     // [add] 분석 답 길이: 자동 / 직접 정하기 (씬북+ 방식, 씬북 설정과 따로 저장)
     analysis.append(analysisLengthField({field,notice}));
     analysis.append(button('마지막 답변 분석',()=>api.analyze(),false,'fa-wand-magic-sparkles'));
-    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));
+    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));presetDriftBar(page,{open,tab:'image'}); /* [add] 씬북+ 프리셋과 달라지면 묻고 반영 */
     const presets=foldout(page,'프리셋 · 백업',presetsOpen);
     // [add] 적용·삭제로 탭을 다시 그려도 펼친 상태를 유지합니다.
     presets.parentElement.addEventListener('toggle',event=>{presetsOpen=event.target.open;});

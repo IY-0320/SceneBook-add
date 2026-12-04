@@ -40,6 +40,12 @@ export function activeStyleIndex(){
     if(name){const i=list.findIndex(p=>p.name===name&&matchesStyle(p,now));if(i>=0)return i;}
     return list.findIndex(p=>matchesStyle(p,now));
 }
+// 적용해 둔 프리셋이 있는데 그 뒤 그림체 설정(메인 프롬프트 · UC · 그림체 · 모델)을 고쳐 프리셋과 달라졌으면 {preset,index}
+export function driftedPreset(){
+    const name=readActiveStyle();if(!name||name===STYLE_NONE)return null;
+    const now=host.settings(),index=(now.presets??[]).findIndex(p=>p.name===name);
+    return index>=0&&!matchesStyle(now.presets[index],now)?{preset:now.presets[index],index}:null;
+}
 // 이미 만든 그림을 다시 만들 때 쓰는 그림체: 씬북 창의 지금 그림체 설정(모델·Steps·메인 프롬프트·제외할 요소·그림체 등)을
 // 그 그림의 설정 위에 덮어씁니다. 크기·시드·장면은 그 그림 그대로입니다.
 // 프리셋 빠른 선택에서 '사용 안 함'을 고른 경우만 그 그림의 원래 그림체로 그리되, 그림체(look) 칸은 지금 설정을 따릅니다.
