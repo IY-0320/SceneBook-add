@@ -48,6 +48,9 @@ function plain(scene){
     return copy;
 }
 
+// 형식을 바꿔 다시 쓰는 것은 이 장면 하나뿐입니다. 웹툰 컷 지시는 '답변 전체를 1~최대 장 수의 띠로, 장면 수에 대한 앞 지시는 무시'라서
+// 최대 장 수가 2 이상이면 AI가 여러 장을 써 와 '수정 중 장면 수가 바뀌었습니다'로 멈췄습니다. 그래서 최대 장 수를 1로 보내고 한 줄 덧붙입니다.
+const ONE_SCENE='Rewrite only this one scene in the new format, as exactly one picture (one strip or page); do not cover the rest of the reply.';
 // 다시 그릴 장면과, 그릴 설정에 더할 값.
 // job: 원래 그림, scene: 그릴 장면(재생성은 원래 장면, 연필은 고친 장면), want: 원하는 형식,
 // target: capture() 결과, render: 그릴 설정, analyze: 원본 analyze, notice: 알림
@@ -68,9 +71,9 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
         const base=plain(scene);
         // 칸마다 인물이 들어 있던 장면: 칸을 빼면 인물이 사라지므로 AI가 삽화 한 장으로 다시 씁니다.
         if(scene?.page?.panels?.length&&!base.finalPrompt){
-            target.config=withCuts({...target.config,model:render.model,pageFormat:'single'});
+            target.config=withCuts({...target.config,model:render.model,pageFormat:'single',maxScenes:1});
             notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔, AI가 이 장면을 한 장 그림으로 다시 씁니다.`);
-            const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],'','all',false);
+            const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],ONE_SCENE,'all',false);
             if(!scenes?.length)throw new Error('AI가 삽화 장면을 쓰지 못했습니다.');
             return{scenes:scenes.slice(0,1),config:size};
         }
@@ -81,9 +84,9 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     const base=plain(scene);
     if(base.finalPrompt)throw new Error('최종 프롬프트를 직접 고쳐 만든 그림은 형식을 바꿀 수 없습니다. 장면 편집에서 새로 그려 주세요.');
     // 삽화 → 만화·웹툰: 이 장면 하나를 새 형식으로 다시 씁니다.
-    target.config=withCuts({...target.config,model:render.model,pageFormat:want}); /* 그릴 모델 기준으로 칸을 씁니다 */
+    target.config=withCuts({...target.config,model:render.model,pageFormat:want,maxScenes:1}); /* 그릴 모델 기준으로 칸을 씁니다 · 한 장면만(ONE_SCENE) */
     notice?.(`그림 형식을 ${formatLabel(want)}(으)로 바꿔, AI가 이 장면을 새 형식으로 다시 씁니다.`);
-    const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],'','all',false);
+    const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],ONE_SCENE,'all',false);
     if(!scenes?.length)throw new Error('AI가 새 형식의 장면을 쓰지 못했습니다.');
     return{scenes:scenes.slice(0,1),config:{}};
 }
