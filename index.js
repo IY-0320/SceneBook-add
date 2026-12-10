@@ -36,7 +36,7 @@ import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from 
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
-import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
+import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel, plusLanding } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
 import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden, hideEverywhere } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
 export { reloadAfterUpdate as onSceneBookUpdate } from './src/addon/update-reload.mjs';
@@ -412,7 +412,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
+            const job=await request('generate',{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})});arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(photo)job.photo=photo;plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             if(inserted&&position===checked.length-1)notify(checked.length>1?`삽화 ${checked.length}장 생성 완료`:`삽화 생성 완료${label?` · ${label}`:''}`,{kind:'success'});
             }catch(e){if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
@@ -718,7 +718,7 @@ function openQuickEdit(index,slot,plusFrom=null,plusPicked='') { /* [add] plusFr
     // The picture's own prompts, with its look taken back out so it is shown and applied once.
     const styled=restyle(job.config); /* [add] 씬북+: 적용 중인(직접 고른) 프리셋 그림체로 고칩니다 */
     quickEdit({scene:plusSource.plainScene??plusSource.scene,page:plusSource.pageScene,config:editableConfig(styled),plusPresets:settings().presets??[],plusJob:slot.photo?null:job,seed:job.seed,imageUrl:plusSource.url, /* [add] plusSource */
-        plusFormatPick:{initial:plusPicked,onPick:format=>{const older=latestOf(slot,format)??(jobFormat(job)===format?job:null);if(!older||older===plusSource)return false;openQuickEdit(index,slot,older===job?null:older,older===job?'':format);if(older!==job)notice(`예전 ${formatLabel(format)} 지시를 불러왔습니다. 확인하고 다시 그리세요.`);return true;}}, /* [add] 씬북+ 형식을 바꾸면 그 자리의 예전 지시 불러오기 */
+        plusFormatPick:{initial:plusPicked,onPick:format=>{const older=latestOf(slot,format,null,job)??(jobFormat(job)===format?job:null);if(!older||older===plusSource)return false;openQuickEdit(index,slot,older===job?null:older,older===job?'':format);if(older!==job)notice(`예전 ${formatLabel(format)} 지시를 불러왔습니다. 확인하고 다시 그리세요.`);return true;}}, /* [add] 씬북+ 형식을 바꾸면 그 자리의 예전 지시 불러오기 */
         onRewrite:async(scene,request)=>{check();return(await analyze(target,[{...scene,after:Math.min(scene.after,target.snapshot.blocks.length)}],request,'all',false))[0];},
         onGenerate:(scene,{size,keepSeed,saveDefault,pin,plusFormat,...edits})=>{
             check();

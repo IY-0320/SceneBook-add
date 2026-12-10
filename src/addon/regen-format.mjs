@@ -23,9 +23,22 @@ export function wantedFormat(config){
 }
 // 그 그림을 그린 장면(연필 창에 채우는 것과 같은 것)
 export const sceneOf=job=>job?.pageScene??job?.plainScene??job?.scene;
-// 같은 자리 버전 중 그 형식으로 그린 가장 최근 그림 (except는 빼고)
-export function latestOf(slot,format,except=null){
-    return[...(slot?.versions??[])].reverse().find(v=>v!==except&&v?.id!==except?.id&&jobFormat(v)===format&&sceneOf(v))??null;
+// 그림 묶음: 형식을 바꾸거나 다시 그려 만든 그림은 '처음 그림' id를 plusFrom에 남깁니다(그림이 도착할 때 plusLanding).
+// 묶음이 같아야 같은 장면입니다. 한 자리에 장면이 다른 그림이 섞여 있어도(예: 잘못 그려진 웹툰) 그 지시를 불러오지 않습니다.
+// plusFrom이 없는 예전 그림은 자기 자신만의 묶음입니다.
+export const familyOf=job=>job?.plusFrom||job?.id||'';
+// 같은 자리 버전 중 그 형식으로 그린 가장 최근 그림 (except는 빼고, of와 같은 묶음만)
+export function latestOf(slot,format,except=null,of=except){
+    const family=of?familyOf(of):'';
+    return[...(slot?.versions??[])].reverse().find(v=>v!==except&&v?.id!==except?.id&&jobFormat(v)===format&&sceneOf(v)&&(!family||familyOf(v)===family))??null;
+}
+// 이 자리에 다음에 도착할 그림이 어느 묶음인지 (자리 id → 처음 그림 id)
+const pending=new Map();
+// 원본 enqueue에서 그림이 자리에 붙기 직전에 부릅니다.
+export function plusLanding(job,slotId){
+    if(!slotId||!pending.has(slotId))return;
+    const family=pending.get(slotId);pending.delete(slotId);
+    if(family&&family!==job.id)job.plusFrom=family;
 }
 // 장면이 이미 그 형식인지: 삽화는 칸이 없고, 만화·웹툰은 칸이 있고 종류가 같음 (웹툰 컷은 세로 웹툰 칸)
 function fits(scene,want){
@@ -48,14 +61,26 @@ function plain(scene){
     return copy;
 }
 
-// 형식을 바꿔 다시 쓰는 것은 이 장면 하나뿐입니다. 웹툰 컷 지시는 '답변 전체를 1~최대 장 수의 띠로, 장면 수에 대한 앞 지시는 무시'라서
-// 최대 장 수가 2 이상이면 AI가 여러 장을 써 와 '수정 중 장면 수가 바뀌었습니다'로 멈췄습니다. 그래서 최대 장 수를 1로 보내고 한 줄 덧붙입니다.
-const ONE_SCENE='Rewrite only this one scene in the new format, as exactly one picture (one strip or page); do not cover the rest of the reply.';
+// 형식을 바꿔 다시 쓰는 것은 이 장면 하나뿐입니다.
+// - 웹툰 컷 지시는 '답변 전체를 1~최대 장 수의 띠로, 장면 수에 대한 앞 지시는 무시'라서 최대 장 수가 2 이상이면
+//   AI가 여러 장을 써 와 '수정 중 장면 수가 바뀌었습니다'로 멈췄습니다(27차) → 최대 장 수를 1로 보냅니다.
+// - 1장이어도 웹툰 컷 · 배치 규칙('답변을 처음부터 이야기 순서대로')을 따라 답변 앞부분(다른 그림의 장면)을 그렸습니다(28차)
+//   → 지시 맨 끝(원본 수정 규칙 바로 뒤)에 '이 그림의 문단 순간만'을 붙입니다. (src/prompts.mjs [add])
+export function plusFocusRule(config){
+    const f=config?.plusFocus;if(!f)return'';
+    const quote=f.excerpt?` ("${f.excerpt}")`:'';
+    return `FORMAT CHANGE OF ONE PICTURE: rewrite only the scene given in existing, the moment after TARGET block ${f.after}${quote}, in the new format. Keep its moment, people and action; do not draw the start of the reply or any other block. The episode, strip, page and placement rules above only decide the panels inside this one picture.`;
+}
+function focus(target,after){
+    const block=target.snapshot.blocks.find(b=>b.index===after)??target.snapshot.blocks.at(-1);
+    return{after:block?.index??after,excerpt:String(block?.content??'').replace(/\s+/g,' ').trim().slice(0,200)};
+}
 // 다시 그릴 장면과, 그릴 설정에 더할 값.
 // job: 원래 그림, scene: 그릴 장면(재생성은 원래 장면, 연필은 고친 장면), want: 원하는 형식,
 // target: capture() 결과, render: 그릴 설정, analyze: 원본 analyze, notice: 알림
 export async function formatScenes({job,scene,want,target,render,analyze,notice,settings,slot=null}){
     const have=jobFormat(job);
+    if(slot?.id)pending.set(slot.id,familyOf(job)); /* 이번에 그릴 그림은 이 그림과 같은 묶음 */
     // 같은 형식: 그대로. 웹툰 컷은 장면에 컷 표시가 없어(그림에만 있음) 붙여 줍니다. 안 붙이면 세로 웹툰으로 바뀌었습니다.
     if(!want||want===have)return{scenes:[have==='cuts'?{...scene,cut:true}:scene],config:{}};
     // 웹툰 세로 띠 크기는 보통 삽화 크기로 돌려놓습니다.
@@ -64,16 +89,17 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     // 이미 그 형식의 장면이면(연필 창에 예전 지시를 불러온 경우) AI 없이 그대로 그립니다.
     if(fits(scene,want))return{scenes:[asFormat(scene,want)],config:size};
     // 같은 자리에 그 형식으로 그린 예전 그림이 있으면 그 지시를 다시 씁니다. (AI 요청 없음)
-    const older=latestOf(slot,want,job);
+    const older=latestOf(slot,want,job,job);
     if(older){notice?.(`예전 ${formatLabel(want)} 지시로 다시 그립니다.`);return{scenes:[asFormat(sceneOf(older),want)],config:size};}
     // 만화·웹툰 → 삽화: 저장해 둔 보통 장면이 있으면 그것, 없으면 칸 정보만 뺀 장면
     if(want==='single'){
         const base=plain(scene);
         // 칸마다 인물이 들어 있던 장면: 칸을 빼면 인물이 사라지므로 AI가 삽화 한 장으로 다시 씁니다.
         if(scene?.page?.panels?.length&&!base.finalPrompt){
-            target.config=withCuts({...target.config,model:render.model,pageFormat:'single',maxScenes:1});
+            const after=Math.min(base.after??0,target.snapshot.blocks.length);
+            target.config=withCuts({...target.config,model:render.model,pageFormat:'single',maxScenes:1,plusFocus:focus(target,after)});
             notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔, AI가 이 장면을 한 장 그림으로 다시 씁니다.`);
-            const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],ONE_SCENE,'all',false);
+            const scenes=await analyze(target,[{...base,after}],'','all',false);
             if(!scenes?.length)throw new Error('AI가 삽화 장면을 쓰지 못했습니다.');
             return{scenes:scenes.slice(0,1),config:size};
         }
@@ -84,9 +110,10 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     const base=plain(scene);
     if(base.finalPrompt)throw new Error('최종 프롬프트를 직접 고쳐 만든 그림은 형식을 바꿀 수 없습니다. 장면 편집에서 새로 그려 주세요.');
     // 삽화 → 만화·웹툰: 이 장면 하나를 새 형식으로 다시 씁니다.
-    target.config=withCuts({...target.config,model:render.model,pageFormat:want,maxScenes:1}); /* 그릴 모델 기준으로 칸을 씁니다 · 한 장면만(ONE_SCENE) */
+    const after=Math.min(base.after??0,target.snapshot.blocks.length);
+    target.config=withCuts({...target.config,model:render.model,pageFormat:want,maxScenes:1,plusFocus:focus(target,after)}); /* 그릴 모델 기준으로 칸을 씁니다 · 이 그림 한 장면만 */
     notice?.(`그림 형식을 ${formatLabel(want)}(으)로 바꿔, AI가 이 장면을 새 형식으로 다시 씁니다.`);
-    const scenes=await analyze(target,[{...base,after:Math.min(base.after??0,target.snapshot.blocks.length)}],ONE_SCENE,'all',false);
+    const scenes=await analyze(target,[{...base,after}],'','all',false);
     if(!scenes?.length)throw new Error('AI가 새 형식의 장면을 쓰지 못했습니다.');
     return{scenes:scenes.slice(0,1),config:{}};
 }

@@ -16,7 +16,7 @@ const fmt=process.argv[2]||'cuts',out=process.argv[3]||'.';
    const orig=SillyTavern.getContext.bind(SillyTavern);window.asked=[];
    SillyTavern.getContext=()=>{const c=orig();c.generateRaw=async({prompt})=>{const t=JSON.stringify(prompt);
      const range=t.match(/between 1 and (\d)/),many=range?Math.min(2,Number(range[1])):1; /* 실제 AI처럼: 웹툰 컷 지시가 허락하는 만큼 */
-     window.asked.push({many,oneLine:/Rewrite only this one scene/.test(t),range:range?.[0]??''});
+     window.asked.push({many,focus:/FORMAT CHANGE OF ONE PICTURE/.test(t),range:range?.[0]??''});
      const strip=i=>({camera:'from side',size:'portrait',prompt:`kitchen, strip ${i}`,after:i+1,evidence:i?'she pours the tea':'you wake up',characters:[],panels:[{text:'Alice pours tea',characters:[{name:'Alice',action:'girl, pouring tea',x:.5,y:.5}]},{text:'cup close-up',characters:[]}]});
      return JSON.stringify({scenes:Array.from({length:many},(_,i)=>strip(i))});};return c;};});
  await p.evaluate(async FMT=>{
