@@ -24,9 +24,9 @@ const CSS=`
 #ap2-settings .ap2-settings .ap2-nav .ap2-nav-item{flex:none;padding:0 15px;border-radius:999px}
 .ap2-dialog.ap2-plus-center.ap2-plus-center{inset:0;width:min(380px,90vw);max-width:90vw;height:fit-content;max-height:80dvh;margin:auto;border:1px solid var(--ap2-line);border-radius:20px}
 .ap2-plus-center .ap2-footer>.ap2-button{flex:1 1 0}
-/* 갤러리 고르기 표시: 고른 그림에만 오른쪽 위 ✓ 동그라미(테두리·흐리게 없음). 안 고른 그림에는 아무것도 없음 */
+/* 갤러리 고르기 표시: 고른 그림에만 오른쪽 위 ✓ 동그라미(테두리·흐리게 없음). 안 고른 그림에는 아무것도 없음. z-index 1: 위에 붙는 선택 바(2)보다 아래 */
 .ap2-gallery.is-selecting .ap2-gallery-check{display:none}
-.ap2-gallery.is-selecting .ap2-gallery-item[aria-pressed=true] .ap2-gallery-check{display:flex;align-items:center;justify-content:center;z-index:3;top:6px;right:6px;width:24px;height:24px;background:var(--ap2-fg);box-shadow:none;pointer-events:none}
+.ap2-gallery.is-selecting .ap2-gallery-item[aria-pressed=true] .ap2-gallery-check{display:flex;align-items:center;justify-content:center;z-index:1;top:6px;right:6px;width:24px;height:24px;background:var(--ap2-fg);box-shadow:none;pointer-events:none}
 .ap2-gallery.is-selecting .ap2-gallery-item[aria-pressed=true] .ap2-gallery-check::after{content:'✓';position:static;width:auto;height:auto;border:0;transform:none;color:var(--ap2-on);font-size:.85em;font-weight:700;line-height:1}
 .ap2-gallery .ap2-gallery-item[aria-pressed=true] img{opacity:1}
 @media (max-width:650px){
