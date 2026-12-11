@@ -14,6 +14,13 @@ const {chromium}=require('playwright');const fs=require('fs');
      const c=hex(getComputedStyle(el).color);
      el.setAttribute('style',(el.getAttribute('style')?el.getAttribute('style').replace(/;?\s*$/,';'):'')+`color:${c};color:${c} !important;-webkit-text-fill-color:${c} !important;`);n++;
    }
+   // 깡통은 목록 · 카드 여백을 자기 CSS로 덮어써서 글이 카드 끝에 붙습니다(12-11). 여백 · 목록 모양도 인라인 !important로 고정합니다.
+   const keep=['padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-right','margin-bottom','margin-left','list-style-type'];
+   for(const el of root.querySelectorAll('.sbpu-body,.sbpu-list,.sbpu-list li,summary,.sbpu-past,details')){
+     const cs=getComputedStyle(el);
+     const add=keep.map(k=>`${k}:${cs.getPropertyValue(k)} !important;`).join('');
+     el.setAttribute('style',(el.getAttribute('style')?el.getAttribute('style').replace(/;?\s*$/,';'):'')+add);
+   }
    return {n,out:root.outerHTML};
  });
  fs.writeFileSync(dir+'/kkangtong-updates.html',css+'\n\n'+r.out.replace(/<!--[\s\S]*?-->\s*/g,'')+'\n');console.log('인라인 색을 넣은 요소',r.n);await b.close();})();
