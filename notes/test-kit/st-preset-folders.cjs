@@ -39,6 +39,18 @@ const dir=process.argv[2]||'.';
  await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'폴더 이름 바꾸기'}).click();await p.waitForTimeout(300);
  d=p.locator('dialog[open].ap2-plus-folder-pick').last();await d.locator('input').fill('펜화');await d.getByRole('button',{name:'바꾸기'}).click();await p.waitForTimeout(300);
  console.log('이름 바꾼 뒤',JSON.stringify(await store()));
+ // 1-2) 여러 개 폴더로: 수채화 · 유화 → '컬러'
+ await picker().getByRole('button',{name:'여러 개 폴더로'}).click();await p.waitForTimeout(400);
+ console.log('여러 개 창 제목',await picker().locator('h2').textContent());
+ await row('수채화').locator('.ap2-plus-picker-main').click();await row('유화').locator('.ap2-plus-picker-main').click();await p.waitForTimeout(200);
+ await picker().screenshot({path:`${dir}/p1b-multi-folder.png`});
+ await picker().locator('footer button').last().click();await p.waitForTimeout(300);
+ d=p.locator('dialog[open].ap2-plus-folder-pick').last();await d.getByRole('button',{name:'취소'}).click();await p.waitForTimeout(300);
+ console.log('취소해도 창 남음',await picker().locator('h2').textContent(),'고른 수',await picker().locator('footer button').last().textContent());
+ await picker().locator('footer button').last().click();await p.waitForTimeout(300);
+ d=p.locator('dialog[open].ap2-plus-folder-pick').last();await d.locator('input').fill('컬러');await d.getByRole('button',{name:'새 폴더로'}).click();await p.waitForTimeout(500);
+ console.log('여러 개 옮긴 뒤',JSON.stringify(await store()),'창 열림',await p.locator('dialog[open].ap2-plus-picker').count());
+ await box.locator('.ap2-plus-chooser .ap2-icon-button').click();await p.waitForTimeout(400);
  await picker().locator('.ap2-close').click();await p.waitForTimeout(300);
  // 2) 삭제: 적용 중(애니) 미리 체크
  await box.getByRole('button',{name:'삭제',exact:true}).click();await p.waitForTimeout(400);
@@ -64,4 +76,6 @@ const dir=process.argv[2]||'.';
  await back.locator(':scope>summary').click();await p.waitForTimeout(400);
  console.log('백업 목록',await back.locator('.ap2-plus-backup-list').evaluate(n=>[...n.children].map(c=>c.textContent.replace(/\s+/g,' ').trim().slice(0,40))));
  await back.screenshot({path:`${dir}/p4-backup.png`});
+ await back.locator('.ap2-plus-backup-top .ap2-menu-trigger').click();await p.waitForTimeout(300);console.log('백업 ⋯ 메뉴',await p.locator('.ap2-action-panel:popover-open button').allTextContents());
+ await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'여러 개 폴더로 옮기기'}).click();await p.waitForTimeout(400);console.log('백업에서 연 창',await picker().locator('h2').textContent());
  console.log(errs);await b.close();})();

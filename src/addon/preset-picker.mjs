@@ -69,6 +69,19 @@ function presetFolderHead(section,{query,redraw,tick=null}){
             {label:'폴더 풀기 (프리셋은 그대로)',icon:'fa-folder-minus',run:()=>{clearPresetFolder(name);folderOpen.delete(name);redraw();notice(`“${name}” 폴더를 풀었습니다.`);}},
         ]});
 }
+// 여러 개를 골라 한 번에 폴더에 넣거나 빼기. after(): 옮긴 뒤(목록 다시 그리기 등)
+export function movePresetsToFolder(presets,after=null){
+    if(!presets?.length)throw new Error('저장한 프리셋이 없습니다.');
+    openPresetPicker({title:'여러 개 폴더로 옮기기',presets,multi:{label:'폴더로',icon:'fa-folder',run:async indexes=>{
+        const names=indexes.map(i=>presets[i]?.name).filter(Boolean),map=presetFolders();
+        const same=new Set(names.map(n=>map[n]||'')),current=same.size===1?[...same][0]||null:null;
+        const next=await askFolder({title:'폴더로 옮기기',subtitle:`프리셋 ${names.length}개`,folders:folderNames(presets),current});
+        if(next===null)return false;
+        setPresetFolder(names,next);if(next)folderOpen.set(next,true);
+        notice(next?`프리셋 ${names.length}개를 “${next}” 폴더에 넣었습니다.`:`프리셋 ${names.length}개를 폴더에서 뺐습니다.`);
+        await after?.();
+    }}});
+}
 // 프리셋 하나를 폴더에 넣거나 빼기
 export async function choosePresetFolder(preset,presets){
     const map=presetFolders(),next=await askFolder({title:'프리셋 폴더',subtitle:preset.name,folders:folderNames(presets),current:map[preset.name]||null});
@@ -127,6 +140,8 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
     body.append(search);
     // 여러 개 고르기: 보이는 것 전체 고르기 / 전체 풀기
     let allButton=null,visible=[];
+    // 하나씩 고르는 창: '여러 개 폴더로' → 여러 개 고르는 창으로 바꿔 엽니다.
+    if(!multi&&presets.length>1){const bar=el('div','ap2-plus-picker-bulk');bar.append(button('여러 개 폴더로',()=>{dialog.close();movePresetsToFolder(presets);},false,'fa-folder-tree'));body.append(bar);}
     if(multi){const bar=el('div','ap2-plus-picker-bulk');allButton=button('전체 선택',()=>{const every=visible.length&&visible.every(i=>chosen.has(i));for(const i of visible){if(every)chosen.delete(i);else chosen.add(i);}render();},false,'fa-check-double');bar.append(allButton);body.append(bar);}
     body.append(list);
     let footerButton=null;
@@ -136,7 +151,7 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
             if(!chosen.size)throw new Error('프리셋을 골라 주세요.');
             const names=[...chosen].map(i=>presets[i]?.name).filter(Boolean);
             if(multi.confirm&&!await confirmAction(multi.confirm.title??title,multi.confirm.message(names),multi.label??'삭제'))return;
-            await multi.run([...chosen]);dialog.close();
+            if(await multi.run([...chosen])===false)return; /* false: 창을 닫지 않음(폴더 고르기를 취소한 경우 등) */dialog.close();
         },true,multi.icon??'fa-trash-can');
         if(multi.danger)footerButton.classList.add('ap2-danger');
         footer.append(button('취소',()=>dialog.close()),footerButton);dialog.append(footer);
@@ -248,7 +263,7 @@ export function backupPresetList({box,presets=[],active=-1,actions,showAll=false
     if(desc)desc.replaceWith(top);top.append(desc??el('p','ap2-muted',''));
     const add=button('새로 저장',()=>askName(async name=>{const input=nameField?.querySelector('input');if(!input||!saveButton)return false;input.value=name;saveButton.click();return true;}),true,'fa-plus');
     top.append(add);if(!desc)box.prepend(top);
-    box._plusBackup={top,extras:[],all:()=>all,toggle:()=>{all=!all;setShowAll(all);render();},count:presets.length};
+    box._plusBackup={top,extras:[],all:()=>all,toggle:()=>{all=!all;setShowAll(all);render();},count:presets.length,presets:()=>presets,redraw:()=>render()};
     rebuildMenu(box);
     if(!presets.length)return;
     const search=el('input','ap2-plus-picker-search');search.type='search';search.placeholder=`프리셋 검색 (${presets.length}개)`;search.setAttribute('aria-label','프리셋 검색');
@@ -294,6 +309,7 @@ function rebuildMenu(box){
     const state=box._plusBackup;if(!state)return;
     const items=[];
     if(state.count)items.push({label:state.all()?'즐겨찾기만 보기':`전체 보기 (${state.count}개)`,icon:'fa-list',run:state.toggle});
+    if(state.count>1)items.push({label:'여러 개 폴더로 옮기기',icon:'fa-folder-tree',run:()=>movePresetsToFolder(state.presets(),state.redraw)});
     for(const b of state.extras)items.push({label:b.textContent.trim(),icon:[...(b.querySelector('i')?.classList??[])].find(c=>c.startsWith('fa-')&&c!=='fa-solid')??'',run:()=>b.click()});
     const menu=actionMenu(items,'프리셋 메뉴',{compact:true});
     state.menu?state.menu.replaceWith(menu):state.top.append(menu);state.menu=menu;
