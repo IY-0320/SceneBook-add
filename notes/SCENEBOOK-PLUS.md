@@ -346,6 +346,8 @@ mkdir -p data/default-user/user/images/autopic2        # 테스트용 PNG를 <uu
   - 사진(`img/`): `ko-setting`(사용자 · 그림 설정), `ko-switch`(사용자 · 말풍선 · 효과음 창), `ko-before`/`ko-after`(사용자 · 같은 그림 원문/한국어), `tate-1`/`tate-2`(사용자 · 세로쓰기 예시, 작아서 2배로 키움), `drift`(테스트 실리에서 찍음: 프리셋 '수채화' 적용 뒤 메인 프롬프트 고침). `tate.webp`(처음 쓴 사진)는 지금 글에서 안 씀.
   - 세로쓰기 사진 줄: `.sbp-row`(flex, 각 사진 `flex:<가로/세로 비율×1000> 1 0`으로 높이를 맞춤, 최대 520px).
   - 확인: 사진을 일찍 불러오게(`loading="eager"`) 바꾼 사본으로 320/360/414/800 가로 넘침 0, raw 주소 200.
+- **1.5.0 추가 본문(12-11, 사용자 요청 · 구성 확인 받음):** `notes/post/kkangtong-post-1.5.0.html` (1.4.0 블록과 같은 스타일, 덮개 · 어두운 히어로 없음). PRESET FOLDER(01 폴더에 넣기 · 02 폴더 즐겨찾기 · 03 여러 개 폴더로 + 사진 `folder`/`folder-multi`) → PRESET DELETE(설명 + 사진 `delete-ask`) → CHARACTER 인물 고르기 · 폴더(01 고르기 · 02 다른 범위로 보내기 + 사진 `people`/`send`). 사진은 사용자 허락으로 테스트 실리(휴대폰 412px, 2배)에서 찍어 600px webp.
+- **깡통이 목록 여백을 덮어쓰는 문제(12-11 사용자 사진):** 업데이트 글꾸 카드 안 글이 카드 끝에 붙고 점이 왼쪽 끝에 붙음 → `updates-inline.cjs`가 카드 · 목록 · summary의 여백과 list-style을 인라인 !important로 고정, `post-inline.cjs`도 `.sbp-list`와 li를 고정. 깡통 CSS를 흉내 낸 테스트에서 여백 유지 확인.
 - **서버 플러그인 설치(터묵스) 블록(12-10, 사용자 요청):** `notes/post/kkangtong-post-plugin.html`. 본문 스타일(`.sbp`)로 따로 주고 사용자가 본문 앞이나 뒤에 붙임. SERVER PLUGIN(필요한 이유 카드) → STEP BY STEP 5단계(cd ~/SillyTavern → `node data/default-user/extensions/SceneBook-add/install-server.mjs` → config.yaml enableServerPlugins sed+grep → Ctrl+C 후 ./start.sh → 시작 탭 '먼저 준비할 것'의 서버 플러그인 ✓) → TROUBLESHOOT(폴더 이름 다를 때 ls, ST 폴더 위치, 업데이트 때). 명령어는 검은 `.sbp-cmd`(user-select:all, pre-wrap). 등장 효과는 마지막 구역 빼고. 확인: 320/360/414/800 가로 넘침 0, 덮어쓴 글자색 0.
 - **업데이트 노트·본문은 사용자가 작성해 달라고 할 때만 고침**(12-03 지시). 요청을 받으면 0번 '깡통 글 상태'의 메모를 참고.
 - 기능이 바뀌면 본문(카드·자주 묻는 질문)과 업데이트 기록을 둘 다 고치고, 두 블록은 **따로** 코드 블록으로 줌.
