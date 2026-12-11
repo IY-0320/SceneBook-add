@@ -14,6 +14,12 @@ const {chromium}=require('playwright');const fs=require('fs');
      const c=hex(getComputedStyle(el).color);
      el.setAttribute('style',(el.getAttribute('style')?el.getAttribute('style').replace(/;?\s*$/,';'):'')+`color:${c};color:${c} !important;-webkit-text-fill-color:${c} !important;`);n++;
    }
+   // 깡통이 목록 여백 · 점 모양을 자기 CSS로 덮어써 글이 카드 끝에 붙던 일(12-11): 목록만 인라인 !important로 고정합니다.
+   for(const el of root.querySelectorAll('.sbp-list,.sbp-list li')){
+     if(/list-style-type:none !important/.test(el.getAttribute('style')??''))continue;
+     const cs=getComputedStyle(el),add=['padding-top','padding-right','padding-bottom','padding-left','margin-top','margin-right','margin-bottom','margin-left','list-style-type'].map(k=>`${k}:${cs.getPropertyValue(k)} !important;`).join('');
+     el.setAttribute('style',(el.getAttribute('style')?el.getAttribute('style').replace(/;?\s*$/,';'):'')+add);
+   }
    return {n,out:root.outerHTML};
  });
  fs.writeFileSync(file,css+'\n\n'+r.out.replace(/<!--[\s\S]*?-->\s*/g,'')+'\n');console.log('인라인 색을 넣은 요소',r.n);await b.close();})();
