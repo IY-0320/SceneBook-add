@@ -52,8 +52,12 @@ const dir=process.argv[2]||'.';
  console.log('여러 개 옮긴 뒤',JSON.stringify(await store()),'창 열림',await p.locator('dialog[open].ap2-plus-picker').count());
  await box.locator('.ap2-plus-chooser .ap2-icon-button').click();await p.waitForTimeout(400);
  await picker().locator('.ap2-close').click();await p.waitForTimeout(300);
- // 2) 삭제: 적용 중(애니) 미리 체크
+ // 2) 삭제: 적용 중(애니)이 있으면 먼저 '애니만 / 여러 개' 묻기 → 여러 개는 미리 고르지 않음
  await box.getByRole('button',{name:'삭제',exact:true}).click();await p.waitForTimeout(400);
+ let ask=p.locator('dialog[open]',{has:p.locator('h2',{hasText:'프리셋 삭제'})}).last();
+ console.log('묻기',await ask.locator('p').first().textContent(),await ask.locator('footer button').allTextContents());
+ await ask.screenshot({path:`${dir}/p2a-ask.png`});
+ await ask.getByRole('button',{name:'여러 개 삭제'}).click();await p.waitForTimeout(400);
  const checked=async()=>picker().locator('.ap2-plus-picker-row').evaluateAll(rs=>rs.filter(r=>r.dataset.picked==='true').map(r=>r.querySelector('.ap2-plus-picker-name').textContent));
  console.log('미리 체크',await checked(),'버튼',await picker().locator('footer button').last().textContent());
  await row('유화').locator('.ap2-plus-picker-main').click();await row('흑백 펜').locator('.ap2-plus-picker-main').click();await p.waitForTimeout(200);
@@ -63,6 +67,10 @@ const dir=process.argv[2]||'.';
  d=p.locator('dialog[open]',{has:p.locator('h2',{hasText:'프리셋 삭제'})}).last();console.log('확인',await d.locator('p').first().textContent());
  await d.getByRole('button',{name:'삭제',exact:true}).click();await p.waitForTimeout(1200);
  console.log('삭제 뒤',JSON.stringify(await store()));
+ // 2-2) 적용 중인 것만 삭제
+ await box.getByRole('button',{name:'삭제',exact:true}).click();await p.waitForTimeout(400);
+ ask=p.locator('dialog[open]',{has:p.locator('h2',{hasText:'프리셋 삭제'})}).last();await ask.getByRole('button',{name:'“애니”만 삭제'}).click();await p.waitForTimeout(1200);
+ console.log('애니만 삭제 뒤',JSON.stringify(await store()),'창 남음',await p.locator('dialog[open].ap2-plus-picker').count());
  await page.screenshot({path:`${dir}/p3-after.png`});
  // 3) 전체 선택 → 삭제 버튼 개수
  await studio.locator('.ap2-page:not([hidden])').locator('.ap2-section',{has:p.locator('h3',{hasText:/^프리셋$/})}).first().getByRole('button',{name:'삭제',exact:true}).click();await p.waitForTimeout(400);

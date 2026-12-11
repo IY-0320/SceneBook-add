@@ -229,7 +229,7 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
         },false,'fa-floppy-disk'));
     }
     actions.append(button('이미지에서 가져오기',()=>imageImport(api,reopen),false,'fa-file-image'));
-    if(list.length)actions.append(deletePresetsButton(api,{label:'삭제',checkActive:true,after:()=>{api.saveSettings({...api.settings(),...pending()});return reopen();}})); /* [add] 씬북+: 골라서 여러 개 삭제(적용 중인 프리셋은 미리 골라 둠) */
+    if(list.length)actions.append(deletePresetsButton(api,{label:'삭제',askActive:true,after:()=>{api.saveSettings({...api.settings(),...pending()});return reopen();}})); /* [add] 씬북+: 적용 중인 것만 삭제 / 여러 개 골라 삭제 */
     box.append(actions,el('p','ap2-muted',applied?'아래 설정을 고치면 이 프리셋과 달라져 적용 중 표시가 풀립니다. 그대로 두려면 고친 뒤 기존 프리셋에 덮어쓰세요.':'NovelAI에서 받은 원본 PNG의 프롬프트 · 설정을 가져온 뒤 새 프리셋으로 저장할 수 있습니다.'));
 }
 function promptPage(page,{api,open}){

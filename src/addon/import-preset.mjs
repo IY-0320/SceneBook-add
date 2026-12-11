@@ -4,7 +4,7 @@
 // 불러온 그림의 설정을 '프리셋 · 백업'에 저장합니다.
 // 같은 줄의 '프리셋 삭제'는 저장한 프리셋을 검색 팝업에서 여러 개 골라 지웁니다.
 // 그림을 읽은 뒤에는 '투명 배경' 켜기/끄기 칸이 생기고, 설정에 적용·장면으로 열기·프리셋 빠른 저장에 그대로 쓰입니다.
-import { el, button, field, modal, notice } from '../ui.mjs';
+import { el, button, field, modal, notice, chooseAction } from '../ui.mjs';
 import { MODELS } from '../../plugin/core.mjs';
 import { openPresetPicker, dropPresetFavorites } from './preset-picker.mjs';
 
@@ -52,19 +52,25 @@ function askAndSave(api,{fileName,config}){
 }
 
 // '프리셋 삭제' 버튼: 검색 팝업에서 여러 개 골라 확인 후 지웁니다. 지운 프리셋이 적용 중이면 고른 기록도 비웁니다.
-// label: 버튼 이름, checkActive: 적용 중인 프리셋을 미리 골라 둠, after(): 지운 뒤(탭 다시 그리기 등)
-export function deletePresetsButton(api,{label='프리셋 삭제',checkActive=false,after=null}={}){
-    return button(label,()=>{
+// label: 버튼 이름, askActive: 적용 중인 프리셋이 있으면 먼저 '이것만 삭제 / 여러 개 삭제'를 물음, after(): 지운 뒤(탭 다시 그리기 등)
+export function deletePresetsButton(api,{label='프리셋 삭제',askActive=false,after=null}={}){
+    const remove=async names=>{
+        const latest=api.settings(),active=(latest.presets??[])[api.activeStyle?.()??-1]?.name;
+        api.saveSettings({...latest,presets:(latest.presets??[]).filter(p=>!names.has(p.name))});
+        dropPresetFavorites([...names]);if(active&&names.has(active))api.setActiveStyle?.('');
+        notice(names.size===1?`프리셋 “${[...names][0]}”을 삭제했습니다.`:`프리셋 ${names.size}개를 삭제했습니다.`);
+        return after?.();
+    };
+    const pickMany=presets=>openPresetPicker({title:'프리셋 삭제',presets,multi:{label:'삭제',danger:true,confirm:{title:'프리셋 삭제',message:names=>`${names.length}개를 삭제할까요? 되돌릴 수 없습니다.\n${names.slice(0,8).join(', ')}${names.length>8?` 외 ${names.length-8}개`:''}`},run:indexes=>remove(new Set(indexes.map(i=>presets[i]?.name).filter(Boolean)))}});
+    return button(label,async()=>{
         const presets=api.settings().presets??[];
         if(!presets.length)throw new Error('저장한 프리셋이 없습니다.');
-        const active=api.activeStyle?.()??-1;
-        openPresetPicker({title:'프리셋 삭제',presets,checked:checkActive&&active>=0?[active]:[],multi:{label:'삭제',danger:true,confirm:{title:'프리셋 삭제',message:names=>`${names.length}개를 삭제할까요? 되돌릴 수 없습니다.\n${names.slice(0,8).join(', ')}${names.length>8?` 외 ${names.length-8}개`:''}`},run:indexes=>{
-            const latest=api.settings(),names=new Set(indexes.map(i=>presets[i]?.name).filter(Boolean)),active=(latest.presets??[])[api.activeStyle?.()??-1]?.name;
-            api.saveSettings({...latest,presets:(latest.presets??[]).filter(p=>!names.has(p.name))});
-            dropPresetFavorites([...names]);if(active&&names.has(active))api.setActiveStyle?.('');
-            notice(`프리셋 ${names.size}개를 삭제했습니다.`);
-            return after?.();
-        }}});
+        const active=presets[api.activeStyle?.()??-1];
+        if(!askActive||!active)return pickMany(presets);
+        // 적용 중인 프리셋이 있으면: 그것만 지울지, 여러 개를 골라 지울지(이때는 미리 골라 두지 않음)
+        const how=await chooseAction('프리셋 삭제',`적용 중인 “${active.name}”만 삭제할까요, 여러 개를 골라 삭제할까요? 지운 프리셋은 되돌릴 수 없습니다(지금 설정은 그대로 남습니다).`,[['many','여러 개 삭제'],['one',`“${active.name}”만 삭제`,true]]);
+        if(how==='one')return remove(new Set([active.name]));
+        if(how==='many')return pickMany(presets);
     },false,'fa-trash-can');
 }
 
