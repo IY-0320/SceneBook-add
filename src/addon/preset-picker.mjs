@@ -70,9 +70,9 @@ function presetFolderHead(section,{query,redraw,tick=null}){
         ]});
 }
 // 여러 개를 골라 한 번에 폴더에 넣거나 빼기. after(): 옮긴 뒤(목록 다시 그리기 등)
-export function movePresetsToFolder(presets,after=null){
+export function movePresetsToFolder(presets,after=null,back=null){
     if(!presets?.length)throw new Error('저장한 프리셋이 없습니다.');
-    openPresetPicker({title:'여러 개 폴더로 옮기기',presets,multi:{label:'폴더로',icon:'fa-folder',run:async indexes=>{
+    openPresetPicker({title:'여러 개 폴더로 옮기기',presets,multi:{label:'폴더로',icon:'fa-folder',back,run:async indexes=>{
         const names=indexes.map(i=>presets[i]?.name).filter(Boolean),map=presetFolders();
         const same=new Set(names.map(n=>map[n]||'')),current=same.size===1?[...same][0]||null:null;
         const next=await askFolder({title:'폴더로 옮기기',subtitle:`프리셋 ${names.length}개`,folders:folderNames(presets),current});
@@ -131,7 +131,8 @@ function addStyle(){if(document.getElementById('ap2-plus-picker-css'))return;con
 // 팝업 열기.
 // presets: 프리셋 목록, current: 지금 고른 번호(-1 없음), noneLabel: '사용 안 함' 줄 이름(없으면 그 줄 없음)
 // onPick(index): 한 개 고르기(-1은 noneLabel). multi가 있으면 여러 개 골라 multi.run(indexes)로 넘깁니다(삭제 등).
-export function openPresetPicker({title='프리셋 고르기',presets=[],current=-1,noneLabel='',onPick=()=>{},multi=null,checked=[]}){
+export function openPresetPicker(options={}){
+    const {title='프리셋 고르기',presets=[],current=-1,noneLabel='',onPick=()=>{},multi=null,checked=[]}=options;
     addStyle();
     const pick=index=>{dialog.close();Promise.resolve().then(()=>onPick(index)).catch(e=>notice(e.message,true));};
     const {dialog,body}=modal(title,`${presets.length}개 · ★ 즐겨찾기가 맨 위에 보입니다`);dialog.classList.add('ap2-plus-picker');
@@ -141,7 +142,7 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
     // 여러 개 고르기: 보이는 것 전체 고르기 / 전체 풀기
     let allButton=null,visible=[];
     // 하나씩 고르는 창: '여러 개 폴더로' → 여러 개 고르는 창으로 바꿔 엽니다.
-    if(!multi&&presets.length>1){const bar=el('div','ap2-plus-picker-bulk');bar.append(button('여러 개 폴더로',()=>{dialog.close();movePresetsToFolder(presets);},false,'fa-folder-tree'));body.append(bar);}
+    if(!multi&&presets.length>1){const bar=el('div','ap2-plus-picker-bulk');bar.append(button('여러 개 폴더로',()=>{dialog.close();movePresetsToFolder(presets,null,()=>openPresetPicker(options)) /* 취소하면 하나씩 고르는 창으로 돌아감 */;},false,'fa-folder-tree'));body.append(bar);}
     if(multi){const bar=el('div','ap2-plus-picker-bulk');allButton=button('전체 선택',()=>{const every=visible.length&&visible.every(i=>chosen.has(i));for(const i of visible){if(every)chosen.delete(i);else chosen.add(i);}render();},false,'fa-check-double');bar.append(allButton);body.append(bar);}
     body.append(list);
     let footerButton=null;
@@ -154,7 +155,7 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
             if(await multi.run([...chosen])===false)return; /* false: 창을 닫지 않음(폴더 고르기를 취소한 경우 등) */dialog.close();
         },true,multi.icon??'fa-trash-can');
         if(multi.danger)footerButton.classList.add('ap2-danger');
-        footer.append(button('취소',()=>dialog.close()),footerButton);dialog.append(footer);
+        footer.append(button('취소',()=>{dialog.close();multi.back?.();}),footerButton);dialog.append(footer);
     }
     const sync=()=>{if(footerButton){footerButton.disabled=!chosen.size;footerButton.lastChild.textContent=`${multi.label??'삭제'}${chosen.size?` (${chosen.size})`:''}`;}if(allButton)allButton.lastChild.textContent=visible.length&&visible.every(i=>chosen.has(i))?'전체 해제':`전체 선택${visible.length?` (${visible.length})`:''}`;};
     const row=({preset,index},fav)=>{

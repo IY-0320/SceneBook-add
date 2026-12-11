@@ -40,6 +40,10 @@ const dir=process.argv[2]||'.';
  d=p.locator('dialog[open].ap2-plus-folder-pick').last();await d.locator('input').fill('펜화');await d.getByRole('button',{name:'바꾸기'}).click();await p.waitForTimeout(300);
  console.log('이름 바꾼 뒤',JSON.stringify(await store()));
  // 1-2) 여러 개 폴더로: 수채화 · 유화 → '컬러'
+ // 35차: 여러 개 창에서 취소 → 하나씩 고르는 창으로 돌아감
+ await picker().getByRole('button',{name:'여러 개 폴더로'}).click();await p.waitForTimeout(400);
+ await picker().locator('footer').getByRole('button',{name:'취소'}).click();await p.waitForTimeout(400);
+ console.log('여러 개 취소 뒤 창',await picker().locator('h2').textContent(),'열린 창 수',await p.locator('dialog[open].ap2-plus-picker').count());
  await picker().getByRole('button',{name:'여러 개 폴더로'}).click();await p.waitForTimeout(400);
  console.log('여러 개 창 제목',await picker().locator('h2').textContent());
  await row('수채화').locator('.ap2-plus-picker-main').click();await row('유화').locator('.ap2-plus-picker-main').click();await p.waitForTimeout(200);
