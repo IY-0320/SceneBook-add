@@ -1,0 +1,161 @@
+<style>
+
+body{background:#f4f4f5;}
+
+.sbp, .sbp *{box-sizing:border-box;margin:0;padding:0;}
+.sbp{
+  max-width:760px; margin:0 auto; padding:clamp(14px,4vw,28px) clamp(10px,3.5vw,22px) 40px;
+  font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  line-height:1.75; word-break:keep-all; overflow-wrap:anywhere;
+  font-size:clamp(14px,3.6vw,15.5px);
+}
+/* 글자색 규칙: ① 모든 요소의 글자 채움색은 글자색을 따름 ② class 선택자만 사용 ③ 글자마다 인라인으로 색을 한 번 더 고정 */
+.sbp{color:#1d1d20;color:#1d1d20 !important;}
+.sbp,.sbp *,.sbp *:before,.sbp *:after{-webkit-text-fill-color:currentColor !important;}
+.sbp p,.sbp li,.sbp span,.sbp b,.sbp small,.sbp h1,.sbp h2,.sbp h3{color:inherit;color:inherit !important;}
+.sbp .sbp-sub, .sbp .sbp-sub *{color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-mute{color:#8e8e96;color:#8e8e96 !important;}
+.sbp b, .sbp strong{color:inherit;color:inherit !important;}
+
+/* ───── 등장 효과 (지원 브라우저에서만) · 위쪽 일부만 들어와도 완전히 선명해집니다 ───── */
+@keyframes sbpRise{from{opacity:0;transform:translateY(22px);}to{opacity:1;transform:none;}}
+@supports (animation-timeline: view()){
+  .sbp .sbp-reveal{animation:sbpRise linear both;animation-timeline:view();animation-range:entry 0% entry 35%;}
+}
+
+/* ───── 섹션 머리 ───── */
+.sbp .sbp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:42px 2px 14px;flex-wrap:wrap;}
+.sbp .sbp-kicker{font-size:.72em;font-weight:700;letter-spacing:.18em;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-h2{font-size:clamp(20px,5.4vw,24px);font-weight:800;letter-spacing:-.01em;line-height:1.3;color:#1d1d20;color:#1d1d20 !important;}
+.sbp .sbp-headnote{font-size:.82em;color:#8e8e96;color:#8e8e96 !important;}
+
+/* ───── 부드러운 입체 카드 (뉴모피즘, 은은하게) ───── */
+.sbp .sbp-neo{border-radius:16px;background:#f4f4f5;padding:clamp(16px,4.4vw,22px);
+  box-shadow:6px 6px 16px #e1e1e5,-6px -6px 16px #ffffff;}
+.sbp .sbp-notice{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;margin-top:14px;}
+.sbp .sbp-badge{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:800;
+  background:#1d1d20;color:#ffffff;color:#ffffff !important;}
+
+/* ───── 화면 사진: 2장은 PC에서 나란히 · 휴대폰에서 아래로, 1장은 가운데, 여러 장은 옆으로 밀어 보기 ───── */
+.sbp .sbp-show{margin-top:22px;}
+.sbp .sbp-show .sbp-h3{margin:0 2px 2px;}
+.sbp .sbp-show .sbp-sub{font-size:.9em;margin:0 2px 12px;}
+.sbp .sbp-shot{margin:0;}
+.sbp .sbp-shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #e4e4e7;background:#ffffff;
+  box-shadow:0 10px 24px -16px rgba(0,0,0,.35);transition:transform .3s ease;}
+.sbp .sbp-shot:hover img{transform:scale(1.02);}
+.sbp .sbp-shot figcaption{font-size:.8em;text-align:center;margin-top:7px;color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-pair{display:grid;grid-template-columns:1fr;gap:16px;justify-items:center;}
+.sbp .sbp-pair .sbp-shot{width:100%;max-width:300px;}
+.sbp .sbp-pc .sbp-shot{max-width:none;}
+.sbp .sbp-one{display:grid;justify-items:center;}
+.sbp .sbp-one .sbp-shot{width:100%;max-width:300px;}
+.sbp .sbp-wide .sbp-shot{max-width:460px;}
+.sbp .sbp-hint{font-size:.78em;font-weight:600;text-align:right;margin:14px 2px 6px;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-shots{display:flex;flex-wrap:nowrap;gap:14px;overflow-x:auto;padding:4px 2px 12px;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.sbp .sbp-shots::-webkit-scrollbar{display:none;}
+.sbp .sbp-shots .sbp-shot{flex:none;width:min(220px,62vw);scroll-snap-align:start;}
+@media (min-width:600px){
+  .sbp .sbp-pair{grid-template-columns:1fr 1fr;align-items:start;}
+}
+
+
+/* ───── 1.4.0 추가 본문: 펼치지 않아도 바로 읽는 기능 카드 ───── */
+.sbp .sbp-num{font-size:.72em;font-weight:700;letter-spacing:.14em;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-h3{font-size:1.08em;font-weight:800;margin:4px 0 8px;line-height:1.4;color:#1d1d20;color:#1d1d20 !important;}
+.sbp .sbp-list{list-style:none;display:grid;gap:7px;margin-top:8px;}
+.sbp .sbp-list li{position:relative;padding-left:15px;font-size:.92em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-list li::before{content:"";position:absolute;left:2px;top:.7em;width:5px;height:5px;border-radius:50%;background:#1d1d20;}
+/* 모양이 다른 사진 두 장을 같은 높이로 나란히 (폭은 사진 비율대로) */
+.sbp .sbp-row{display:flex;gap:12px;align-items:center;justify-content:center;max-width:520px;margin:0 auto;}
+.sbp .sbp-row .sbp-shot{min-width:0;}
+.sbp .sbp-feat{display:grid;gap:14px;}
+.sbp .sbp-fcard{border-radius:16px;background:#ffffff;border:1px solid #e4e4e7;padding:clamp(16px,4.4vw,22px);
+  box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .3s ease,transform .3s ease;}
+.sbp .sbp-fcard:hover{transform:translateY(-2px);box-shadow:0 12px 26px -14px rgba(0,0,0,.25);}
+.sbp .sbp-fcard .sbp-h3{margin-top:2px;}
+.sbp .sbp-fcard p{font-size:.93em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-path{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:12px;font-size:.76em;font-weight:600;}
+.sbp .sbp-path span{padding:4px 9px;border-radius:8px;background:#f0f0f2;color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-path i{font-style:normal;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-fix{list-style:none;display:grid;gap:10px;}
+.sbp .sbp-fix li{border-radius:14px;padding:13px 15px;background:#ffffff;border:1px solid #e4e4e7;font-size:.9em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-fix b{display:block;font-size:1.03em;margin-bottom:2px;color:#1d1d20;color:#1d1d20 !important;}
+</style>
+
+<details open="" style="max-width:760px;margin:16px auto;"><summary style="cursor:pointer;padding:14px 16px;border-radius:14px;background:#ffffff;border:1px solid #e4e4e7;font-weight:800;font-size:15px;color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">0.6.31-add.1.5.0 추가 기능</summary>
+<div class="sbp">
+
+  <div class="sbp-head sbp-reveal" style="margin-top:8px;"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">PRESET FOLDER</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">프리셋 폴더</h2></div></div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">01</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">폴더에 넣기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">프리셋 창에서 프리셋 옆의 폴더 버튼을 누르고, 있는 폴더를 고르거나 새 폴더 이름을 적습니다. 폴더 줄을 누르면 접고 펴고, ⋯ 메뉴로 이름을 바꾸거나 폴더를 풉니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프리셋 칸</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">목록 아이콘</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">폴더 버튼</span></div>
+    </div>
+  </div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">02</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">폴더 즐겨찾기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">폴더에도 ★를 달 수 있습니다. ★ 폴더는 목록 맨 위에 펼쳐져 보이고, 그 아래에 ★ 즐겨찾기 프리셋이 놓입니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">폴더 줄</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">★</span></div>
+    </div>
+  </div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">03</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">여러 개 폴더로</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">[여러 개 폴더로]를 누르고 프리셋을 골라 [폴더로]를 누르면 한 번에 옮겨집니다. 취소하면 프리셋 창으로 돌아갑니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프리셋 창</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">여러 개 폴더로</span></div>
+    </div>
+  </div>
+  <div class="sbp-show sbp-reveal">
+    <div class="sbp-pair">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/folder.webp" width="600" height="1041" loading="lazy" alt="폴더와 ★ 폴더가 보이는 프리셋 창 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">프리셋 창 · 폴더</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/folder-multi.webp" width="600" height="976" loading="lazy" alt="프리셋 두 개를 고른 여러 개 폴더로 옮기기 창 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">여러 개 폴더로</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">PRESET DELETE</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">프리셋 삭제</h2></div></div>
+  <div class="sbp-fcard sbp-reveal">
+    <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">프리셋 칸의 [삭제]를 누르면 먼저 고릅니다.</p>
+    <ul class="sbp-list" style="padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:0px !important;margin-top:8px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;">
+      <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:15px !important;margin-top:0px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">“이름”만 삭제</b> · 지금 적용 중인 프리셋 하나만 지웁니다.</li>
+      <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:15px !important;margin-top:0px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">여러 개 삭제</b> · 창에서 지울 프리셋을 골라 한 번에 지웁니다. 전체 선택도 됩니다.</li>
+    </ul>
+  </div>
+  <div class="sbp-show sbp-reveal">
+    <div class="sbp-one sbp-wide">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/delete-ask.webp" width="600" height="310" loading="lazy" alt="적용 중인 프리셋만 삭제할지 여러 개를 골라 삭제할지 묻는 창"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">삭제 · 고르기</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">CHARACTER</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">인물 고르기 · 폴더</h2></div></div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">01</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">인물 고르기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">인물 탭의 [고르기]를 누르면 인물마다 체크 칸이 생깁니다. 위에 붙는 바에서 전체 선택 · 폴더로 · 다른 범위로 · 삭제를 합니다. 지운 인물은 되돌리기로 다시 살릴 수 있습니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">인물 탭</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">고르기</span></div>
+    </div>
+  </div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">02</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">다른 범위로 보내기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">고른 인물이나 폴더를 현재 캐릭터 · 현재 채팅 · 계정 전체로 복사하거나 이동합니다. 받는 쪽에 이름이 같은 인물이 있으면 건너뛸지 덮어쓸지 묻습니다. 폴더 줄의 ⋯ 메뉴로 폴더째 보낼 수도 있습니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">고르기 바</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">다른 범위로</span></div>
+    </div>
+  </div>
+  <div class="sbp-show sbp-reveal">
+    <div class="sbp-pair">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/people.webp" width="600" height="675" loading="lazy" alt="인물 두 명을 고르고 폴더로 묶인 인물 탭 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">인물 고르기 · 폴더</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/send.webp" width="600" height="776" loading="lazy" alt="고른 인물을 다른 범위로 복사하거나 이동하는 메뉴 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">다른 범위로 보내기</figcaption></figure>
+    </div>
+  </div>
+
+</div>
+</details>
