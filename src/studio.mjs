@@ -18,6 +18,7 @@ import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
 import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { presetDetailFold } from './addon/preset-picker.mjs'; // [add] 씬북+ 적용 중 설명 접기
 import { deletePresetsButton } from './addon/import-preset.mjs'; // [add] 씬북+ 프리셋 여러 개 삭제
 import { presetDriftBar } from './addon/preset-drift.mjs'; // [add] 씬북+ 적용 중이던 프리셋과 달라지면 묻고 반영
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
@@ -204,7 +205,7 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
     const detail=el('details','ap2-preset-detail'),summary=el('summary','',applied?`적용 중 · ${applied.name}`:list.length?'적용 중인 프리셋 없음 · 지금 설정':'저장한 프리셋 없음 · 지금 설정');
     const lines=el('dl','ap2-preset-lines');
     for(const [label,value]of presetLines(applied?.config??c))lines.append(el('dt','',label),el('dd','',value));
-    detail.append(summary,lines);detail.open=Boolean(applied);box.append(detail);
+    detail.append(summary,lines);presetDetailFold(detail)/* [add] 씬북+: 적용 중 설명은 접힌 채로 시작 */;box.append(detail);
     const save=list=>{api.saveSettings({...api.settings(),...pending(),presets:list});return reopen();};
     const actions=el('div','ap2-actions');
     actions.append(button('새 프리셋으로 저장',async()=>{

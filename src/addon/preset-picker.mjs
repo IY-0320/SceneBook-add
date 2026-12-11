@@ -321,3 +321,10 @@ export function tidyBackupBox(box){
     state.extras=[...row.querySelectorAll(':scope > button')];row.classList.add('ap2-plus-backup-hidden');
     rebuildMenu(box);
 }
+
+// 프리셋 칸 '적용 중 · 이름' 설명: 처음엔 접힘, 사용자가 펼치면 이번 접속 동안 펼친 채로 (studio.mjs [add])
+let detailOpen=false;
+export function presetDetailFold(detail){
+    detail.open=detailOpen;
+    detail.addEventListener('toggle',()=>{detailOpen=detail.open;});
+}

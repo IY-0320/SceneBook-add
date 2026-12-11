@@ -16,6 +16,8 @@ const CSS=`
 .ap2-plus-folder-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ap2-plus-folder-count{flex:none;font-weight:400;font-size:.85em;opacity:.6}
 .ap2-plus-folder-head>.ap2-icon-button,.ap2-plus-folder-head>.ap2-action-menu,.ap2-plus-folder-head>input{flex:none}
+.ap2-plus-folder-head>.ap2-action-menu>.ap2-menu-trigger{background:none!important}
+.ap2-plus-folder-head>.ap2-action-menu>.ap2-menu-trigger[aria-expanded=true]{background:var(--ap2-2)!important}
 .ap2-plus-folder-star{background:none!important}.ap2-plus-folder-star i{opacity:.35}.ap2-plus-folder-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}
 .ap2-plus-folder-tick{background:none!important}.ap2-plus-folder-tick i{font-size:1.15em}.ap2-plus-folder-tick[aria-pressed=false] i{opacity:.55}
 .ap2-plus-folder-pick .ap2-body{display:flex;flex-direction:column;gap:10px}
