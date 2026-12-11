@@ -4,6 +4,7 @@
 // 같은 팝업을 시작 탭 빠른 선택, 맨 위 프리셋 칸, 그림 고치기(연필), 이미지 읽기의 프리셋 삭제에 씁니다.
 import { el, button, iconButton, modal, confirmAction, notice, actionMenu } from '../ui.mjs';
 import { LOOKS } from '../framing.mjs';
+import { askFolder, askText, folderHeader, cleanFolder } from './folder-ui.mjs';
 
 // 즐겨찾기는 프리셋 이름 목록으로 따로 둡니다(원본 설정 정리가 모르는 값을 지우므로).
 const FAV_KEY='autopic2_preset_favorites';
@@ -12,8 +13,67 @@ const stContext=()=>{try{return SillyTavern.getContext();}catch{return null;}};
 export function presetFavorites(){const value=stContext()?.extensionSettings?.[FAV_KEY];return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string'):[]);}
 function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[FAV_KEY]=[...set];c.saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}
 export function setPresetFavorite(name,on){const set=presetFavorites();if(on)set.add(name);else set.delete(name);writeFavorites(set);}
-export function renamePresetFavorite(from,to){const set=presetFavorites();if(!set.has(from))return;set.delete(from);set.add(to);writeFavorites(set);}
-export function dropPresetFavorites(names){const set=presetFavorites();let changed=false;for(const name of names)changed=set.delete(name)||changed;if(changed)writeFavorites(set);}
+// 이름을 바꾸거나 지우면 ★ · 폴더 기록도 같이 고칩니다.
+export function renamePresetFavorite(from,to){
+    const set=presetFavorites();if(set.has(from)){set.delete(from);set.add(to);writeFavorites(set);}
+    const map=presetFolders();if(map[from]){map[to]=map[from];delete map[from];writeFolders(map);}
+}
+export function dropPresetFavorites(names){
+    const set=presetFavorites();let changed=false;for(const name of names)changed=set.delete(name)||changed;if(changed)writeFavorites(set);
+    const map=presetFolders();let moved=false;for(const name of names)if(map[name]){delete map[name];moved=true;}if(moved)writeFolders(map);
+}
+
+// 폴더: {프리셋 이름: 폴더 이름}. 폴더 ★는 폴더 이름 목록. 둘 다 즐겨찾기처럼 따로 둡니다.
+const FOLDER_KEY='autopic2_preset_folders',FOLDER_FAV_KEY='autopic2_preset_folder_favorites';
+export function presetFolders(){
+    const value=stContext()?.extensionSettings?.[FOLDER_KEY];
+    return value&&typeof value==='object'&&!Array.isArray(value)?Object.fromEntries(Object.entries(value).filter(([,f])=>typeof f==='string'&&f)):{};
+}
+function writeFolders(map){const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[FOLDER_KEY]=map;c.saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}
+export function setPresetFolder(names,folder){const map=presetFolders(),name=cleanFolder(folder);for(const n of names){if(name)map[n]=name;else delete map[n];}writeFolders(map);}
+export function folderFavorites(){const value=stContext()?.extensionSettings?.[FOLDER_FAV_KEY];return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string'):[]);}
+function writeFolderFavorites(set){const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[FOLDER_FAV_KEY]=[...set];c.saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}
+export function setFolderFavorite(name,on){const set=folderFavorites();if(on)set.add(name);else set.delete(name);writeFolderFavorites(set);}
+export function renamePresetFolder(from,to){
+    const map=presetFolders();for(const [k,f]of Object.entries(map))if(f===from)map[k]=to;writeFolders(map);
+    const set=folderFavorites();if(set.has(from)){set.delete(from);set.add(to);writeFolderFavorites(set);}
+}
+export function clearPresetFolder(folder){
+    const map=presetFolders();for(const [k,f]of Object.entries(map))if(f===folder)delete map[k];writeFolders(map);
+    const set=folderFavorites();if(set.delete(folder))writeFolderFavorites(set);
+}
+// 지금 있는 프리셋이 쓰는 폴더 이름들(처음 나온 순서)
+export const folderNames=presets=>{const map=presetFolders();return[...new Set((presets??[]).map(p=>map[p.name]).filter(Boolean))];};
+// 보이는 줄들을 묶음으로: ★ 폴더 → ★ 즐겨찾기 → 다른 폴더 → 나머지. 폴더 안에는 그 폴더 프리셋이 모두 보입니다(★여도).
+// shown: [{preset,index}] · 돌려주는 값: [{folder?,star?,label?,items}]
+export function presetSections(shown,presets){
+    const fav=presetFavorites(),map=presetFolders(),favF=folderFavorites(),names=folderNames(presets);
+    const of=x=>map[x.preset.name]||'',sections=[];
+    for(const name of names.filter(n=>favF.has(n))){const items=shown.filter(x=>of(x)===name);if(items.length)sections.push({folder:name,star:true,items});}
+    const stars=shown.filter(x=>fav.has(x.preset.name));if(stars.length)sections.push({label:`★ 즐겨찾기 ${stars.length}`,items:stars});
+    for(const name of names.filter(n=>!favF.has(n))){const items=shown.filter(x=>of(x)===name);if(items.length)sections.push({folder:name,star:false,items});}
+    const rest=shown.filter(x=>!of(x)&&!fav.has(x.preset.name));if(rest.length)sections.push({label:sections.length?`나머지 ${rest.length}`:'',items:rest});
+    return sections;
+}
+// 폴더 펼침 상태(창을 다시 열어도 유지). 정한 적 없으면 ★ 폴더만 펼침, 검색 중에는 모두 펼침.
+const folderOpen=new Map();
+const isOpen=(name,query)=>!!query||(folderOpen.get(name)??folderFavorites().has(name));
+// 폴더 머리 줄(⋯: 이름 바꾸기 · 폴더 풀기). redraw(): 목록 다시 그리기
+function presetFolderHead(section,{query,redraw,tick=null}){
+    const name=section.folder;
+    return folderHeader({name,count:section.items.length,open:isOpen(name,query),tick,
+        onToggle:()=>{folderOpen.set(name,!isOpen(name,query));redraw();},
+        star:{on:section.star,toggle:()=>{setFolderFavorite(name,!section.star);redraw();}},
+        menu:[
+            {label:'폴더 이름 바꾸기',icon:'fa-pen',run:async()=>{const next=await askText({title:'폴더 이름 바꾸기',label:'폴더 이름',value:name});if(!next||next===name)return;renamePresetFolder(name,next);if(folderOpen.has(name)){folderOpen.set(next,folderOpen.get(name));folderOpen.delete(name);}redraw();}},
+            {label:'폴더 풀기 (프리셋은 그대로)',icon:'fa-folder-minus',run:()=>{clearPresetFolder(name);folderOpen.delete(name);redraw();notice(`“${name}” 폴더를 풀었습니다.`);}},
+        ]});
+}
+// 프리셋 하나를 폴더에 넣거나 빼기
+export async function choosePresetFolder(preset,presets){
+    const map=presetFolders(),next=await askFolder({title:'프리셋 폴더',subtitle:preset.name,folders:folderNames(presets),current:map[preset.name]||null});
+    if(next===null)return false;setPresetFolder([preset.name],next);notice(next?`“${preset.name}”을 “${next}” 폴더에 넣었습니다.`:`“${preset.name}”을 폴더에서 뺐습니다.`);return true;
+}
 
 // [{preset,index}]: ★ 먼저, 그 안에서는 저장한 순서
 export function orderedPresets(presets){
@@ -42,7 +102,11 @@ const CSS=`
 .ap2-plus-picker-preview{font-size:.82em;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ap2-plus-picker-star i{color:var(--ap2-fg)!important;opacity:.35}
 .ap2-plus-picker-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}
-.ap2-plus-picker-tick{width:18px;height:18px;flex:none;margin:0 4px;accent-color:var(--ap2-fg)}
+.ap2-plus-picker-tick{flex:none;background:none!important}.ap2-plus-picker-tick i{font-size:1.15em}.ap2-plus-picker-tick[aria-pressed=false] i{opacity:.55}
+.ap2-plus-picker-folder{flex:none;background:none!important}.ap2-plus-picker-folder i{opacity:.35}.ap2-plus-picker-folder[data-on=true] i{opacity:.8}
+.ap2-plus-picker-row.ap2-plus-in-folder{margin-left:14px}
+.ap2-plus-picker-bulk{display:flex;justify-content:flex-end;gap:6px}
+.ap2-plus-picker-list>.ap2-plus-folder-head{background:var(--ap2-1)}
 .ap2-plus-chooser{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
 .ap2-plus-chooser-name{flex:1 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .ap2-plus-chooser-name[aria-disabled=true]{cursor:default}
@@ -54,13 +118,17 @@ function addStyle(){if(document.getElementById('ap2-plus-picker-css'))return;con
 // 팝업 열기.
 // presets: 프리셋 목록, current: 지금 고른 번호(-1 없음), noneLabel: '사용 안 함' 줄 이름(없으면 그 줄 없음)
 // onPick(index): 한 개 고르기(-1은 noneLabel). multi가 있으면 여러 개 골라 multi.run(indexes)로 넘깁니다(삭제 등).
-export function openPresetPicker({title='프리셋 고르기',presets=[],current=-1,noneLabel='',onPick=()=>{},multi=null}){
+export function openPresetPicker({title='프리셋 고르기',presets=[],current=-1,noneLabel='',onPick=()=>{},multi=null,checked=[]}){
     addStyle();
     const pick=index=>{dialog.close();Promise.resolve().then(()=>onPick(index)).catch(e=>notice(e.message,true));};
     const {dialog,body}=modal(title,`${presets.length}개 · ★ 즐겨찾기가 맨 위에 보입니다`);dialog.classList.add('ap2-plus-picker');
     const search=el('input','ap2-plus-picker-search');search.type='search';search.placeholder='프리셋 이름 · 프롬프트 검색';search.setAttribute('aria-label','프리셋 검색');
-    const list=el('div','ap2-plus-picker-list'),chosen=new Set();
-    body.append(search,list);
+    const list=el('div','ap2-plus-picker-list'),chosen=new Set(checked.filter(i=>presets[i]));
+    body.append(search);
+    // 여러 개 고르기: 보이는 것 전체 고르기 / 전체 풀기
+    let allButton=null,visible=[];
+    if(multi){const bar=el('div','ap2-plus-picker-bulk');allButton=button('전체 선택',()=>{const every=visible.length&&visible.every(i=>chosen.has(i));for(const i of visible){if(every)chosen.delete(i);else chosen.add(i);}render();},false,'fa-check-double');bar.append(allButton);body.append(bar);}
+    body.append(list);
     let footerButton=null;
     if(multi){
         const footer=el('footer','ap2-footer');
@@ -73,20 +141,25 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
         if(multi.danger)footerButton.classList.add('ap2-danger');
         footer.append(button('취소',()=>dialog.close()),footerButton);dialog.append(footer);
     }
-    const sync=()=>{if(footerButton){footerButton.disabled=!chosen.size;footerButton.lastChild.textContent=`${multi.label??'삭제'}${chosen.size?` (${chosen.size})`:''}`;}};
+    const sync=()=>{if(footerButton){footerButton.disabled=!chosen.size;footerButton.lastChild.textContent=`${multi.label??'삭제'}${chosen.size?` (${chosen.size})`:''}`;}if(allButton)allButton.lastChild.textContent=visible.length&&visible.every(i=>chosen.has(i))?'전체 해제':`전체 선택${visible.length?` (${visible.length})`:''}`;};
     const row=({preset,index},fav)=>{
         const line=el('div','ap2-plus-picker-row');line.dataset.current=String(index===current);
         const main=el('button','ap2-plus-picker-main');main.type='button';
         main.append(el('span','ap2-plus-picker-name',`${preset.name}${index===current&&!multi?' · 적용 중':''}`),el('span','ap2-plus-picker-preview',presetPreview(preset.config)));
         main.title=preset.config?.style??'';
         let tick=null;
-        if(multi){tick=el('input','ap2-plus-picker-tick');tick.type='checkbox';tick.checked=chosen.has(index);tick.setAttribute('aria-label',`${preset.name} 고르기`);
-            const toggle=()=>{if(chosen.has(index))chosen.delete(index);else chosen.add(index);tick.checked=chosen.has(index);sync();};
-            tick.addEventListener('change',()=>{if(tick.checked!==chosen.has(index))toggle();});main.addEventListener('click',toggle);line.append(tick);}
+        if(multi){
+            // 테마가 체크 칸을 까맣게 칠하므로 아이콘으로 그립니다(□ · ☑). 폴더 머리 줄 표시도 같이 바뀌게 다시 그립니다.
+            const on=chosen.has(index),toggle=()=>{if(chosen.has(index))chosen.delete(index);else chosen.add(index);render();};
+            tick=iconButton(`${preset.name} ${on?'풀기':'고르기'}`,'fa-square-check',toggle);tick.classList.add('ap2-plus-picker-tick');tick.setAttribute('aria-pressed',String(on));
+            if(!on)tick.querySelector('i')?.classList.replace('fa-solid','fa-regular'),tick.querySelector('i')?.classList.replace('fa-square-check','fa-square');
+            line.dataset.picked=String(on);main.addEventListener('click',toggle);line.append(tick);}
         else main.addEventListener('click',()=>pick(index));
         const star=iconButton(fav?'즐겨찾기에서 빼기':'즐겨찾기','fa-star',()=>{setPresetFavorite(preset.name,!fav);render();});
         star.classList.add('ap2-plus-picker-star');star.setAttribute('aria-pressed',String(fav));
-        line.append(main,star);return line;
+        const folder=presetFolders()[preset.name]||'',move=iconButton(folder?`폴더: ${folder} (바꾸기)`:'폴더에 넣기',folder?'fa-folder':'fa-folder-plus',async()=>{if(await choosePresetFolder(preset,presets))render();});
+        move.classList.add('ap2-plus-picker-folder');if(folder)move.dataset.on='true';
+        line.append(main,move,star);return line;
     };
     function render(){
         const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();list.replaceChildren();
@@ -96,9 +169,19 @@ export function openPresetPicker({title='프리셋 고르기',presets=[],current
             main.addEventListener('click',()=>pick(-1));none.append(main);list.append(none);
         }
         const shown=orderedPresets(presets).filter(x=>matchesQuery(x.preset,query));
-        const stars=shown.filter(x=>fav.has(x.preset.name)),rest=shown.filter(x=>!fav.has(x.preset.name));
-        if(stars.length){list.append(el('p','ap2-plus-picker-group',`★ 즐겨찾기 ${stars.length}`));for(const x of stars)list.append(row(x,true));}
-        if(rest.length){if(stars.length)list.append(el('p','ap2-plus-picker-group',`나머지 ${rest.length}`));for(const x of rest)list.append(row(x,false));}
+        visible=shown.map(x=>x.index);
+        for(const section of presetSections(shown,presets)){
+            if(section.folder){
+                const ids=section.items.map(x=>x.index),on=ids.filter(i=>chosen.has(i)).length;
+                const tick=multi?{checked:on===ids.length,indeterminate:on>0&&on<ids.length,change:value=>{for(const i of ids){if(value)chosen.add(i);else chosen.delete(i);}render();}}:null;
+                list.append(presetFolderHead(section,{query,redraw:render,tick}));
+                if(!isOpen(section.folder,query))continue;
+                for(const x of section.items){const r=row(x,fav.has(x.preset.name));r.classList.add('ap2-plus-in-folder');list.append(r);}
+            }else{
+                if(section.label)list.append(el('p','ap2-plus-picker-group',section.label));
+                for(const x of section.items)list.append(row(x,fav.has(x.preset.name)));
+            }
+        }
         if(!shown.length)list.append(el('p','ap2-muted',presets.length?'검색 결과가 없습니다.':'저장한 프리셋이 없습니다.'));
         sync();
     }
@@ -140,6 +223,8 @@ const BACKUP_CSS=`
 .ap2-plus-backup-list .ap2-preset-row>span{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
 .ap2-plus-backup-star{flex:none;background:none!important}.ap2-plus-backup-star i{opacity:.35}.ap2-plus-backup-star[aria-pressed=true] i{color:#f5b301!important;opacity:1}
 .ap2-plus-backup-list .ap2-action-menu{flex:none}
+.ap2-plus-backup-list .ap2-preset-row.ap2-plus-in-folder{margin-left:14px}
+.ap2-plus-backup-list>.ap2-plus-folder-head{background:var(--ap2-1)}
 .ap2-plus-backup-hidden{display:none!important}
 `;
 function askName(onSave){
@@ -170,21 +255,32 @@ export function backupPresetList({box,presets=[],active=-1,actions,showAll=false
     const list=el('div','ap2-plus-backup-list');box.append(search,list);
     function render(){
         const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();list.replaceChildren();
-        const shown=orderedPresets(presets).filter(({preset,index})=>query?matchesQuery(preset,query):all||fav.has(preset.name)||index===active);
-        for(const {preset,index} of shown){
+        const map=presetFolders(),favF=folderFavorites();
+        const shown=orderedPresets(presets).filter(({preset,index})=>query?matchesQuery(preset,query):all||fav.has(preset.name)||index===active||favF.has(map[preset.name]));
+        const line=({preset,index})=>{
             const on=fav.has(preset.name),row=el('div','ap2-preset-row');
             const star=iconButton(on?'즐겨찾기에서 빼기':'즐겨찾기','fa-star',()=>{setPresetFavorite(preset.name,!on);render();});
             star.classList.add('ap2-plus-backup-star');star.setAttribute('aria-pressed',String(on));
             const name=el('span','',preset.name);name.title=presetPreview(preset.config);row.append(star,name);
             const [apply,remove]=actions(preset,index);
             if(index===active)row.append(el('b','ap2-active-badge','적용 중'));else row.append(apply);
-            const menu=actionMenu([{label:'적용',icon:'fa-check',run:()=>apply.click()},{label:'삭제',icon:'fa-trash-can',danger:true,run:()=>remove.click()}],`${preset.name} 더 보기`,{compact:true});
+            const menu=actionMenu([{label:'적용',icon:'fa-check',run:()=>apply.click()},{label:map[preset.name]?`폴더 바꾸기 · ${map[preset.name]}`:'폴더에 넣기',icon:'fa-folder',run:async()=>{if(await choosePresetFolder(preset,presets))render();}},{label:'삭제',icon:'fa-trash-can',danger:true,run:()=>remove.click()}],`${preset.name} 더 보기`,{compact:true});
             menu.querySelector('.ap2-menu-trigger i')?.classList.replace('fa-ellipsis','fa-ellipsis-vertical');
-            row.append(menu);list.append(row);
+            row.append(menu);return row;
+        };
+        for(const section of presetSections(shown,presets)){
+            if(section.folder){
+                list.append(presetFolderHead(section,{query,redraw:render}));
+                if(!isOpen(section.folder,query))continue;
+                for(const x of section.items){const r=line(x);r.classList.add('ap2-plus-in-folder');list.append(r);}
+            }else{
+                if(section.label)list.append(el('p','ap2-plus-picker-group',section.label));
+                for(const x of section.items)list.append(line(x));
+            }
         }
         const starCount=presets.filter(p=>fav.has(p.name)).length;
         if(!shown.length)list.append(el('p','ap2-muted',query?'검색 결과가 없습니다.':'★ 즐겨찾기한 프리셋이 여기에 보입니다. ⋯ 메뉴의 전체 보기나 검색에서 ★를 눌러 추가하세요.'));
-        else if(!query&&!all&&!starCount)list.append(el('p','ap2-muted','★ 즐겨찾기한 프리셋이 여기에 보입니다. ⋯ 메뉴의 전체 보기에서 ★를 눌러 추가하세요.'));
+        else if(!query&&!all&&!starCount&&!shown.some(x=>favF.has(map[x.preset.name])))list.append(el('p','ap2-muted','★ 즐겨찾기한 프리셋이 여기에 보입니다. ⋯ 메뉴의 전체 보기에서 ★를 눌러 추가하세요.'));
         rebuildMenu(box);
     }
     search.addEventListener('input',event=>{event.stopPropagation();render();});

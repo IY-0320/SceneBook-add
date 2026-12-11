@@ -129,7 +129,7 @@ function cleanSettings(value,lenient=false) {
         if(!Array.isArray(item.profiles??[])||(item.profiles??[]).length>10)throw new Error('한 인물의 외형 프로필은 최대 10개입니다.');
         const profiles=(item.profiles??[]).map(p=>({id:text(p.id,100),name:text(p.name,100),appearance:text(p.appearance??'',12000),outfit:text(p.outfit??'',4000),condition:text(p.condition??'',2000)}));
         if(profiles.some(p=>!p.id||!p.name)||new Set(profiles.map(p=>p.id)).size!==profiles.length)throw new Error('외형 프로필 이름과 ID를 확인하세요.');
-        return{id:text(item.id??crypto.randomUUID(),100),name:text(item.name,100),appearance:text(item.appearance??'',12000),outfit:text(item.outfit??'',4000),negative:text(item.negative??'',4000),player:!!item.player,profiles};
+        return{id:text(item.id??crypto.randomUUID(),100),name:text(item.name,100),appearance:text(item.appearance??'',12000),outfit:text(item.outfit??'',4000),negative:text(item.negative??'',4000),player:!!item.player,profiles,...(item.folder?{folder:text(item.folder,60)}:{})/* [add] 씬북+ 인물 폴더 */};
     });
     if(c.library.some(x=>!x.name))throw new Error('인물 이름을 입력하세요.');
     if(new Set(c.library.map(x=>x.name)).size!==c.library.length)throw new Error('인물 이름은 중복될 수 없습니다.');

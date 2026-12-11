@@ -1,4 +1,5 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
+import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
 
 // The people the AI may draw, with the look each one keeps between pictures.
 // `state.scope` remembers which layer (account, character, chat) is being edited.
@@ -53,6 +54,7 @@ export function charactersPage(page,{api,open,state}){
         const actions=el('div','ap2-actions');const up=iconButton('위로','fa-arrow-up',()=>{if(!i)return;remember();[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];render(true);}),down=iconButton('아래로','fa-arrow-down',()=>{if(i>=drafts.length-1)return;remember();[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];render(true);});up.disabled=i===0;down.disabled=i===drafts.length-1;actions.classList.add('ap2-card-actions');actions.append(up,down,iconButton('인물 삭제','fa-trash-can',async()=>{if(!await confirmAction('인물 삭제',`“${item.name||'이 인물'}”을 라이브러리에서 삭제할까요? 인물 탭을 떠나기 전 되돌리기로 복구할 수 있습니다.`))return;remember();drafts.splice(i,1);render(true);}));card.append(actions);list.append(card);
     }if(save)page.dispatchEvent(new Event('input'));};render();
     list._plusMove=(from,to)=>{remember();drafts.splice(to,0,...drafts.splice(from,1));render(true);}; // [add] 씬북+ 꾹 눌러 드래그로 인물 순서 바꾸기(addon/reorder.mjs)
+    characterTools(page,list,{get:()=>drafts,set:(next,undo=true)=>{if(undo)remember();drafts=next;render(true);},api,scope:editingScope,choices,contextKey,toolbar}); // [add] 씬북+ 고르기 · 폴더 · 다른 범위로 보내기(addon/character-folders.mjs)
     const world=foldout(page,'세계관 · 연출 · 플레이어 시점');
     addField(world,fields,'world','세계관',c.world,{multiline:true,help:'시대·건축·문화권의 기본값. 본문에 명시된 사실을 우선합니다.'});
     addField(world,fields,'direction','연출 지시',c.direction,{multiline:true});

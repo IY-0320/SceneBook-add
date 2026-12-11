@@ -18,6 +18,7 @@ import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
 import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { deletePresetsButton } from './addon/import-preset.mjs'; // [add] 씬북+ 프리셋 여러 개 삭제
 import { presetDriftBar } from './addon/preset-drift.mjs'; // [add] 씬북+ 적용 중이던 프리셋과 달라지면 묻고 반영
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
@@ -228,10 +229,7 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
         },false,'fa-floppy-disk'));
     }
     actions.append(button('이미지에서 가져오기',()=>imageImport(api,reopen),false,'fa-file-image'));
-    if(applied)actions.append(button('삭제',async()=>{
-        if(!await confirmAction('프리셋 삭제',`“${applied.name}”을 삭제할까요? 지금 설정은 그대로 남습니다.`))return;
-        dropPresetFavorites([applied.name]);/* [add] 즐겨찾기에서도 뺌 */return save((api.settings().presets??[]).filter(p=>p.name!==applied.name));
-    },false,'fa-trash-can'));
+    if(list.length)actions.append(deletePresetsButton(api,{label:'삭제',checkActive:true,after:()=>{api.saveSettings({...api.settings(),...pending()});return reopen();}})); /* [add] 씬북+: 골라서 여러 개 삭제(적용 중인 프리셋은 미리 골라 둠) */
     box.append(actions,el('p','ap2-muted',applied?'아래 설정을 고치면 이 프리셋과 달라져 적용 중 표시가 풀립니다. 그대로 두려면 고친 뒤 기존 프리셋에 덮어쓰세요.':'NovelAI에서 받은 원본 PNG의 프롬프트 · 설정을 가져온 뒤 새 프리셋으로 저장할 수 있습니다.'));
 }
 function promptPage(page,{api,open}){

@@ -52,15 +52,18 @@ function askAndSave(api,{fileName,config}){
 }
 
 // '프리셋 삭제' 버튼: 검색 팝업에서 여러 개 골라 확인 후 지웁니다. 지운 프리셋이 적용 중이면 고른 기록도 비웁니다.
-export function deletePresetsButton(api){
-    return button('프리셋 삭제',()=>{
+// label: 버튼 이름, checkActive: 적용 중인 프리셋을 미리 골라 둠, after(): 지운 뒤(탭 다시 그리기 등)
+export function deletePresetsButton(api,{label='프리셋 삭제',checkActive=false,after=null}={}){
+    return button(label,()=>{
         const presets=api.settings().presets??[];
         if(!presets.length)throw new Error('저장한 프리셋이 없습니다.');
-        openPresetPicker({title:'프리셋 삭제',presets,multi:{label:'삭제',danger:true,confirm:{title:'프리셋 삭제',message:names=>`${names.length}개를 삭제할까요? 되돌릴 수 없습니다.\n${names.slice(0,8).join(', ')}${names.length>8?` 외 ${names.length-8}개`:''}`},run:indexes=>{
+        const active=api.activeStyle?.()??-1;
+        openPresetPicker({title:'프리셋 삭제',presets,checked:checkActive&&active>=0?[active]:[],multi:{label:'삭제',danger:true,confirm:{title:'프리셋 삭제',message:names=>`${names.length}개를 삭제할까요? 되돌릴 수 없습니다.\n${names.slice(0,8).join(', ')}${names.length>8?` 외 ${names.length-8}개`:''}`},run:indexes=>{
             const latest=api.settings(),names=new Set(indexes.map(i=>presets[i]?.name).filter(Boolean)),active=(latest.presets??[])[api.activeStyle?.()??-1]?.name;
             api.saveSettings({...latest,presets:(latest.presets??[]).filter(p=>!names.has(p.name))});
             dropPresetFavorites([...names]);if(active&&names.has(active))api.setActiveStyle?.('');
             notice(`프리셋 ${names.size}개를 삭제했습니다.`);
+            return after?.();
         }}});
     },false,'fa-trash-can');
 }
