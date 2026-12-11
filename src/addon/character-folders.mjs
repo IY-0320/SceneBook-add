@@ -10,13 +10,14 @@ const CSS=`
 .ap2-plus-cbar{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;padding:8px;border-radius:14px;background:var(--ap2-surface-solid,var(--ap2-1));box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .ap2-plus-cbar>.ap2-plus-cbar-count{flex:1 1 100%;margin:0 4px;font-weight:700}
 .ap2-plus-cbar>.ap2-button,.ap2-plus-cbar>.ap2-action-menu{flex:none}
-.ap2-plus-cselect details.ap2-character>summary{cursor:pointer}
-.ap2-plus-ctick{margin:0 8px 0 0;font-size:1.15em;pointer-events:none}
+.ap2-plus-cselect .ap2-stack>details.ap2-character>summary{cursor:pointer;justify-content:flex-start}
+.ap2-plus-cselect .ap2-stack>details.ap2-character>summary::after{margin-left:auto}
+.ap2-plus-ctick{margin:0;font-size:1.15em;pointer-events:none}
 .ap2-plus-ctick.fa-regular{opacity:.55}
-.ap2-plus-cselect details.ap2-character[data-plus-picked=true]>summary{outline:1.5px solid var(--ap2-fg);outline-offset:-1.5px;border-radius:12px}
-.ap2-stack>.ap2-plus-folder-head{background:var(--ap2-1)}
+.ap2-plus-cselect .ap2-stack>details.ap2-character[data-plus-picked=true]{outline:1.5px solid var(--ap2-fg);outline-offset:-1.5px}
+.ap2-stack>.ap2-plus-folder-head{margin:0 0 8px;background:var(--ap2-1)}
 .ap2-stack>details.ap2-character.ap2-plus-in-folder{margin-left:14px}
-.ap2-plus-cgroup{margin:10px 4px 0;font-size:.85em;opacity:.7}
+.ap2-plus-cgroup{margin:14px 4px 8px;font-size:.85em;opacity:.7}
 `;
 function addStyle(){addFolderStyle();if(document.getElementById('ap2-plus-cfolder-css'))return;const style=document.createElement('style');style.id='ap2-plus-cfolder-css';style.textContent=CSS;document.head.append(style);}
 
