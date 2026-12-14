@@ -5,7 +5,7 @@
 export function selectionRule(sel){
     if(!sel?.blocks?.length)return'';
     const list=sel.blocks.length>1?`blocks ${sel.blocks[0]} to ${sel.blocks.at(-1)}`:`block ${sel.blocks[0]}`;
-    return `SELECTED PASSAGE: the user selected this part of the reply to illustrate (TARGET ${list}): "${sel.text}". Write exactly one scene that shows this moment only, with its people, action and setting; do not illustrate the start of the reply or any other block. Place it after block ${sel.blocks.at(-1)} and copy its evidence from that block.`;
+    return `SELECTED PASSAGE: the user selected this part of the reply to illustrate (TARGET ${list}): "${sel.text}". Write exactly one scene that shows this moment only, with its people, action and setting; do not illustrate the start of the reply or any other block. Place it after block ${sel.blocks.at(-1)} and copy its evidence from that block. WHO IS THERE: work out the people of this moment from the whole reply and the recent chat, not from the selected words alone. The speaker of a quoted line is present even when not named, and a name, title or form of address in it (senpai, hyung, oppa, sensei, a nickname) points to the person spoken to; find both among the people of the surrounding text. Use only library characters who take part in this moment in the reply; never bring in another library character because the library lists them, and never change anyone's sex.`;
 }
 
 // 장면은 한 장만, 고른 부분이 끝나는 문단 뒤에 둡니다. 그린 설정에는 고른 부분 표시를 남기지 않습니다.

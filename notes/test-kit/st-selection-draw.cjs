@@ -32,6 +32,7 @@ const {chromium}=require('playwright');const dir=process.argv[2]||'.';
  await d.screenshot({path:`${dir}/s2-dialog.png`});
  await d.getByRole('radio',{name:'AI가 장면 쓰기'}).click().catch(()=>{});await d.getByRole('button',{name:'생성'}).click();await p.waitForTimeout(4500);
  let ask=await p.evaluate(()=>window.__asks.at(-1)??'');
+ console.log('AI 지시에 인물 찾기 규칙',ask.includes('WHO IS THERE')&&ask.includes('never bring in another library character'));
  console.log('AI 지시에 SELECTED PASSAGE',/SELECTED PASSAGE[^"]*TARGET block 4\)/.test(ask),'| 고른 원문 들어감',ask.includes('階段の上から足音が近づ'));
  console.log('배치(원문 화면) →',await layout());
  console.log('그린 설정에 고른 부분 표시 안 남음',await p.evaluate(()=>{const v=JSON.stringify(SillyTavern.getContext().chat[0].extra?.autopic2??{});return v.length>20&&!v.includes('plusSelection')&&!v.includes('SELECTED');}));
