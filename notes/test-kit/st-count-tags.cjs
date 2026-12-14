@@ -24,8 +24,9 @@ const {chromium}=require('playwright');
  console.log('남자 둘 →',await run([{name:'하준',action:'sitting, leaning on another'},{name:'서윤',action:'sitting, smile'}]));
  console.log('남녀 →',await run([{name:'하준',action:'sitting'},{name:'서연',action:'sitting, smile'}]));
  await p.evaluate(()=>{window.__panels=[{text:'1girl, 1boy, sofa, leaning',characters:[{name:'하준',action:'sitting'},{name:'서윤',action:'sitting'}]},{text:'1girl, 1boy, close-up, face',characters:[{name:'하준',action:'blush'}]},{text:'window, night, rain',characters:[]}];const s=SillyTavern.getContext().extensionSettings.autopic2;s.pageFormat='webtoon';});
- { const r=await run([{name:'하준',action:'sitting'},{name:'서윤',action:'sitting'}]);const sc=sent.at(-1);
+ { const r=await run([]);const sc=sent.at(-1);
    console.log('웹툰 칸 →',sc?.prompt?.match(/(first|second|third) panel[^.]*/gi)?.join(' / ')??r);
+   console.log('모든 칸에 공통(인물 목록 비움) →',sc?.prompt?.split(', panels of different heights')[0].split('best quality, ')[1]);
    console.log('칸 글에 1girl 남음',/panel[^.]*1girl/i.test(sc?.prompt??''),'| 첫 칸 2boys',/first panel[^.]*2boys/i.test(sc?.prompt??''),'| 둘째 칸 1boy',/second panel[^.]*\b1boy/i.test(sc?.prompt??'')); }
  await p.evaluate(()=>{window.__panels=null;});
  await p.evaluate(async v=>{const c=SillyTavern.getContext();const m=c.chat[0];m.mes=v.mes;m.extra=v.extra;Object.assign(c.extensionSettings.autopic2,v.s);c.saveSettingsDebounced();await c.saveChat();await new Promise(r=>setTimeout(r,2500));},saved);

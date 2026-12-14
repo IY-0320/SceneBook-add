@@ -26,7 +26,14 @@ export function plusFixCount(prompt,characters){
 }
 
 // 만화 · 웹툰 페이지: 칸마다 그 칸에 나오는 인물로 칸 글의 인원수 태그를 바로잡습니다.
-export function plusFixPanels(page){
-    for(const panel of page?.panels??[])panel.text=plusFixCount(panel.text,panel.characters);
+// 페이지는 인물이 칸 안에만 있고 장면 인물 목록이 비어 있곤 해서, '모든 칸에 공통'(scene.prompt)은
+// 모든 칸의 인물을 이름으로 한 번씩만 세어 바로잡습니다.
+export function plusFixPanels(page,scene){
+    const panels=page?.panels??[];
+    for(const panel of panels)panel.text=plusFixCount(panel.text,panel.characters);
+    if(scene&&!scene.characters?.length){
+        const people=[...new Map(panels.flatMap(panel=>panel.characters??[]).map(c=>[c?.name||c?.prompt,c])).values()];
+        scene.prompt=plusFixCount(scene.prompt,people);
+    }
     return page;
 }

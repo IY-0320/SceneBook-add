@@ -301,7 +301,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
                 const size=orientation(input.size);if(size)scene.size=size;else if(existing[i]?.size)scene.size=existing[i].size;
                 scene.camera=fixViewpoint(scene).camera;
                 scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,target.config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
-                if(page)Object.assign(scene,{page:plusFixPanels(page)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(target.config),bubbles:!!target.config.speechBubbles});
+                if(page)Object.assign(scene,{page:plusFixPanels(page,scene)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(target.config),bubbles:!!target.config.speechBubbles});
                 if(cutMode(target.config))scene.cut=true;
                 accepted.push(existing.length?mergeRevision(existing[i],scene,revisionScope):scene);
             }catch(e){errors.push(`${i+1}번: ${e.message}`);if(existing[i])accepted.push(structuredClone(existing[i]));}

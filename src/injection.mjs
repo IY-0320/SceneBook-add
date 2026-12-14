@@ -207,7 +207,7 @@ export function injectedScenes(value, source, config, {onInvalid} = {}) {
         // A viewpoint no camera can take (lying seen from below, two lying seen from the side) becomes from above.
         scene.camera=fixViewpoint(scene).camera;
         scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
-        if(page)Object.assign(scene,{page:plusFixPanels(page)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
+        if(page)Object.assign(scene,{page:plusFixPanels(page,scene)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
         if(cutMode(config))scene.cut=true;
         return scene;
     };
