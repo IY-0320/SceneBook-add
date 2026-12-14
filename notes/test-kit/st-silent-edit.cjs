@@ -44,6 +44,7 @@ const {chromium}=require('playwright');const dir=process.argv[2]||'.';
  const host=p.locator('#ap2-settings');await host.locator('.inline-drawer-toggle').first().click();await p.waitForTimeout(800);
  await host.getByRole('tab',{name:'표시'}).click();await p.waitForTimeout(800);
  const sw=host.locator('.ap2-plus-seldraw-toggle');console.log('스위치 보임',await sw.isVisible(),'| 처음 켜짐',await sw.locator('input').isChecked());
+ {const mt=host.locator('.ap2-plus-meta-toggle');console.log('메타데이터 스위치 보임',await mt.isVisible(),'| 처음 켜짐',await mt.locator('input').isChecked());if(process.argv[2])await mt.screenshot({path:require('path').join(process.argv[2],'meta-toggle.png')}).catch(()=>{});}
  await sw.scrollIntoViewIfNeeded();await host.screenshot({path:`${dir}/e2-toggle.png`});
  await sw.click();await p.waitForTimeout(400);
  await p.click('#extensions-settings-button .drawer-toggle');await p.waitForTimeout(500);

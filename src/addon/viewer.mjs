@@ -5,6 +5,7 @@
 // - 제목: 삽화 · 그림체 프리셋 이름
 // 원본 openViewer와 같은 모양으로 불러 쓸 수 있게 만들었습니다: openViewer({items,index,describe,onShow}) → {dialog,show}
 import { MODELS, safeImagePath } from '../../plugin/core.mjs';
+import { plusSaveLink } from './save-metadata.mjs';
 import { el, button, iconButton, actionMenu, modal } from '../ui.mjs';
 import { sceneLabel } from '../scene-label.mjs';
 import { enableSequence } from './viewer-swipe.mjs';
@@ -41,7 +42,7 @@ export function openViewer({items,index=0,describe=()=>({}),onShow=()=>{}}){
         footer.replaceChildren();
         for(const item of list){const b=button(item.label,()=>run(item),false,item.icon??'');if(item.danger)b.classList.add('ap2-danger');footer.append(b);}
         const download=el('a','ap2-button');download.href=shownUrl(target);download.download=`${target.id}.png`;download.title='원본 PNG 저장';download.setAttribute('aria-label','원본 PNG 저장');
-        const glyph=el('i','fa-solid fa-download');glyph.setAttribute('aria-hidden','true');download.append(glyph,el('span','','저장'));footer.append(download);
+        const glyph=el('i','fa-solid fa-download');glyph.setAttribute('aria-hidden','true');download.append(glyph,el('span','','저장'));plusSaveLink(download,`${target.id}.png`);footer.append(download);
         if(extra.length)footer.append(actionMenu(extra.map(item=>({...item,run:()=>run(item)}))));
     };
     const first=describe(job);fill(job,first.actions??[],first.more??[]);dialog.append(footer);

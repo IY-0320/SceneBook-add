@@ -1,0 +1,43 @@
+// 씬북+ · 그림 [저장]할 때 메타데이터 넣기 / 빼기
+// NovelAI가 만든 PNG에는 프롬프트 · 시드 같은 생성 정보가 두 군데 들어 있습니다.
+//  ① 글 조각(tEXt · iTXt · zTXt 등)  ② 투명도(알파) 값의 맨 끝 자리에 숨긴 정보(stealth)
+// 끄면 받을 때만 그림을 캔버스로 다시 만들어 ①을 없애고, 거의 불투명한 점(알파 254 · 255)을 255로 맞춰 ②도 지웁니다.
+// 진짜 투명한 부분(투명 배경)은 그대로 둡니다. 서버에 있는 원본 파일은 바뀌지 않습니다.
+import { field } from '../ui.mjs';
+
+const ON_KEY='autopic2_save_metadata';
+const stContext=()=>globalThis.SillyTavern?.getContext?.();
+export function saveMetadataOn(){return stContext()?.extensionSettings?.[ON_KEY]!==false;}
+
+export function plusSaveMetadataToggle(place){
+    const f=field('그림 [저장]할 때 메타데이터 넣기',saveMetadataOn(),{type:'checkbox',help:'끄면 [저장]으로 받는 PNG에서 프롬프트 · 시드 같은 생성 정보를 빼고 저장합니다. 서버에 있는 원본 파일과 갤러리는 그대로입니다.'});
+    f.wrap.classList.add('ap2-plus-meta-toggle');
+    f.input.addEventListener('change',()=>{const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[ON_KEY]=f.input.checked;c.saveSettingsDebounced?.();});
+    place.append(f.wrap);
+}
+
+// 생성 정보를 뺀 PNG(Blob)
+export async function stripMetadata(blob){
+    const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
+    const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+    const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(bitmap,0,0);bitmap.close?.();
+    const data=g.getImageData(0,0,canvas.width,canvas.height),px=data.data;
+    for(let i=3;i<px.length;i+=4)if(px[i]>=254)px[i]=255;
+    g.putImageData(data,0,0);
+    return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('그림을 다시 만들지 못했습니다.')),'image/png'));
+}
+
+// [저장] 링크: 켜져 있으면 원본 그대로, 꺼져 있으면 정보를 뺀 사본을 받습니다.
+export function plusSaveLink(link,name){
+    link.addEventListener('click',async event=>{
+        if(saveMetadataOn()||link.dataset.plusBusy)return;
+        event.preventDefault();link.dataset.plusBusy='1';
+        try{
+            const response=await fetch(link.href);if(!response.ok)throw new Error(`그림을 불러오지 못했습니다 (${response.status})`);
+            const url=URL.createObjectURL(await stripMetadata(await response.blob()));
+            const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
+            setTimeout(()=>URL.revokeObjectURL(url),10000);
+        }catch(error){globalThis.toastr?.error?.(error.message,'씬북+');}
+        finally{delete link.dataset.plusBusy;}
+    });
+}
