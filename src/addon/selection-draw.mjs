@@ -6,6 +6,7 @@
 // 그림은 고른 부분이 끝나는 원문 문단 뒤에 붙습니다(selection-rule.mjs).
 import { illustrationBlocks } from '../context.mjs';
 import { sourceIndexes } from './para-align.mjs';
+import { field } from '../ui.mjs';
 
 const CSS=`
 .ap2-plus-seldraw{position:fixed;z-index:9000;display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border:0;border-radius:999px;
@@ -72,7 +73,7 @@ function place(rect){
     b.style.top=`${Math.round(top)}px`;b.style.left=`${Math.round(left)}px`;
 }
 function update(){
-    let data=null;try{data=readSelection();}catch{data=null;}
+    let data=null;if(selectionDrawOn())try{data=readSelection();}catch{data=null;}
     // 버튼을 누르는 중에 선택이 풀려도(휴대폰) 버튼과 고른 내용은 그대로 둡니다.
     if(!data&&picked&&Date.now()-pressing<1500)return;
     if(!data||!data.rect.width&&!data.rect.height){hide();return;}
@@ -88,4 +89,16 @@ export function initSelectionDraw(open){
     // 채팅을 내리면 버튼도 따라 움직입니다.
     document.addEventListener('scroll',()=>{if(picked)later();},true);
     addEventListener('resize',()=>{if(picked)later();});
+}
+
+// 설정 · 채팅에 보이는 모습: 드래그 버튼 켜고 끄기. 그림체 프리셋에 섞이지 않게 따로 저장합니다(기본 켜짐).
+const ON_KEY='autopic2_selection_draw';
+const stContext=()=>{try{return SillyTavern.getContext();}catch{return null;}};
+export function selectionDrawOn(){return stContext()?.extensionSettings?.[ON_KEY]!==false;}
+export function plusSelectionDrawToggle(place){
+    const f=field('글 드래그하면 [이 부분 그리기] 버튼',selectionDrawOn(),{type:'checkbox',help:'끄면 글을 드래그해도 버튼이 뜨지 않습니다. 수동 생성은 그대로 쓸 수 있습니다.'});
+    f.wrap.classList.add('ap2-plus-seldraw-toggle');
+    // 프리셋 저장 목록(fields)에는 넣지 않고 바로 저장합니다.
+    f.input.addEventListener('change',()=>{const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[ON_KEY]=f.input.checked;c.saveSettingsDebounced?.();if(!f.input.checked)hide();});
+    place.append(f.wrap);
 }

@@ -19,6 +19,7 @@ import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
 import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
 import { presetDetailFold } from './addon/preset-picker.mjs'; // [add] 씬북+ 적용 중 설명 접기
+import { plusSelectionDrawToggle } from './addon/selection-draw.mjs'; // [add] 씬북+ 드래그 버튼 끄기
 import { deletePresetsButton } from './addon/import-preset.mjs'; // [add] 씬북+ 프리셋 여러 개 삭제
 import { presetDriftBar } from './addon/preset-drift.mjs'; // [add] 씬북+ 적용 중이던 프리셋과 달라지면 묻고 반영
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
@@ -373,6 +374,7 @@ function displayPage(page,{api}){
     addField(place,fields,'displayWidth','최대 너비 (픽셀)',c.displayWidth,{type:'number',min:240,max:1200,step:1});
     addField(place,fields,'compact','작게 표시',c.compact,{type:'checkbox',help:'그림을 360px 이하, 채팅 폭의 약 3분의 2 이하로 줄입니다. 휴대폰에서도 줄어듭니다.'});
     addField(place,fields,'captions','그림에 대사 자막',c.captions===true,{type:'checkbox',help:'게임 CG처럼 그림 아래쪽에 그 장면의 대사 한 줄을 얹습니다. 화면에만 보이고 그림 파일은 그대로입니다. 그림을 크게 연 창의 더 보기에서 그림마다 고치거나 숨길 수 있습니다.'});
+    plusSelectionDrawToggle(place); // [add] 씬북+ 드래그 버튼 끄기
     /* [add] 씬북+는 터치 화면 그림 버튼을 자체 방식으로 보여 줘서 이 선택지는 숨깁니다 */if(false)addField(place,fields,'imageTools','터치 화면의 그림 위 버튼',c.imageTools,{choices:[['tap','한 번 누르면 보이기'],['always','항상 보이기']],help:'한 번 누르면 보이기: 처음엔 그림만 보이고, 한 번 누르면 수정·재생성 버튼이 나타나며 한 번 더 누르면 크게 봅니다. 마우스로는 그림 위에 올리면 보입니다.'});
     const frameBox=section(page,'삽화 액자');
     // Each tile draws its frame with the same code the chat uses.

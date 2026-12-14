@@ -36,6 +36,7 @@ import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from 
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { initSelectionDraw } from './src/addon/selection-draw.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { selectionPlace } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
+import { plusAdoptSilentEdit } from './src/addon/silent-edit.mjs'; // [add] 씬북+ 알림 없이 바뀐 원문
 import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel, plusLanding } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
@@ -739,6 +740,7 @@ function renderSignature(index,m,state,config){
 }
 function renderMessage(index,shared=null) {
     const c=context(),m=c.chat[index];if(!c.getCurrentChatId()||!m||m.is_user||m.is_system)return;
+    plusAdoptSilentEdit(c,m,KEY,(shared??settings()).placement); // [add] 씬북+ 알림 없이 바뀐 원문에도 그림 옮기기
     const block=document.querySelector(`#chat .mes[mesid="${index}"]`),content=block?.querySelector('.mes_text');if(!content)return;
     // Two buttons per reply: make its picture now, or open its scene editor.
     const menu=block.querySelector('.extraMesButtons')??block.querySelector('.mes_buttons');
@@ -1133,6 +1135,7 @@ function initialize() {
         wand.append(holder);
     }
     for(const name of ['CHARACTER_MESSAGE_RENDERED','MESSAGE_EDITED','MESSAGE_UPDATED','MESSAGE_SWIPED','MESSAGE_DELETED','CHAT_CHANGED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>{if(name==='CHAT_CHANGED'){automatic.reset();receivedCount=0;clearInjection();queue.cancelWaiting();setWorkflowStatus('');document.dispatchEvent(new Event('scenebook-context-changed'));}scheduleRender();});
+    if(c.eventTypes.MORE_MESSAGES_LOADED)c.eventSource.on(c.eventTypes.MORE_MESSAGES_LOADED,scheduleRender); // [add] 씬북+ '더 보기'로 불러온 예전 답변에도 그림
     initSelectionDraw((index,selection)=>{try{openManual(index,selection);}catch(e){notice(e.message,true);}}); // [add] 씬북+ 드래그한 부분 그리기
     plusWatchRerender(scheduleRender); // [add] 씬북+ 번역 버튼 등으로 답변 글이 새로 그려지면 그림 다시 넣기
     // The chat's response length lives in SillyTavern's own settings: show its advice anew when they change.
