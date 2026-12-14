@@ -1,0 +1,170 @@
+<style>
+
+body{background:#f4f4f5;}
+
+.sbp, .sbp *{box-sizing:border-box;margin:0;padding:0;}
+.sbp{
+  max-width:760px; margin:0 auto; padding:clamp(14px,4vw,28px) clamp(10px,3.5vw,22px) 40px;
+  font-family:'Pretendard Variable','Pretendard','Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;
+  line-height:1.75; word-break:keep-all; overflow-wrap:anywhere;
+  font-size:clamp(14px,3.6vw,15.5px);
+}
+/* 글자색 규칙: ① 모든 요소의 글자 채움색은 글자색을 따름 ② class 선택자만 사용 ③ 글자마다 인라인으로 색을 한 번 더 고정 */
+.sbp{color:#1d1d20;color:#1d1d20 !important;}
+.sbp,.sbp *,.sbp *:before,.sbp *:after{-webkit-text-fill-color:currentColor !important;}
+.sbp p,.sbp li,.sbp span,.sbp b,.sbp small,.sbp h1,.sbp h2,.sbp h3{color:inherit;color:inherit !important;}
+.sbp .sbp-sub, .sbp .sbp-sub *{color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-mute{color:#8e8e96;color:#8e8e96 !important;}
+.sbp b, .sbp strong{color:inherit;color:inherit !important;}
+
+/* ───── 등장 효과 (지원 브라우저에서만) · 위쪽 일부만 들어와도 완전히 선명해집니다 ───── */
+@keyframes sbpRise{from{opacity:0;transform:translateY(22px);}to{opacity:1;transform:none;}}
+@supports (animation-timeline: view()){
+  .sbp .sbp-reveal{animation:sbpRise linear both;animation-timeline:view();animation-range:entry 0% entry 35%;}
+}
+
+/* ───── 섹션 머리 ───── */
+.sbp .sbp-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:42px 2px 14px;flex-wrap:wrap;}
+.sbp .sbp-kicker{font-size:.72em;font-weight:700;letter-spacing:.18em;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-h2{font-size:clamp(20px,5.4vw,24px);font-weight:800;letter-spacing:-.01em;line-height:1.3;color:#1d1d20;color:#1d1d20 !important;}
+.sbp .sbp-headnote{font-size:.82em;color:#8e8e96;color:#8e8e96 !important;}
+
+/* ───── 부드러운 입체 카드 (뉴모피즘, 은은하게) ───── */
+.sbp .sbp-neo{border-radius:16px;background:#f4f4f5;padding:clamp(16px,4.4vw,22px);
+  box-shadow:6px 6px 16px #e1e1e5,-6px -6px 16px #ffffff;}
+.sbp .sbp-notice{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:start;margin-top:14px;}
+.sbp .sbp-badge{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:800;
+  background:#1d1d20;color:#ffffff;color:#ffffff !important;}
+
+/* ───── 화면 사진: 2장은 PC에서 나란히 · 휴대폰에서 아래로, 1장은 가운데, 여러 장은 옆으로 밀어 보기 ───── */
+.sbp .sbp-show{margin-top:22px;}
+.sbp .sbp-show .sbp-h3{margin:0 2px 2px;}
+.sbp .sbp-show .sbp-sub{font-size:.9em;margin:0 2px 12px;}
+.sbp .sbp-shot{margin:0;}
+.sbp .sbp-shot img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid #e4e4e7;background:#ffffff;
+  box-shadow:0 10px 24px -16px rgba(0,0,0,.35);transition:transform .3s ease;}
+.sbp .sbp-shot:hover img{transform:scale(1.02);}
+.sbp .sbp-shot figcaption{font-size:.8em;text-align:center;margin-top:7px;color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-pair{display:grid;grid-template-columns:1fr;gap:16px;justify-items:center;}
+.sbp .sbp-pair .sbp-shot{width:100%;max-width:300px;}
+.sbp .sbp-pc .sbp-shot{max-width:none;}
+.sbp .sbp-one{display:grid;justify-items:center;}
+.sbp .sbp-one .sbp-shot{width:100%;max-width:300px;}
+.sbp .sbp-wide .sbp-shot{max-width:460px;}
+.sbp .sbp-hint{font-size:.78em;font-weight:600;text-align:right;margin:14px 2px 6px;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-shots{display:flex;flex-wrap:nowrap;gap:14px;overflow-x:auto;padding:4px 2px 12px;
+  scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.sbp .sbp-shots::-webkit-scrollbar{display:none;}
+.sbp .sbp-shots .sbp-shot{flex:none;width:min(220px,62vw);scroll-snap-align:start;}
+@media (min-width:600px){
+  .sbp .sbp-pair{grid-template-columns:1fr 1fr;align-items:start;}
+}
+
+
+/* ───── 1.4.0 추가 본문: 펼치지 않아도 바로 읽는 기능 카드 ───── */
+.sbp .sbp-num{font-size:.72em;font-weight:700;letter-spacing:.14em;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-h3{font-size:1.08em;font-weight:800;margin:4px 0 8px;line-height:1.4;color:#1d1d20;color:#1d1d20 !important;}
+.sbp .sbp-list{list-style:none;display:grid;gap:7px;margin-top:8px;}
+.sbp .sbp-list li{position:relative;padding-left:15px;font-size:.92em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-list li::before{content:"";position:absolute;left:2px;top:.7em;width:5px;height:5px;border-radius:50%;background:#1d1d20;}
+/* 모양이 다른 사진 두 장을 같은 높이로 나란히 (폭은 사진 비율대로) */
+.sbp .sbp-row{display:flex;gap:12px;align-items:center;justify-content:center;max-width:520px;margin:0 auto;}
+.sbp .sbp-row .sbp-shot{min-width:0;}
+.sbp .sbp-feat{display:grid;gap:14px;}
+.sbp .sbp-fcard{border-radius:16px;background:#ffffff;border:1px solid #e4e4e7;padding:clamp(16px,4.4vw,22px);
+  box-shadow:0 1px 2px rgba(0,0,0,.04);transition:box-shadow .3s ease,transform .3s ease;}
+.sbp .sbp-fcard:hover{transform:translateY(-2px);box-shadow:0 12px 26px -14px rgba(0,0,0,.25);}
+.sbp .sbp-fcard .sbp-h3{margin-top:2px;}
+.sbp .sbp-fcard p{font-size:.93em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-path{display:inline-flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:12px;font-size:.76em;font-weight:600;}
+.sbp .sbp-path span{padding:4px 9px;border-radius:8px;background:#f0f0f2;color:#6b6b73;color:#6b6b73 !important;}
+.sbp .sbp-path i{font-style:normal;color:#8e8e96;color:#8e8e96 !important;}
+.sbp .sbp-fix{list-style:none;display:grid;gap:10px;}
+.sbp .sbp-fix li{border-radius:14px;padding:13px 15px;background:#ffffff;border:1px solid #e4e4e7;font-size:.9em;color:#3f3f46;color:#3f3f46 !important;}
+.sbp .sbp-fix b{display:block;font-size:1.03em;margin-bottom:2px;color:#1d1d20;color:#1d1d20 !important;}
+</style>
+
+<details open="" style="max-width:760px;margin:16px auto;"><summary style="cursor:pointer;padding:14px 16px;border-radius:14px;background:#ffffff;border:1px solid #e4e4e7;font-weight:800;font-size:15px;color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">0.6.31-add.1.6.0 추가 기능</summary>
+<div class="sbp">
+
+  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">DRAG TO DRAW</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">드래그한 부분 그리기</h2></div></div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">01</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">고른 부분만 그리기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">캐릭터 답변의 글을 드래그하면 바로 아래에 [이 부분 그리기] 버튼이 뜹니다. 누르면 이 부분 그리기 창이 열리고, 고른 부분만 그려서 그 부분이 끝나는 문단 뒤에 넣습니다. 그림 형식도 이 창에서 고릅니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">답변 글 드래그</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">이 부분 그리기</span></div>
+    </div>
+  </div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">02</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">원문으로 보내기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">번역문 화면에서 골라도 AI에게는 그 부분의 원문을 보냅니다. 창 위쪽 칸에서 보낼 원문을 확인할 수 있습니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">이 부분 그리기 창</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">위쪽 원문 칸</span></div>
+    </div>
+  </div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">03</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">버튼 끄기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">복사하려고 드래그할 때 버튼이 거슬리면 끌 수 있습니다. 꺼도 수동 생성은 그대로 씁니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">표시 탭</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">글 드래그하면 [이 부분 그리기] 버튼</span></div>
+    </div>
+  </div>
+  <div class="sbp-show sbp-reveal">
+    <div class="sbp-pair">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/seldraw.webp" width="600" height="604" loading="lazy" alt="답변 글을 드래그하자 뜬 이 부분 그리기 버튼 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">글을 드래그하면 뜨는 버튼</figcaption></figure>
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/seldraw-dialog.webp" width="600" height="655" loading="lazy" alt="고른 원문이 위쪽에 보이는 이 부분 그리기 창 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">이 부분 그리기 창</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">JUMP</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">원래 자리로 이동</h2></div></div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">01</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">그림이 붙은 메시지로 가기</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">갤러리에서 그림을 눌러 크게 본 뒤 더 보기를 누르면 맨 위에 ‘원래 자리로 이동 · N번 메시지’가 있습니다. 누르면 창이 닫히고 그 그림이 붙은 메시지로 갑니다. 아직 불러오지 않은 예전 메시지도 찾아갑니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">갤러리</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">더 보기</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">원래 자리로 이동</span></div>
+    </div>
+  </div>
+  <div class="sbp-show sbp-reveal">
+    <div class="sbp-one">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/goto.webp" width="600" height="583" loading="lazy" alt="더 보기 메뉴 맨 위의 원래 자리로 이동 · 0번 메시지 (휴대폰)"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">더 보기 · 원래 자리로 이동</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">SAVE</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">저장할 때 메타데이터 끄기</h2></div></div>
+  <div class="sbp-feat">
+    <div class="sbp-fcard sbp-reveal">
+      <p class="sbp-num" style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">01</p>
+      <h3 class="sbp-h3" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">생성 정보 빼고 저장</h3>
+      <p style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">끄면 그림 보기의 [저장]으로 받는 PNG에서 프롬프트 · 시드 같은 생성 정보를 빼고 저장합니다. 서버에 있는 원본 파일과 갤러리는 그대로입니다. 켜 두면 지금처럼 원본 그대로 저장합니다.</p>
+      <div class="sbp-path"><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">표시 탭</span><i style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">›</i><span style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">그림 [저장]할 때 메타데이터 넣기</span></div>
+    </div>
+  </div>
+  <div class="sbp-show sbp-reveal">
+    <div class="sbp-one sbp-wide">
+      <figure class="sbp-shot"><img src="https://raw.githubusercontent.com/IY-0320/SceneBook-add/claude/scenebook-extension-features-jxvwlo/notes/post/img/switches.webp" width="600" height="244" loading="lazy" alt="표시 탭의 드래그 버튼 스위치와 메타데이터 스위치"><figcaption style="color:#6b6b73;color:#6b6b73 !important;-webkit-text-fill-color:#6b6b73 !important;">표시 탭 · 두 스위치</figcaption></figure>
+    </div>
+  </div>
+
+  <div class="sbp-head sbp-reveal"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">AUTO</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">알아서 맞춰 주는 것</h2></div></div>
+  <div class="sbp-fcard sbp-reveal">
+    <ul class="sbp-list" style="padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:0px !important;margin-top:8px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;">
+      <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:15px !important;margin-top:0px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">번역 화면의 문단 자리</b> · 번역문-원문 스크립트(문단 터치: 원문/번역문 보기)의 짝 찾기 방식을 가져왔습니다. 번역으로 화면 문단 수가 원문과 달라도, 문단 길이와 대사로 짝을 찾아 그림을 제자리에 넣습니다.</li>
+      <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:15px !important;margin-top:0px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">숨긴 답변의 그림</b> · 실리에서 눈을 감아 숨긴 답변에도 그림이 보이고, 고치기와 재생성도 됩니다.</li>
+      <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;padding-top:0px !important;padding-right:0px !important;padding-bottom:0px !important;padding-left:15px !important;margin-top:0px !important;margin-right:0px !important;margin-bottom:0px !important;margin-left:0px !important;list-style-type:none !important;"><b style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;">인원수 태그 맞추기</b> · AI는 지시문의 예시(1girl, 1boy)를 따라 써서, 남자 둘이나 여자 둘이 나오는 장면에도 1girl, 1boy를 적곤 했습니다. 이제 인물 칸의 성별을 세어 바로잡습니다(남자 둘 → 2boys). 웹툰 · 만화는 칸마다, ‘모든 칸에 공통’도 맞춥니다.</li>
+    </ul>
+  </div>
+
+  <div class="sbp-head"><div><p class="sbp-kicker" style="color:#8e8e96;color:#8e8e96 !important;-webkit-text-fill-color:#8e8e96 !important;">FIXES</p><h2 class="sbp-h2" style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">고친 문제</h2></div></div>
+  <ul class="sbp-fix">
+    <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">원문을 고친 뒤 그림</b>특정 확장과 충돌해서, 그 확장으로 원문을 고치면 그림이 사라지던 문제를 고쳤습니다.</li>
+    <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">재생성 그림 형식</b>수동 생성이나 드래그로 웹툰 컷 등을 골라 그린 그림을 재생성하면 삽화로 그려지던 문제를 고쳤습니다.</li>
+    <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">인물</b>AI에게 보낸 본문에 나오지 않는 인물, 그러니까 인물 칸에만 등록된 다른 캐릭터가 그림에 나오던 문제를 고쳤습니다.</li>
+    <li style="color:#3f3f46;color:#3f3f46 !important;-webkit-text-fill-color:#3f3f46 !important;"><b style="color:#1d1d20;color:#1d1d20 !important;-webkit-text-fill-color:#1d1d20 !important;">그림 삭제</b>그림을 지울 때 그림 보기 창이 늦게 닫히던 문제를 고쳤습니다. 여러 장을 지울 때도 금방 끝납니다.</li>
+  </ul>
+
+</div>
+</details>
