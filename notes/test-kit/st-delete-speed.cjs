@@ -45,6 +45,18 @@ const {chromium}=require('playwright');
  let gone=-1;for(let i=0;i<300;i++){if(!await p.locator('#chat .mes[mesid="0"] .ap2-figure').count()){gone=Date.now()-t1;break;}await p.waitForTimeout(20);}
  await p.waitForFunction(()=>[...document.querySelectorAll('.toast,#toast-container *')].some(e=>/이미지 파일을 삭제/.test(e.textContent)),null,{timeout:15000}).catch(()=>{});
  console.log('채팅 안 그림 삭제 → 그림 사라질 때까지',gone,'ms | 끝(알림)까지',Date.now()-t1,'ms');
+ // 채팅 안 그림 1장(파일은 남김): 그림 보기 창이 닫히고 그림이 사라질 때까지
+ await p.evaluate(async()=>{const c=SillyTavern.getContext();const m=c.chat[0];const {sourceKey}=await import('/scripts/extensions/third-party/SceneBook-add/plugin/core.mjs');
+   m.extra.autopic2={views:{[sourceKey(m.mes,m.swipe_id??0)]:{source:m.mes,slots:[{id:'s3',anchor:{index:1,quote:'二人は'},versions:[{id:`one-${Date.now()}`,url:'/user/images/autopic2/20000000-1111-4111-8111-111111111111.png',status:'done',created:new Date().toISOString(),scene:{prompt:'room',characters:[]},config:{model:'nai-diffusion-5-full'},seed:1}],selected:0}]}}};
+   await c.saveChat();await c.reloadCurrentChat();await new Promise(r=>setTimeout(r,2000));});
+ slowSave=true;
+ {const open=p.locator('#chat .mes[mesid="0"] .ap2-image-open').first();await open.click();await p.waitForTimeout(300);if(!await p.locator('dialog.ap2-dialog[open]').count()){await open.click();await p.waitForTimeout(300);}
+ const view=p.locator('dialog.ap2-dialog[open]').last();await view.locator('button',{hasText:/더 보기|⋯/}).last().click().catch(()=>{});await p.waitForTimeout(300);
+ await p.locator('button,[role=menuitem]',{hasText:/^\s*삭제\s*$/}).last().click();await p.waitForTimeout(300);
+ const ask=p.locator('dialog.ap2-dialog[open]').last();const t1=Date.now();await ask.getByRole('button',{name:'삭제',exact:true}).click();
+ let closed=-1,gone=-1;for(let i=0;i<300;i++){if(closed<0&&!await p.locator('dialog.ap2-viewer[open]').count())closed=Date.now()-t1;if(gone<0&&!await p.locator('#chat .mes[mesid="0"] .ap2-figure').count())gone=Date.now()-t1;if(closed>=0&&gone>=0)break;await p.waitForTimeout(20);}
+ console.log('채팅 안 그림 1장(파일 남김) → 그림 보기 창 닫힘',closed,'ms | 그림 사라짐',gone,'ms');
+ await p.waitForTimeout(2500);const left=await p.evaluate(()=>SillyTavern.getContext().chat[0].extra.autopic2.views[Object.keys(SillyTavern.getContext().chat[0].extra.autopic2.views)[0]].slots[0]);console.log('저장 뒤 자리 지워짐',!!left.deleted);}
  slowSave=false;
  await p.evaluate(async v=>{const c=SillyTavern.getContext();const m=c.chat[0];m.mes=v.mes;m.extra=v.extra;await c.saveChat();await new Promise(r=>setTimeout(r,1500));},saved);
  console.log(logs.join('\n')||'오류 없음');await b.close();
