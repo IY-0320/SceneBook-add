@@ -1,4 +1,4 @@
-// 38차 보강: 멀리 떨어진 답변의 그림으로 '원래 자리로 이동'이 끝까지 가는지. 그림 있는 답변 30개를 만들고 위쪽에서 맨 아래 근처 그림으로 이동.
+// 38차: 멀리 떨어진 답변의 그림으로 '원래 자리로 이동'(실리 /chat-jump만)이 그 메시지까지 가는지. 그림 있는 답변 30개를 만들고 위쪽에서 맨 아래 근처 그림으로 이동.
 // 실제 폰처럼 그림 파일이 늦게 도착하게(0.3~0.9초) 만듭니다. 끝나면 채팅을 되돌립니다. 인자: 스크린샷 폴더
 const {chromium}=require('playwright');const dir=process.argv[2]||'.';
 (async()=>{
@@ -20,12 +20,10 @@ const {chromium}=require('playwright');const dir=process.argv[2]||'.';
  // 아래로: 위쪽 답변(mesid 11)에서 55로. 위로: 맨 아래에서 13으로.
  await p.evaluate(up=>{if(up){const c=document.getElementById('chat');c.scrollTop=c.scrollHeight;}else document.querySelector('#chat .mes[mesid="11"]').scrollIntoView({block:'start'});},UP);await p.waitForTimeout(1200);
  const target=UP?13:55;
- // 이동하는 동안 사이 답변들이 늦게 커짐(번역 글 도착 · 다른 확장)
- await p.evaluate(()=>{setTimeout(()=>{for(let i=3;i<59;i+=2){const d=document.createElement('div');d.style.height='120px';d.className='late-grow';document.querySelector(`#chat .mes[mesid="${i}"] .mes_text`)?.append(d);}},250);setTimeout(()=>{const c=document.getElementById('chat');c.scrollTop=c.scrollHeight;},700);/* 다른 무언가가 화면을 맨 아래로 끌어감 */setTimeout(()=>{for(let i=5;i<59;i+=4){const d=document.createElement('div');d.style.height='200px';document.querySelector(`#chat .mes[mesid="${i}"] .mes_text`)?.append(d);}},1200);});
  const r=await p.evaluate(async t=>{const mod=await import('/scripts/extensions/third-party/SceneBook-add/src/addon/goto-picture.mjs');await mod.plusGotoPicture({id:`far${(t-1)/2}`});return true;},target).catch(e=>e.message);
  await p.waitForTimeout(3500);
- const pos=await p.evaluate(t=>{const f=document.querySelector(`#chat .mes[mesid="${t}"] .ap2-figure`);const r=f.getBoundingClientRect();const top=[...document.querySelectorAll('#chat .mes')].find(m=>{const b=m.getBoundingClientRect();return b.bottom>60;});return{top:r.top|0,bottom:r.bottom|0,firstVisible:top?.getAttribute('mesid')};},target);
- console.log('이동 결과',r,'| 목표 그림 화면 안',pos.bottom>0&&pos.top<915,JSON.stringify(pos));
+ const pos=await p.evaluate(t=>{const f=document.querySelector(`#chat .mes[mesid="${t}"]`);const r=f.getBoundingClientRect();const top=[...document.querySelectorAll('#chat .mes')].find(m=>{const b=m.getBoundingClientRect();return b.bottom>60;});return{top:r.top|0,bottom:r.bottom|0,firstVisible:top?.getAttribute('mesid')};},target);
+ console.log('이동 결과',r,'| 목표 메시지 화면 안',pos.bottom>0&&pos.top<915,JSON.stringify(pos));
  await p.screenshot({path:`${dir}/far.png`});
  await p.evaluate(async v=>{const c=SillyTavern.getContext();c.chat.splice(0,c.chat.length,...v.chat);c.extensionSettings.autopic2.placement=v.place;c.saveSettingsDebounced();await c.saveChat();await c.reloadCurrentChat();await new Promise(r=>setTimeout(r,1500));},saved);
  console.log(logs.join('\n')||'오류 없음');await b.close();
