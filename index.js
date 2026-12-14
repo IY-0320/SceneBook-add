@@ -356,7 +356,7 @@ async function attach(target,job,slotId=null) {
     let slot=state.slots.find(s=>s.id===slotId);
     // A photo goes where it was sent, whatever the placement setting; one slot per photo.
     if(!slot&&job.photo)slot=state.slots.find(s=>s.photo===job.photo.id&&!s.deleted);
-    if(!slot){slot={id:slotId??crypto.randomUUID(),anchor:job.photo?structuredClone(job.photo.anchor):validateAnchor(scene,target.snapshot,target.config.placement),versions:[],selected:0,...(job.cut?{cut:true,placement:target.config.placement}:{}),...(job.photo?{photo:job.photo.id,kind:job.photo.kind}:{})};state.slots.push(slot);}
+    if(!slot){slot={id:slotId??crypto.randomUUID(),anchor:job.photo?structuredClone(job.photo.anchor):validateAnchor(scene,target.snapshot,target.config.placement),versions:[],selected:0,...(job.cut?{cut:true,placement:target.config.placement}:{}),...(target.plusPicked&&!job.photo?{plusFormat:target.plusPicked}:{})/* [add] 씬북+ 수동 생성에서 고른 형식 */,...(job.photo?{photo:job.photo.id,kind:job.photo.kind}:{})};state.slots.push(slot);}
     if(slot.versions.some(v=>v.id===job.id))return;
     if(slot.deleted){slot.versions.push(job);await saveMessage(target);notice('이미 삭제한 삽화의 생성 결과는 갤러리에 보관했습니다.');return false;}
     slot.versions.push(job);slot.selected=slot.versions.length-1;slot.hidden=false;
@@ -470,7 +470,7 @@ async function manualGenerate(target,mode,text='',size='',format=''){
         scenes=[{title:'',prompt:text,camera:'',negative:'',after:target.snapshot.blocks.at(-1).index,evidence:'',characters:[]}];
     }else{
         // A format picked here applies to this reply only.
-        if(format&&(pagesAllowed(target.config)||format==='single'))config=target.config=withCuts({...target.config,pageFormat:format}); /* [add] 씬북+ 고른 형식을 그릴 때까지 유지 (전에는 그리기 직전 설정값으로 돌아가 웹툰 컷 배치=답변 아래로 감) */
+        if(format&&(pagesAllowed(target.config)||format==='single'))config=target.config=withCuts({...target.config,pageFormat:format});{const usual=settings();if(format&&(pagesAllowed(target.config)||format==='single')&&format!==(cutMode(usual)?'cuts':pageFormat(usual)))target.plusPicked=format;}/* [add] 씬북+ 여기서 고른 형식은 그 그림 자리의 재생성에도 (연필과 같게) */ /* [add] 씬북+ 고른 형식을 그릴 때까지 유지 (전에는 그리기 직전 설정값으로 돌아가 웹툰 컷 배치=답변 아래로 감) */
         scenes=await analyze(target,[],text);
         if(!scenes.length)throw new Error('AI가 이 답변에서 그릴 장면을 찾지 못했습니다. 요청 사항을 적거나 직접 쓰기로 만들어 보세요.');
     }
