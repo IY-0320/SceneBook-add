@@ -26,6 +26,19 @@ function closeWindows(){
     const panel=document.getElementById('rm_extensions_block');
     if(panel?.classList.contains('openDrawer'))document.querySelector('#extensions-settings-button .drawer-toggle')?.click();
 }
+// 가는 동안 사이 답변들이 커지면(그림 · 번역 글이 늦게 도착) 한 번 스크롤로는 덜 가서 멈춥니다.
+// 그래서 자리가 멈출 때까지 다시 맞춥니다. 사용자가 화면을 만지면 바로 그만둡니다.
+async function settle(target){
+    let stop=false;const quit=()=>{stop=true;};
+    const events=['touchstart','wheel','mousedown','keydown'];for(const e of events)addEventListener(e,quit,{capture:true,passive:true,once:true});
+    const off=()=>{const r=target.getBoundingClientRect(),view=innerHeight;return(r.top+Math.min(r.height,view)/2)-view/2;};
+    let calm=0;
+    for(let i=0;i<30&&!stop&&calm<3;i++){
+        if(Math.abs(off())>40){target.scrollIntoView({block:'center'});calm=0;}else calm++;
+        await wait(200);
+    }
+    for(const e of events)removeEventListener(e,quit,{capture:true});
+}
 export async function plusGotoPicture(job){
     const chat=SillyTavern.getContext().chat,found=findPicture(chat,job?.id);
     if(!found)throw new Error('이 채팅에서 이 그림이 붙은 답변을 찾지 못했습니다.');
@@ -39,7 +52,7 @@ export async function plusGotoPicture(job){
     for(let i=0;i<15&&!(figure=block().querySelector(`.ap2-figure[data-plus-slot="${globalThis.CSS?.escape?.(found.slot.id)??found.slot.id}"]`));i++)await wait(150);
     if(!document.getElementById('ap2-plus-flash-css')){const s=document.createElement('style');s.id='ap2-plus-flash-css';s.textContent=CSS;document.head.append(s);}
     const target=figure??block();
-    target.scrollIntoView({block:'center',behavior:'smooth'});
+    await settle(target);
     if(figure){figure.classList.remove('ap2-plus-flash');void figure.offsetWidth;figure.classList.add('ap2-plus-flash');setTimeout(()=>figure.classList.remove('ap2-plus-flash'),1700);}
     else notice('답변으로 이동했지만 그림은 찾지 못했습니다.');
 }
