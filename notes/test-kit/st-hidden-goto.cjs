@@ -55,9 +55,9 @@ const {chromium}=require('playwright');const dir=process.argv[2]||'.';
  const panel=p.locator('.ap2-action-panel:popover-open');console.log('더 보기 메뉴',await panel.getByRole('button').allTextContents());
  await p.screenshot({path:`${dir}/h2-menu.png`});
  await panel.getByRole('button',{name:/원래 자리로 이동/}).click();await p.waitForTimeout(500);
- const flashed=await p.waitForFunction(()=>!!document.querySelector('.ap2-figure.ap2-plus-flash'),null,{timeout:6000}).then(()=>true,()=>false);await p.waitForTimeout(900);
- const pos=await p.evaluate(()=>{const f=document.querySelector('.ap2-figure.ap2-plus-flash')??document.querySelector('#chat .mes[mesid="0"] .ap2-figure');if(!f)return null;const r=f.getBoundingClientRect();return{top:r.top|0,bottom:r.bottom|0};});
- console.log('창 모두 닫힘',await p.evaluate(()=>!document.querySelector('dialog.ap2-dialog[open]')),'| 답변 0 불러옴',await p.evaluate(()=>!!document.querySelector('#chat .mes[mesid="0"]')),'| 반짝임',flashed,'| 그림 화면 안',pos&&pos.bottom>0&&pos.top<915,JSON.stringify(pos));
+ await p.waitForTimeout(1500);await p.waitForTimeout(900);
+ const pos=await p.evaluate(()=>{const f=document.querySelector('#chat .mes[mesid="0"]');if(!f)return null;const r=f.getBoundingClientRect();return{top:r.top|0,bottom:r.bottom|0};});
+ console.log('창 모두 닫힘',await p.evaluate(()=>!document.querySelector('dialog.ap2-dialog[open]')),'| 답변 0 불러옴',await p.evaluate(()=>!!document.querySelector('#chat .mes[mesid="0"]')),'| 메시지 화면 안',pos&&pos.bottom>0&&pos.top<915,JSON.stringify(pos));
  await p.screenshot({path:`${dir}/h3-goto.png`});
  // 다른 스와이프 그림
  const other=await p.evaluate(async()=>{const c=SillyTavern.getContext();c.chat[0].extra.autopic2.views['9-x']={source:'other',slots:[{id:'zz',versions:[{id:'zzjob'}],selected:0}]};const mod=await import('/scripts/extensions/third-party/SceneBook-add/src/addon/goto-picture.mjs');try{await mod.plusGotoPicture({id:'zzjob'});return'이동함(틀림)';}catch(e){return e.message;}});

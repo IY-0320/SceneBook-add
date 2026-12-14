@@ -4,8 +4,6 @@
 import { sourceKey } from '../../plugin/core.mjs';
 
 const KEY='autopic2';
-const CSS=`.ap2-figure.ap2-plus-flash{animation:ap2-plus-flash 1.6s ease-out}
-@keyframes ap2-plus-flash{0%,40%{box-shadow:0 0 0 4px #f5b301,0 0 24px 6px rgba(245,179,1,.55)}100%{box-shadow:0 0 0 0 rgba(245,179,1,0)}}`;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 // 그림(job.id)이 들어 있는 답변 · 그림 칸 · 지금 화면에 보이는지
@@ -26,8 +24,7 @@ function closeWindows(){
     if(panel?.classList.contains('openDrawer'))document.querySelector('#extensions-settings-button .drawer-toggle')?.click();
 }
 // 창을 닫고(닫힐 때 포커스가 돌아가며 화면이 끌려가므로 잠깐 기다림) 실리의 메시지 이동(/chat-jump)으로 그 메시지까지만 갑니다.
-// 그림까지 스크롤해 맞추지는 않습니다(사용자 결정 12-14: 답변 도착 시 스크롤하는 확장 · 긴 답변 접기 확장과 부딪힘).
-// 그림이 화면에 있으면 노랗게 잠깐 반짝여 찾기 쉽게 합니다.
+// 그림까지 스크롤하거나 반짝이지는 않습니다(사용자 결정 12-14: 답변 도착 시 스크롤하는 확장 · 긴 답변 접기 확장과 부딪히고, 가볍게).
 export async function plusGotoPicture(job){
     const ctx=SillyTavern.getContext(),found=findPicture(ctx.chat,job?.id);
     if(!found)throw new Error('이 채팅에서 이 그림이 붙은 답변을 찾지 못했습니다.');
@@ -36,12 +33,6 @@ export async function plusGotoPicture(job){
     await wait(120);document.activeElement?.blur?.();
     if(typeof ctx.executeSlashCommandsWithOptions!=='function')throw new Error('실리의 메시지 이동을 쓸 수 없습니다.');
     await ctx.executeSlashCommandsWithOptions(`/chat-jump ${found.index}`,{handleExecutionErrors:true});
-    const block=()=>document.querySelector(`#chat .mes[mesid="${found.index}"]`);
-    const selector=`.ap2-figure[data-plus-slot="${globalThis.CSS?.escape?.(found.slot.id)??found.slot.id}"]`;
-    let figure=null;for(let i=0;i<15&&!(figure=block()?.querySelector(selector));i++)await wait(150);
-    if(!figure)return;
-    if(!document.getElementById('ap2-plus-flash-css')){const s=document.createElement('style');s.id='ap2-plus-flash-css';s.textContent=CSS;document.head.append(s);}
-    figure.classList.remove('ap2-plus-flash');void figure.offsetWidth;figure.classList.add('ap2-plus-flash');setTimeout(()=>figure.classList.remove('ap2-plus-flash'),1700);
 }
 // 더 보기 메뉴 이름에 답변 번호를 같이 적습니다(실리 메시지 번호와 같음).
 export function plusGotoLabel(job){

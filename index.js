@@ -787,7 +787,7 @@ function renderMessage(index,shared=null) {
         if(slot.hidden||slot.deleted)continue;
         const job=slot.versions?.[slot.selected];if(!job||!safeImagePath(job.url))continue;
         // Small display: 360px at most, and two thirds of the column, so it shrinks on a phone too. A photo is phone sized.
-        const figure=el('figure','ap2-figure');figure.dataset.plusSlot=slot.id;/* [add] 씬북+ 원래 자리로 이동 */figure.style.maxWidth=slot.photo?photoWidth(config):figureWidth(config);if(slot.photo)figure.classList.add('ap2-photo');
+        const figure=el('figure','ap2-figure');figure.style.maxWidth=slot.photo?photoWidth(config):figureWidth(config);if(slot.photo)figure.classList.add('ap2-photo');
         const image=el('img');
         // A picture that just arrived keeps the waiting look until its file is in, then fades in: no empty frame between.
         if(freshJobs.has(job.id)){figure.classList.add('ap2-loading');const shown=()=>{figure.classList.remove('ap2-loading');freshJobs.delete(job.id);};image.addEventListener('load',shown,{once:true});image.addEventListener('error',shown,{once:true});}
