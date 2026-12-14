@@ -9,7 +9,7 @@ import { unfeminizeScene } from './gender.mjs';
 import { MODELS, text, normalizeScene } from '../plugin/core.mjs';
 import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT, playerRule, libraryBrief } from './tag-rules.mjs';
 import { readingOrder } from './prompt-order.mjs';
-import { plusFixCount } from './addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
+import { plusFixCount, plusFixPanels } from './addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { narrativeBlocks, illustrationBlocks, scenePosition, compileCharacter } from './context.mjs';
 
 export const DEFAULT_INJECTION_PROMPT = `Each image is one frozen instant of this reply, in reading order. Pick the instant the reply builds toward (a peak of emotion, action or atmosphere) over a routine pose, and vary framing from the previous illustration. Keep clothing, actions and facts true to that instant; never mix in later actions, memories or hypothetical talk. A quiet reply still has a picture: the current interaction, posture or the established setting; a reply without new action shows the latest setting or a relevant non-explicit detail. Use only established visible facts and omit the unknown instead of inventing it. Gaze follows the scene: people look at each other or at what they are doing, at the viewer only in a pov shot or direct address. Name the visible light and weather (backlighting, window light, candlelight, rain, mist) instead of mood words.
@@ -207,7 +207,7 @@ export function injectedScenes(value, source, config, {onInvalid} = {}) {
         // A viewpoint no camera can take (lying seen from below, two lying seen from the side) becomes from above.
         scene.camera=fixViewpoint(scene).camera;
         scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
-        if(page)Object.assign(scene,{page,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
+        if(page)Object.assign(scene,{page:plusFixPanels(page)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
         if(cutMode(config))scene.cut=true;
         return scene;
     };

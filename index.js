@@ -38,7 +38,7 @@ import { initSelectionDraw } from './src/addon/selection-draw.mjs'; // [add] 씬
 import { selectionPlace } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { plusAdoptSilentEdit } from './src/addon/silent-edit.mjs'; // [add] 씬북+ 알림 없이 바뀐 원문
 import { plusHiddenReply } from './src/addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변에도 그림
-import { plusFixCount } from './src/addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
+import { plusFixCount, plusFixPanels } from './src/addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel, plusLanding } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
@@ -301,7 +301,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
                 const size=orientation(input.size);if(size)scene.size=size;else if(existing[i]?.size)scene.size=existing[i].size;
                 scene.camera=fixViewpoint(scene).camera;
                 scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,target.config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
-                if(page)Object.assign(scene,{page,pageFormat:pageFormat(target.config),bubbles:!!target.config.speechBubbles});
+                if(page)Object.assign(scene,{page:plusFixPanels(page)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(target.config),bubbles:!!target.config.speechBubbles});
                 if(cutMode(target.config))scene.cut=true;
                 accepted.push(existing.length?mergeRevision(existing[i],scene,revisionScope):scene);
             }catch(e){errors.push(`${i+1}번: ${e.message}`);if(existing[i])accepted.push(structuredClone(existing[i]));}

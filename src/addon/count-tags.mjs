@@ -2,7 +2,8 @@
 // AI 지시의 예시가 "1girl, 1boy, 2girls, no humans"라서, 남자 둘이 나오는 장면에도 AI가 공통 칸에 1girl, 1boy를 적곤 했습니다.
 // 인물 프롬프트는 라이브러리(외모)에 적힌 성별로 girl · boy · other가 맨 앞에 정해지므로(compileCharacter),
 // 그 성별을 세어 공통 칸의 인원수 태그를 바로잡습니다. 예: boy 둘 → 2boys.
-// 손대지 않는 경우: 인물이 없을 때(풍경), 성별을 모르는 인물이 있을 때, 공통 칸 인원이 인물보다 많을 때(군중 · multiple).
+// 만화 · 웹툰 형식은 칸마다 그 칸 인물로 칸 글도 바로잡습니다(plusFixPanels).
+// 손대지 않는 경우: 인물이 없을 때(풍경), 성별을 모르는 인물이 있을 때, 군중(multiple · 6+), 같은 성별 엑스트라(남자 둘에 3boys).
 import { splitTags } from '../prompt-order.mjs';
 
 const bare=tag=>String(tag).toLowerCase().replace(/^\s*-?[\d.]+::\s*|\s*::\s*$/g,'').replace(/^[\s{[(]+|[\s}\])]+$/g,'').trim();
@@ -14,11 +15,18 @@ export function plusFixCount(prompt,characters){
     const kinds=people.map(c=>String(c?.prompt??'').match(/^\s*(girl|boy|other)\b/i)?.[1]?.toLowerCase());
     if(kinds.some(k=>!k))return text;
     const tags=splitTags(text),found=tags.map(bare).map(t=>t.match(COUNT)).filter(Boolean);
-    // 공통 칸에 적힌 인원이 인물보다 많으면(엑스트라 · 군중) 그대로 둡니다.
-    const listed=found.reduce((n,m)=>n+(m[1]==='multiple'||m[1].endsWith('+')?99:Number(m[1])),0);
-    if(listed>people.length)return text;
+    // 군중(multiple · 6+)이 적혀 있거나, 인물에 있는 성별을 인물보다 많이 적었으면(같은 성별 엑스트라) 그대로 둡니다.
+    // 인물에 없는 성별만 적힌 경우(남자 둘인데 1girl)는 AI 예시를 따라 쓴 것으로 보고 바로잡습니다.
+    if(found.some(m=>m[1]==='multiple'||m[1].endsWith('+')))return text;
+    if(found.some(m=>{const n=kinds.filter(k=>k===m[2]).length;return n>0&&Number(m[1])>n;}))return text;
     const wanted=['girl','boy','other'].map(k=>[k,kinds.filter(x=>x===k).length]).filter(([,n])=>n).map(([k,n])=>label(n,k));
     const have=found.map(m=>m[0]);
     if(have.length===wanted.length&&wanted.every(w=>have.includes(w)))return text;
     return [...wanted,...tags.filter(t=>!COUNT.test(bare(t)))].join(', ');
+}
+
+// 만화 · 웹툰 페이지: 칸마다 그 칸에 나오는 인물로 칸 글의 인원수 태그를 바로잡습니다.
+export function plusFixPanels(page){
+    for(const panel of page?.panels??[])panel.text=plusFixCount(panel.text,panel.characters);
+    return page;
 }
