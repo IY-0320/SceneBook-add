@@ -3,6 +3,7 @@ import { el, button, iconButton, actionMenu, modal, inspect, confirmAction, noti
 import { openViewer } from './addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
 import { formatFilter, rememberFormats } from './addon/gallery-format.mjs'; // [add] 씬북+ 그림 형식 칸
 import { tidyGallery } from './addon/tidy.mjs'; // [add] 씬북+ 갤러리 위쪽 정리
+import { plusGotoPicture, plusMarkImported } from './addon/goto-picture.mjs'; // [add] 씬북+ 원래 자리로 이동
 
 // The server's job list is read once and reused; it is read again on request
 // or after a couple of minutes. New pictures of this chat come from the chat itself.
@@ -127,8 +128,9 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
         const shown=matches.filter(ready);
         const view=openViewer({items:shown,index:Math.max(0,shown.indexOf(job)),describe:item=>({actions:[
             {label:'삽입',icon:'fa-plus',close:true,run:()=>{ensureScope();return api.recover(item);}},
-            {label:'편집',icon:'fa-sliders',close:true,run:()=>{ensureScope();return api.importScene(item.pageScene??item.plainScene??item.scene,item.config);}},
+            {label:'편집',icon:'fa-sliders',close:true,run:()=>{ensureScope();plusMarkImported();/* [add] 씬북+ 최근 답변에 새로 만든다는 안내 */return api.importScene(item.pageScene??item.plainScene??item.scene,item.config);}},
         ],more:[
+            {label:'원래 자리로 이동',icon:'fa-location-crosshairs',close:true,run:()=>{ensureScope();return plusGotoPicture(item);}}, // [add] 씬북+ 원래 자리로 이동
             favorites().has(item.id)?{label:'즐겨찾기에서 빼기',icon:'fa-heart-crack',close:true,run:()=>favorite(item,false)}:{label:'즐겨찾기',icon:'fa-heart',close:true,run:()=>favorite(item,true)},
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>api.review(item)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(item)},

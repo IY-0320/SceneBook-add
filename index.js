@@ -37,6 +37,7 @@ import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { initSelectionDraw } from './src/addon/selection-draw.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { selectionPlace } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { plusAdoptSilentEdit } from './src/addon/silent-edit.mjs'; // [add] 씬북+ 알림 없이 바뀐 원문
+import { plusHiddenReply } from './src/addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변에도 그림
 import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel, plusLanding } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
@@ -739,7 +740,7 @@ function renderSignature(index,m,state,config){
     return JSON.stringify([index,m.swipe_id??0,sourceKey(m.mes,m.swipe_id??0),state?.source===m.mes,slots,config.compact,config.displayWidth,config.placement,config.imageTools,config.frame,config.frameWide,config.frameInk,config.customFrames?.length,config.captions,config.photos]);
 }
 function renderMessage(index,shared=null) {
-    const c=context(),m=c.chat[index];if(!c.getCurrentChatId()||!m||m.is_user||m.is_system)return;
+    const c=context(),m=c.chat[index];if(!c.getCurrentChatId()||!m||m.is_user||(m.is_system&&!plusHiddenReply(m,KEY))/* [add] 씬북+ 숨긴 답변도 */)return;
     plusAdoptSilentEdit(c,m,KEY,(shared??settings()).placement); // [add] 씬북+ 알림 없이 바뀐 원문에도 그림 옮기기
     const block=document.querySelector(`#chat .mes[mesid="${index}"]`),content=block?.querySelector('.mes_text');if(!content)return;
     // Two buttons per reply: make its picture now, or open its scene editor.
@@ -785,7 +786,7 @@ function renderMessage(index,shared=null) {
         if(slot.hidden||slot.deleted)continue;
         const job=slot.versions?.[slot.selected];if(!job||!safeImagePath(job.url))continue;
         // Small display: 360px at most, and two thirds of the column, so it shrinks on a phone too. A photo is phone sized.
-        const figure=el('figure','ap2-figure');figure.style.maxWidth=slot.photo?photoWidth(config):figureWidth(config);if(slot.photo)figure.classList.add('ap2-photo');
+        const figure=el('figure','ap2-figure');figure.dataset.plusSlot=slot.id;/* [add] 씬북+ 원래 자리로 이동 */figure.style.maxWidth=slot.photo?photoWidth(config):figureWidth(config);if(slot.photo)figure.classList.add('ap2-photo');
         const image=el('img');
         // A picture that just arrived keeps the waiting look until its file is in, then fades in: no empty frame between.
         if(freshJobs.has(job.id)){figure.classList.add('ap2-loading');const shown=()=>{figure.classList.remove('ap2-loading');freshJobs.delete(job.id);};image.addEventListener('load',shown,{once:true});image.addEventListener('error',shown,{once:true});}
@@ -1152,7 +1153,7 @@ function initialize() {
     if(c.eventTypes.MESSAGE_EDITED){
         const edited=index=>{
             const ctx=context(),message=ctx.chat[Number(index)];
-            if(!message||message.is_user||message.is_system||!adoptEditedView(message.extra?.[KEY],message,settings().placement))return;
+            if(!message||message.is_user||(message.is_system&&!plusHiddenReply(message,KEY))/* [add] 씬북+ 숨긴 답변도 */||!adoptEditedView(message.extra?.[KEY],message,settings().placement))return;
             const swipe=message.swipe_info?.[message.swipe_id??0];if(swipe)swipe.extra=structuredClone(message.extra);
             ctx.saveChatDebounced?.();scheduleRender();
         };

@@ -2,6 +2,7 @@ import { renderAnalysis } from './prompts.mjs';
 import { wantedTags, unfeminize } from './gender.mjs';
 import { autoPosition } from './addon/auto-placement.mjs'; // [add]
 import { quoteContinues } from './addon/paragraphs.mjs'; // [add] 씬북+ 문단 나누기 보정
+import { plusHiddenReply } from './addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변
 // Story data is kept separate from render settings and from generated observations.
 export function normalized(value) { return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(); }
 export function narrativeBlocks(source) {
@@ -37,7 +38,7 @@ export function narrativeBlocks(source) {
     flush(); return result;
 }
 export function createContext(chat, index, options = {}) {
-    if (!Number.isInteger(index) || !chat[index] || chat[index].is_user || chat[index].is_system) throw new Error('삽화를 넣을 캐릭터 메시지를 선택하세요.');
+    if (!Number.isInteger(index) || !chat[index] || chat[index].is_user || (chat[index].is_system && !plusHiddenReply(chat[index]))/* [add] 씬북+ 숨긴 답변 그림도 고치기 */) throw new Error('삽화를 넣을 캐릭터 메시지를 선택하세요.');
     const target = chat[index];
     const history = chat.slice(Math.max(0, index - (options.contextMessages ?? 8)), index)
         .filter(m => !m.is_system).map(m => ({ role: m.is_user ? 'user' : 'character', name: String(m.name ?? ''), text: String(m.mes ?? '').slice(-8000) }));

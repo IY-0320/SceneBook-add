@@ -4,9 +4,10 @@
 // 그래서 그림을 그리기 직전에 원문이 바뀌었는지 보고, 바뀌었으면 연필로 고쳤을 때와 똑같이 옮깁니다.
 // 글이 그대로면 adoptEditedView가 바로 false를 돌려주므로 평소에는 아무 일도 하지 않습니다.
 import { adoptEditedView } from '../edited-view.mjs';
+import { plusHiddenReply } from './hidden-reply.mjs';
 
 export function plusAdoptSilentEdit(ctx,message,key,placement){
-    if(!message||message.is_user||message.is_system)return false;
+    if(!message||message.is_user||(message.is_system&&!plusHiddenReply(message,key)))return false;
     if(!adoptEditedView(message.extra?.[key],message,placement))return false;
     const swipe=message.swipe_info?.[message.swipe_id??0];if(swipe)swipe.extra=structuredClone(message.extra);
     ctx.saveChatDebounced?.();
