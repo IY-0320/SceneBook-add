@@ -146,7 +146,7 @@ function looseEntry(library,name){
     return library.find(x=>x.name&&words(x.name).length&&words(x.name).every(w=>wanted.includes(w)))??null;
 }
 export function compileCharacter(character, library, playerMode = 'auto') {
-    const entry = library.find(x => x.id === character.id) ?? library.find(x => x.name === character.name) ?? looseEntry(library, character.name);
+    const entry = /* [add] 씬북+ id와 이름이 서로 다른 인물을 가리키면 이름을 믿음 */(character.name?library.find(x => x.name === character.name):null) ?? library.find(x => x.id === character.id) ?? looseEntry(library, character.name);
     if (entry?.player && playerMode === 'pov') return null;
     // A model may write a profile's name instead of its id; a profile it cannot find leaves the saved look.
     const profile = entry?.profiles?.find(x => x.id === (character.profileId || entry.defaultProfileId)) ?? (character.profileId ? entry?.profiles?.find(x => x.name === character.profileId) : undefined);
