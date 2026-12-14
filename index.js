@@ -504,8 +504,6 @@ function updateBadge() {
 }
 // Asks first: the picture on screen alone, or every version drawn for this place.
 let plusAfterChoice=null;/* [add] 씬북+ 삭제를 고른 순간 부를 일 */
-/* [add] 씬북+ 자리의 그림 목록이 바뀌는 즉시(저장 전) 다음 그림으로 그림 보기 창을 다시 엽니다. 마지막 그림이었거나 실패하면 열지 않음 */
-function plusReopenWhenChanged(slot,ended,reopen){const before=slot.versions;(async()=>{for(let i=0;i<400;i++){if(slot.versions!==before||slot.deleted)break;if(ended())return;await new Promise(r=>setTimeout(r,25));}if(slot.versions!==before&&!slot.deleted&&slot.versions.length){try{reopen();}catch{}}})();}
 async function deleteIllustration(target,slot,job) {
     const ensureCurrent=()=>{if(!current(target)||!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
     ensureCurrent();
@@ -718,7 +716,7 @@ function openIllustration(index,slot) {
             {label:'같은 시드로 생성',icon:'fa-rotate-right',run:()=>{ensureCurrent();return plusRedraw(target,slot,job,restyled(job,job.seed));}}, /* [add] 씬북+ 적용 중 그림체 · 그림 형식 */
             {label:'기본 시드로 저장',icon:'fa-thumbtack',run:()=>{saveSettings({...settings(),seed:job.seed});notice(`Seed ${job.seed} 저장됨`);}},
             // With several versions the bin takes out the one on screen; the whole place has its own entry.
-            {label:'삭제',icon:'fa-trash-can',danger:true,run:async()=>{const at=ensureCurrent();let early=false,ended=false;plusAfterChoice=()=>{early=true;view.dialog.close();plusReopenWhenChanged(slot,()=>ended,()=>openIllustration(at,slot));};/* [add] 씬북+ 고르면 창부터 닫고, 그림이 빠지는 즉시 다음 그림으로 다시 엶(저장은 뒤에서) */try{if(await deleteIllustration(target,slot,job)){if(!early)view.dialog.close();if(!early&&!slot.deleted&&slot.versions.length)openIllustration(at,slot);}}finally{plusAfterChoice=null;ended=true;}}},
+            {label:'삭제',icon:'fa-trash-can',danger:true,run:async()=>{const at=ensureCurrent();let early=false;plusAfterChoice=()=>{early=true;view.dialog.close();};/* [add] 씬북+ 고르면 창부터 닫음(저장을 기다리면 몇 초 걸림) */try{if(await deleteIllustration(target,slot,job)){if(!early)view.dialog.close();if(!early&&!slot.deleted&&slot.versions.length)openIllustration(at,slot);}}finally{plusAfterChoice=null;}}},
         ],
     });
     const view=openViewer({items:slot.versions,index:slot.selected,describe,onShow:job=>{const i=slot.versions.indexOf(job);if(i>=0&&i!==slot.selected&&!slot.deleted&&current(target)){slot.selected=i;showVersionNow(target.message);}}}); /* [add] 씬북+ 버전 넘기기 */
