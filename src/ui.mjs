@@ -66,7 +66,8 @@ export function syncTone() {
     // A light text colour means a dark theme. Keep the surface on the same side.
     const base=light?[24,24,27]:[250,250,249],alpha=bg[3]??1,solid=bg.slice(0,3).map((v,i)=>Math.round(v*alpha+base[i]*(1-alpha)));
     const dark=(.299*solid[0]+.587*solid[1]+.114*solid[2])<128;
-    root.setProperty('--ap2-surface-solid',`rgb(${(dark===light?solid:base).join(' ')})`);root.setProperty('--ap2-on-solid',light?'#141416':'#ffffff');
+    /* [add] 씬북+ 값이 같으면 다시 넣지 않음(넣을 때마다 화면 전체 스타일을 다시 계산) */const surface=`rgb(${(dark===light?solid:base).join(' ')})`,on=light?'#141416':'#ffffff';
+    if(root.getPropertyValue('--ap2-surface-solid')!==surface)root.setProperty('--ap2-surface-solid',surface);if(root.getPropertyValue('--ap2-on-solid')!==on)root.setProperty('--ap2-on-solid',on);
 }
 export function modal(title, subtitle = '') {
     syncTone();

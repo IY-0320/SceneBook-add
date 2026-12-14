@@ -877,7 +877,7 @@ function revealTools(figure){
     document.addEventListener('pointerdown',outside,true);figure.classList.add('ap2-show-tools');toolsShown.set(figure,hide);
 }
 // Settings are read once for the whole pass, not once per reply.
-function scheduleRender() {syncTone();clearTimeout(renderTimer);renderTimer=setTimeout(()=>{const config=settings();document.querySelectorAll('#chat .mes[mesid]').forEach(n=>renderMessage(Number(n.getAttribute('mesid')),config));},80);}
+function scheduleRender() {/* [add] 씬북+ 색 맞추기는 모아서 한 번만(매번 하면 화면 전체 스타일을 다시 계산) */clearTimeout(renderTimer);renderTimer=setTimeout(()=>{syncTone();const config=settings();document.querySelectorAll('#chat .mes[mesid]').forEach(n=>renderMessage(Number(n.getAttribute('mesid')),config));},80);}
 let activeIllustrationPrompt = '';
 function setIllustrationPrompt(value){activeIllustrationPrompt=value;const p=ILLUSTRATION_PROMPT;context().setExtensionPrompt?.(p.key,value,p.position,p.depth,false,p.role);}
 function finalizeIllustrationPrompt(data,dryRun){
