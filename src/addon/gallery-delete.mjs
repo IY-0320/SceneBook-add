@@ -45,22 +45,26 @@ async function removeFromCurrentChat(ids){
         }
         if(changed)dirty=true;
     }
-    if(removed||dirty){await ctx.saveChat();host.scheduleRender();}
+    // 화면부터 바꾸고 저장을 기다립니다(긴 채팅은 저장이 오래 걸려 그림이 늦게 사라져 보였음).
+    if(removed||dirty){host.scheduleRender();await ctx.saveChat();}
     return removed;
 }
 
 export async function deleteIllustrationImages(jobs,permanent){
     const ctx=context(),result={hidden:0,deleted:0,failed:0,chatChanged:false,ids:[]},chatId=ctx.getCurrentChatId?.();
     if(!permanent){rememberDeleted(jobs.map(job=>job.id));result.hidden=jobs.length;return result;}
-    const done=[];
-    for(const job of jobs){
-        if(!host.safeImagePath(job.url)){result.failed++;continue;}
+    // 파일은 4장씩 동시에 지웁니다(한 장씩 기다리면 장수만큼 느려짐). 지운 순서는 원래 순서대로 적습니다.
+    const ok=new Array(jobs.length).fill(false);let next=0;
+    const worker=async()=>{while(next<jobs.length){const i=next++,job=jobs[i];
+        if(!host.safeImagePath(job.url))continue;
         try{
             let path=String(job.url).split('?')[0].replace(/^\//,'');try{path=decodeURIComponent(path);}catch{}
             const response=await fetch('/api/images/delete',{method:'POST',headers:ctx.getRequestHeaders(),body:JSON.stringify({path})});
-            if(response.ok||response.status===404){done.push(job.id);result.deleted++;}else result.failed++;
-        }catch{result.failed++;}
-    }
+            ok[i]=response.ok||response.status===404;
+        }catch{}
+    }};
+    await Promise.all(Array.from({length:Math.min(4,jobs.length)},worker));
+    const done=jobs.filter((job,i)=>ok[i]).map(job=>job.id);result.deleted=done.length;result.failed=jobs.length-done.length;
     rememberDeleted(done);rememberRemoved(done);result.hidden=done.length;result.ids=done;
     // 지우는 동안 다른 채팅으로 옮겼으면 그 채팅은 건드리지 않습니다.
     if(done.length){if(context().getCurrentChatId?.()===chatId)await removeFromCurrentChat(done);else result.chatChanged=true;}

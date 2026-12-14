@@ -513,6 +513,7 @@ async function deleteIllustration(target,slot,job) {
     if(how==='one'&&slot.versions.length>1&&slot.versions.includes(job))return removeVersion(target,slot,job,files.on);
     queue.cancelWaiting(item=>item.key===`${target.scope}:${target.id}:${target.key}:${slot.id}`);
     if(files.on){
+        slot.hidden=true;scheduleRender();/* [add] 씬북+ 파일 지우는 동안 그림부터 숨김 */
         const all=[...slot.versions],done=await deleteImages(all);
         // A file that could not be removed still leaves the chat.
         if(!slot.deleted){slot.hidden=true;slot.deleted=true;await saveMessage(target);}
@@ -594,11 +595,11 @@ async function saveLettered(canvas){
     return url;
 }
 async function dropLettered(jobs){
-    for(const job of jobs){
-        if(!safeImagePath(job?.lettered))continue;
+    /* [add] 씬북+ 동시에 지움 */await Promise.all(jobs.map(async job=>{
+        if(!safeImagePath(job?.lettered))return;
         await fetch('/api/images/delete',{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify({path:job.lettered.replace(/^\//,'')})}).catch(()=>{});
         delete job.lettered;
-    }
+    }));
 }
 // Typesets `texts` into the bubbles at `boxes` on a fresh copy of the picture as drawn, and
 // rewrites or wipes the lettering outside bubbles that `effects` asks for.

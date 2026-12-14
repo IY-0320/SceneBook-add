@@ -1,0 +1,51 @@
+// 그림 삭제 속도: 파일 지우기(한 장 0.4초)와 채팅 저장(1.5초)을 일부러 느리게 해 두고, 한 자리 6장을 파일까지 지울 때
+// 그림이 화면에서 사라지기까지 · 끝나기까지 걸린 시간을 잽니다. 끝나면 첫 메시지를 되돌립니다. 인자: 없음
+const {chromium}=require('playwright');
+(async()=>{
+ const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:412,height:915},hasTouch:true,isMobile:true});const p=await ctx.newPage();
+ const logs=[];p.on('pageerror',e=>{if(!/Internal S/.test(e.message))logs.push('PAGEERROR '+e.message)});
+ await p.route('**/api/plugins/autopic2/health',r=>r.fulfill({json:{version:'0.5.3',models:{},hasKey:true}}));
+ await p.route('**/api/plugins/autopic2/jobs',r=>r.fulfill({json:{jobs:[]}}));
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
+ await p.route('**/user/images/autopic2/**',r=>r.fulfill({body:png,contentType:'image/png'}));
+ let deletes=0;await p.route('**/api/images/delete',async r=>{deletes++;await new Promise(x=>setTimeout(x,400));await r.fulfill({status:200,body:'ok'});});
+ let slowSave=false;await p.route('**/api/chats/save',async r=>{if(slowSave)await new Promise(x=>setTimeout(x,1500));await r.continue();});
+ await p.goto('http://127.0.0.1:8000/');
+ await p.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await p.waitForTimeout(2000);
+ const saved=await p.evaluate(async()=>{const c=SillyTavern.getContext();await c.selectCharacterById(0);await new Promise(r=>setTimeout(r,2000));
+   const m=c.chat[0],old={mes:m.mes,extra:JSON.parse(JSON.stringify(m.extra??{}))};
+   const {sourceKey}=await import('/scripts/extensions/third-party/SceneBook-add/plugin/core.mjs');
+   m.mes='二人は並んで座った。\n\n夜は静かだった。';
+   const versions=Array.from({length:6},(_,i)=>({id:`del-${i}-${Date.now()}`,url:`/user/images/autopic2/0000000${i}-1111-4111-8111-111111111111.png`,status:'done',created:new Date().toISOString(),scene:{prompt:'room',characters:[]},config:{model:'nai-diffusion-5-full'},seed:i}));
+   m.extra={...(m.extra??{}),autopic2:{views:{[sourceKey(m.mes,m.swipe_id??0)]:{source:m.mes,slots:[{id:'s1',anchor:{index:1,quote:'二人は'},versions,selected:5}]}}}};
+   await c.saveChat();await c.reloadCurrentChat();await new Promise(r=>setTimeout(r,2000));return old;});
+ const shown=await p.locator('#chat .mes[mesid="0"] .ap2-figure').count();
+ slowSave=true;
+ const t=await p.evaluate(async()=>{const c=SillyTavern.getContext(),mod=await import('/scripts/extensions/third-party/SceneBook-add/src/addon/gallery-delete.mjs');
+   const jobs=c.chat[0].extra.autopic2.views[Object.keys(c.chat[0].extra.autopic2.views)[0]].slots[0].versions.slice();
+   const t0=performance.now();let gone=null;
+   const watch=setInterval(()=>{if(gone===null&&!document.querySelector('#chat .mes[mesid="0"] .ap2-figure'))gone=performance.now()-t0;},20);
+   const r=await mod.deleteIllustrationImages(jobs,true);const end=performance.now()-t0;
+   await new Promise(x=>setTimeout(x,300));clearInterval(watch);
+   return{gone:Math.round(gone??-1),end:Math.round(end),deleted:r.deleted};});
+ console.log('처음 그림 보임',shown,'| 지운 파일',t.deleted,'/ 요청',deletes);
+ console.log('그림이 사라질 때까지',t.gone,'ms | 끝날 때까지',t.end,'ms');
+ // 채팅 안 그림: 그림 누르기 → 더 보기 → 삭제 → 파일도 삭제 체크 → 스와이프 전체 삭제
+ await p.evaluate(async()=>{const c=SillyTavern.getContext();const m=c.chat[0];const {sourceKey}=await import('/scripts/extensions/third-party/SceneBook-add/plugin/core.mjs');
+   const versions=Array.from({length:6},(_,i)=>({id:`ui-${i}-${Date.now()}`,url:`/user/images/autopic2/1000000${i}-1111-4111-8111-111111111111.png`,status:'done',created:new Date().toISOString(),scene:{prompt:'room',characters:[]},config:{model:'nai-diffusion-5-full'},seed:i}));
+   m.extra.autopic2={views:{[sourceKey(m.mes,m.swipe_id??0)]:{source:m.mes,slots:[{id:'s2',anchor:{index:1,quote:'二人は'},versions,selected:5}]}}};
+   await c.saveChat();await c.reloadCurrentChat();await new Promise(r=>setTimeout(r,2000));});
+ slowSave=true;
+ const open=p.locator('#chat .mes[mesid="0"] .ap2-image-open').first();await open.click();await p.waitForTimeout(300);if(!await p.locator('dialog.ap2-dialog[open]').count()){await open.click();await p.waitForTimeout(300);}
+ const view=p.locator('dialog.ap2-dialog[open]').last();
+ await view.locator('button',{hasText:/더 보기|⋯/}).last().click().catch(()=>{});await p.waitForTimeout(300);
+ await p.locator('button,[role=menuitem]',{hasText:/^\s*삭제\s*$/}).last().click();await p.waitForTimeout(300);
+ const ask=p.locator('dialog.ap2-dialog[open]').last();await ask.locator('label.ap2-check').first().click();
+ const t1=Date.now();await ask.getByRole('button',{name:'스와이프 전체 삭제'}).click();
+ let gone=-1;for(let i=0;i<300;i++){if(!await p.locator('#chat .mes[mesid="0"] .ap2-figure').count()){gone=Date.now()-t1;break;}await p.waitForTimeout(20);}
+ await p.waitForFunction(()=>[...document.querySelectorAll('.toast,#toast-container *')].some(e=>/이미지 파일을 삭제/.test(e.textContent)),null,{timeout:15000}).catch(()=>{});
+ console.log('채팅 안 그림 삭제 → 그림 사라질 때까지',gone,'ms | 끝(알림)까지',Date.now()-t1,'ms');
+ slowSave=false;
+ await p.evaluate(async v=>{const c=SillyTavern.getContext();const m=c.chat[0];m.mes=v.mes;m.extra=v.extra;await c.saveChat();await new Promise(r=>setTimeout(r,1500));},saved);
+ console.log(logs.join('\n')||'오류 없음');await b.close();
+})();
