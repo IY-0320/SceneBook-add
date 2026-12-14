@@ -6,6 +6,7 @@
 // - 삽화 → 만화·웹툰: 칸 나누기와 대사가 필요해서 그 장면 하나를 AI가 새 형식으로 다시 씀 (원본 '장면 다시 쓰기'와 같은 요청 1번)
 // 그림 고치기(연필)의 '그림 형식' 칸도 이 함수를 씁니다.
 // 연필에서 고른 형식은 그 그림 자리(slot.plusFormat)에 남겨, 채팅의 재생성도 그 형식으로 그립니다. (pickedFormat)
+import { selectionRule } from './selection-rule.mjs';
 import { PAGE_FORMATS, pagesAllowed, withCuts } from '../comic.mjs';
 import { el, field } from '../ui.mjs';
 
@@ -67,6 +68,7 @@ function plain(scene){
 // - 1장이어도 웹툰 컷 · 배치 규칙('답변을 처음부터 이야기 순서대로')을 따라 답변 앞부분(다른 그림의 장면)을 그렸습니다(28차)
 //   → 지시 맨 끝(원본 수정 규칙 바로 뒤)에 '이 그림의 문단 순간만'을 붙입니다. (src/prompts.mjs [add])
 export function plusFocusRule(config){
+    if(config?.plusSelection)return selectionRule(config.plusSelection); /* 드래그해서 고른 부분 그리기 */
     const f=config?.plusFocus;if(!f)return'';
     const quote=f.excerpt?` ("${f.excerpt}")`:'';
     return `FORMAT CHANGE OF ONE PICTURE: rewrite only the scene given in existing, the moment after TARGET block ${f.after}${quote}, in the new format. Keep its moment, people and action; do not draw the start of the reply or any other block. The episode, strip, page and placement rules above only decide the panels inside this one picture.`;

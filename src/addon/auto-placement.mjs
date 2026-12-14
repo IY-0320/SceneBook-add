@@ -2,6 +2,7 @@
 // AI가 장면마다 어느 문단 뒤에 그림을 둘지 정하게 하고, 인용문이 조금 달라도 가장 비슷한 문단을 찾아 붙입니다.
 // 화면에 실제로 쓰는 배치 값은 'auto'이고, 원본 코드 중 'inline'만 아는 곳에는 placementKey()로 'inline'을 넘깁니다.
 import { pageFormat } from '../comic.mjs';
+import { sameOrder, shownParagraph } from './para-align.mjs';
 const normalized=value=>String(value??'').normalize('NFC').replace(/\s+/g,' ').trim();
 
 // 'auto'와 'inline' 둘 다 문단 사이에 그림을 둡니다.
@@ -51,12 +52,21 @@ function pageNote(config,format){
 export const autoSceneCount=max=>autoSceneCountRule(max);
 // 화면에서 그림을 붙일 문단: 인용한 문단과 글이 같으면 그 문단, 아니면 문단 순서로 같은 자리.
 // (1.3.1에서 문단 나누기 보정이 들어가 같은 답변의 문단 수가 1.3.0과 달라질 수 있어, 두 방식 문단 수를 모두 봅니다.)
-export function plusDisplayParagraph(nodes,anchor,sourceCount){
-    if(!anchor?.quote||!nodes.length)return null;
-    const wanted=normalized(String(anchor.quote).replace(/[*_]/g,''));
-    const exact=nodes.find(n=>normalized(n.textContent)===wanted);if(exact)return exact;
-    // sourceCount: 문단 수 하나, 또는 [지금 방식, 1.3.0 방식]. 화면 문단 수와 같은 쪽으로 찾습니다.
-    for(const total of [].concat(sourceCount)){const found=anchorByOrder(nodes,anchor.index,total);if(found)return found;}
+export function plusDisplayParagraph(nodes,anchor,sourceCount,blocks=null){
+    if(!nodes.length||!(anchor?.quote||anchor?.index>0))return null;
+    if(anchor.quote){
+        const wanted=normalized(String(anchor.quote).replace(/[*_]/g,''));
+        const exact=nodes.find(n=>normalized(n.textContent)===wanted);if(exact)return exact;
+    }
+    // blocks: 원문 문단(또는 그것을 돌려주는 함수). 있으면 길이 · 대사로 짝을 맞춥니다(번역기가 문단을 합치거나 나눠도).
+    const list=typeof blocks==='function'?blocks():blocks;
+    if(list?.length&&nodes.length===list.length&&sameOrder(list.map(b=>b.content??b),nodes.map(n=>n.textContent)))return nodes[anchor.index-1]??null;
+    // sourceCount: 문단 수 하나, 또는 [지금 방식, 1.3.0 방식]. 1.3.0 방식으로 센 수와 같으면 그 순서로 찾습니다.
+    for(const total of [].concat(sourceCount)){
+        if(list?.length&&total===list.length)continue;
+        const found=anchorByOrder(nodes,anchor.index,total);if(found)return found;
+    }
+    if(list?.length)return shownParagraph(nodes,list,anchor.index);
     return null;
 }
 

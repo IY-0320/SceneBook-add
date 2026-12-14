@@ -34,6 +34,8 @@ import { connect as connectAddon } from './src/addon/host.mjs';
 import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤러리 그림 형식 기록
 import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from './src/addon/chat-helpers.mjs';
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
+import { initSelectionDraw } from './src/addon/selection-draw.mjs'; // [add] 씬북+ 드래그한 부분 그리기
+import { selectionPlace } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel, plusLanding } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
@@ -469,17 +471,19 @@ async function manualGenerate(target,mode,text='',size='',format=''){
         scenes=await analyze(target,[],text);
         if(!scenes.length)throw new Error('AI가 이 답변에서 그릴 장면을 찾지 못했습니다. 요청 사항을 적거나 직접 쓰기로 만들어 보세요.');
     }
+    if(target.config.plusSelection)({scenes,config}=selectionPlace(scenes,target,config,target.snapshot.blocks)); /* [add] 씬북+ 고른 부분이 끝나는 문단 뒤 */
     // A shape chosen here wins over the plan's own and over the automatic choice.
     if(size){scenes=scenes.map(({size:planned,...scene})=>scene);config={...config,...sizeFor(config,size)};}
     target.config=config;
     await enqueue(target,scenes);
 }
-function openManual(index=lastIndex()){
+function openManual(index=lastIndex(),selection=null){
     const target=capture(index);
-    manualDialog({excerpt:target.snapshot.source.replace(/<!--[\s\S]*?-->/g,'').trim().slice(0,240),hasPlan:!!storedScenes(target),
+    if(selection)target.config={...target.config,plusSelection:{blocks:selection.blocks,text:selection.text}}; /* [add] 씬북+ 드래그한 부분만 (원문) */
+    manualDialog({excerpt:selection?selection.text/* [add] */:target.snapshot.source.replace(/<!--[\s\S]*?-->/g,'').trim().slice(0,240),hasPlan:!selection/* [add] */&&!!storedScenes(target),heading:selection?['이 부분 그리기','원문으로 보내 그 문단 뒤에 그립니다.']:null/* [add] */,
         pages:{value:cutMode(target.config)?'cuts':pageFormat(target.config),formats:PAGE_FORMATS.filter(([id])=>pagesAllowed(target.config)||id==='single')},
         onGenerate:({mode,text,size,format})=>manualGenerate(target,mode,text,size,format),
-        onEdit:()=>{if(!current(target))throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');return compose(context().chat.indexOf(target.message));}});
+        onEdit:selection?null/* [add] */:()=>{if(!current(target))throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');return compose(context().chat.indexOf(target.message));}});
 }
 let queueShown='';
 // Pictures that came back in this session and have not been shown loaded yet.
@@ -767,7 +771,7 @@ function renderMessage(index,shared=null) {
     const sourceParagraphs=()=>sourceCount??=illustrationBlocks(m.mes).length;
     // After its paragraph, else below the reply; a photo sent before any text goes first.
     const place=(figure,anchor,byText,photo=false)=>{
-        const after=byText?(photo?displayParagraph(paragraphs(),anchor,sourceParagraphs()):plusDisplayParagraph(paragraphs(),anchor,[sourceParagraphs(),legacyCount(()=>illustrationBlocks(m.mes).length)]))/* [add] 씬북+ 문단 자리 찾기 (사진은 원본 방식, 문단 수는 지금 방식과 1.3.0 방식 둘 다) */:null;
+        const after=byText?(photo?displayParagraph(paragraphs(),anchor,sourceParagraphs()):plusDisplayParagraph(paragraphs(),anchor,[sourceParagraphs(),legacyCount(()=>illustrationBlocks(m.mes).length)],()=>illustrationBlocks(m.mes)))/* [add] 씬북+ 문단 자리 찾기 (사진은 원본 방식, 문단 수는 지금 방식과 1.3.0 방식 둘 다) */:null;
         if(after){(inlineTails.get(after)??after).after(figure);inlineTails.set(after,figure);}
         else if(photo&&!(anchor?.index>0))content.prepend(figure);
         else content.append(figure);
@@ -1129,6 +1133,7 @@ function initialize() {
         wand.append(holder);
     }
     for(const name of ['CHARACTER_MESSAGE_RENDERED','MESSAGE_EDITED','MESSAGE_UPDATED','MESSAGE_SWIPED','MESSAGE_DELETED','CHAT_CHANGED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>{if(name==='CHAT_CHANGED'){automatic.reset();receivedCount=0;clearInjection();queue.cancelWaiting();setWorkflowStatus('');document.dispatchEvent(new Event('scenebook-context-changed'));}scheduleRender();});
+    initSelectionDraw((index,selection)=>{try{openManual(index,selection);}catch(e){notice(e.message,true);}}); // [add] 씬북+ 드래그한 부분 그리기
     plusWatchRerender(scheduleRender); // [add] 씬북+ 번역 버튼 등으로 답변 글이 새로 그려지면 그림 다시 넣기
     // The chat's response length lives in SillyTavern's own settings: show its advice anew when they change.
     for(const name of ['MAIN_API_CHANGED','OAI_PRESET_CHANGED_AFTER','CHATCOMPLETION_SOURCE_CHANGED','CONNECTION_PROFILE_LOADED','SETTINGS_UPDATED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>document.dispatchEvent(new Event('scenebook-workflow-status')));

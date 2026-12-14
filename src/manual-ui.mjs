@@ -9,8 +9,8 @@ const MODES={
 };
 // A picture for one reply, on demand: from its saved plan, from a scene the
 // AI writes now, or from a prompt typed here. No scene editor in between.
-export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null}){
-    const {dialog,body}=modal('수동 생성','이 답변의 그림을 지금 만들어 답변 아래에 넣습니다.');dialog.classList.add('ap2-manual');
+export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null,heading=null}){
+    const {dialog,body}=modal(...(heading??['수동 생성','이 답변의 그림을 지금 만들어 답변 아래에 넣습니다.'])); /* [add] 씬북+ heading: 드래그한 부분 그리기 제목 */dialog.classList.add('ap2-manual');
     if(excerpt)body.append(el('blockquote','ap2-excerpt',excerpt));
     let mode=hasPlan?'plan':'ai',size='',format=pages?.value??'single';
     const help=el('p','ap2-muted'),text=field('','',{multiline:true,rows:3}),label=text.wrap.querySelector('.ap2-field-label');text.wrap.classList.add('ap2-field-bare');
@@ -29,7 +29,7 @@ export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null}){
     // Ctrl+Enter (Cmd+Enter) generates without leaving the text box.
     text.input.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();generate.click();}});
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');
-    left.append(button('장면 편집',()=>{dialog.close();return onEdit();},false,'fa-sliders'));right.append(generate);
+    if(onEdit)/* [add] 씬북+ 고른 부분 그리기는 장면 편집 없음 */left.append(button('장면 편집',()=>{dialog.close();return onEdit();},false,'fa-sliders'));right.append(generate);
     footer.append(left,right);dialog.append(footer);
     if(mode==='plan')generate.focus();else text.input.focus();
     return dialog;
