@@ -19,15 +19,13 @@ export function plusSaveMetadataToggle(place){
 // 생성 정보를 뺀 PNG(Blob)
 export async function stripMetadata(blob){
     const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-    /* canvas.toBlob은 브라우저가 한가할 때(idle) PNG를 만듭니다. 휴대폰 웹뷰는 화면이 가만히 있으면 한가한 때가 오지 않아,
-       화면을 한 번 더 눌러야 저장되곤 했습니다. 그래서 OffscreenCanvas.convertToBlob을 먼저 쓰고, 없으면 toDataURL(바로 만듦)을 씁니다. */
-    const off=typeof OffscreenCanvas==='function';
-    const canvas=off?new OffscreenCanvas(bitmap.width,bitmap.height):Object.assign(document.createElement('canvas'),{width:bitmap.width,height:bitmap.height});
+    /* canvas.toBlob과 OffscreenCanvas.convertToBlob은 둘 다 브라우저가 한가할 때(idle)까지 PNG 만들기를 미룹니다(재 보니 바쁘면 1초 넘게).
+       toDataURL은 미루지 않고 그 자리에서 만들어서 이걸 씁니다. */
+    const canvas=Object.assign(document.createElement('canvas'),{width:bitmap.width,height:bitmap.height});
     const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(bitmap,0,0);bitmap.close?.();
     const data=g.getImageData(0,0,canvas.width,canvas.height),px=data.data;
     for(let i=3;i<px.length;i+=4)if(px[i]>=254)px[i]=255;
     g.putImageData(data,0,0);
-    if(off&&canvas.convertToBlob)return await canvas.convertToBlob({type:'image/png'});
     const url=canvas.toDataURL('image/png');const bin=atob(url.slice(url.indexOf(',')+1));const bytes=new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
     return new Blob([bytes],{type:'image/png'});
@@ -49,12 +47,14 @@ export function plusSaveLink(link,name){
         sync();
         if(saveMetadataOn())return;
         event.preventDefault();if(link.dataset.plusBusy)return;link.dataset.plusBusy='1';
+        const label=link.querySelector('span'),before=label?.textContent;if(label)label.textContent='저장 중…';
+        await new Promise(r=>setTimeout(r,30)); /* 글자가 먼저 바뀌어 보이게 */
         try{
             const response=await fetch(href);if(!response.ok)throw new Error(`그림을 불러오지 못했습니다 (${response.status})`);
             const url=URL.createObjectURL(await stripMetadata(await response.blob()));
             const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
             setTimeout(()=>URL.revokeObjectURL(url),10000);
         }catch(error){globalThis.toastr?.error?.(error.message,'씬북+');}
-        finally{delete link.dataset.plusBusy;}
+        finally{delete link.dataset.plusBusy;if(label)label.textContent=before;}
     });
 }
