@@ -33,8 +33,8 @@ export async function stripMetadata(blob){
 
 // [저장] 링크: 켜져 있으면 원본 그대로, 꺼져 있으면 정보를 뺀 사본을 받습니다.
 export function plusSaveLink(link,name){
-    /* 끄면 링크에서 파일 주소(href · download)를 아예 떼어 둡니다. 어떤 휴대폰 브라우저는 클릭을 막아도(preventDefault)
-       원본 파일을 따로 받아 버려서, 메타데이터 있는 그림과 없는 그림 2장이 받아졌습니다. */
+    /* 끄면 링크에서 파일 주소(href · download)를 아예 떼어 둡니다. 실리를 감싼 웹뷰 앱은 다운로드 링크 클릭을
+       페이지보다 먼저 가로채 원본 파일을 받아 버려서(preventDefault로 못 막음), 메타데이터 있는 그림과 없는 그림 2장이 받아졌습니다. */
     const href=link.getAttribute('href'),file=link.getAttribute('download');
     const sync=()=>{
         if(saveMetadataOn()){link.setAttribute('href',href);link.setAttribute('download',file);link.removeAttribute('role');}
