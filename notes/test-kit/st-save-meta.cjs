@@ -18,7 +18,9 @@ const {chromium}=require('playwright');const fs=require('fs');const path=require
  const grab=async(on,name)=>{
    await p.evaluate(v=>{SillyTavern.getContext().extensionSettings.autopic2_save_metadata=v;},on);
    const open=p.locator('#chat .mes[mesid="0"] .ap2-image-open').first();await open.click();await p.waitForTimeout(300);if(!await p.locator('dialog.ap2-viewer[open]').count()){await open.click();await p.waitForTimeout(400);}
+   const all=[];const on1=d=>all.push(d);p.on('download',on1);
    const [dl]=await Promise.all([p.waitForEvent('download',{timeout:10000}),p.locator('dialog.ap2-viewer[open] a.ap2-button',{hasText:'저장'}).click()]);
+   await p.waitForTimeout(2500);p.off('download',on1);console.log(on?'켬':'끔','→ 받은 개수',all.length);
    const file=path.join(out,name);await dl.saveAs(file);console.log(on?'켬':'끔','→ 받은 파일',dl.suggestedFilename(),fs.statSync(file).size,'bytes');
    await p.locator('dialog.ap2-viewer[open] .ap2-close').click();await p.waitForTimeout(300);};
  await grab(true,'on.png');await grab(false,'off.png');

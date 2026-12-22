@@ -29,11 +29,22 @@ export async function stripMetadata(blob){
 
 // [저장] 링크: 켜져 있으면 원본 그대로, 꺼져 있으면 정보를 뺀 사본을 받습니다.
 export function plusSaveLink(link,name){
+    /* 끄면 링크에서 파일 주소(href · download)를 아예 떼어 둡니다. 어떤 휴대폰 브라우저는 클릭을 막아도(preventDefault)
+       원본 파일을 따로 받아 버려서, 메타데이터 있는 그림과 없는 그림 2장이 받아졌습니다. */
+    const href=link.getAttribute('href'),file=link.getAttribute('download');
+    const sync=()=>{
+        if(saveMetadataOn()){link.setAttribute('href',href);link.setAttribute('download',file);link.removeAttribute('role');}
+        else{link.removeAttribute('href');link.removeAttribute('download');link.setAttribute('role','button');link.tabIndex=0;link.style.cursor='pointer';}
+    };
+    sync();
+    for(const type of ['pointerdown','touchstart','mouseenter','focus'])link.addEventListener(type,sync,{passive:true});
+    link.addEventListener('keydown',event=>{if(!saveMetadataOn()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();link.click();}});
     link.addEventListener('click',async event=>{
-        if(saveMetadataOn()||link.dataset.plusBusy)return;
-        event.preventDefault();link.dataset.plusBusy='1';
+        sync();
+        if(saveMetadataOn())return;
+        event.preventDefault();if(link.dataset.plusBusy)return;link.dataset.plusBusy='1';
         try{
-            const response=await fetch(link.href);if(!response.ok)throw new Error(`그림을 불러오지 못했습니다 (${response.status})`);
+            const response=await fetch(href);if(!response.ok)throw new Error(`그림을 불러오지 못했습니다 (${response.status})`);
             const url=URL.createObjectURL(await stripMetadata(await response.blob()));
             const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();
             setTimeout(()=>URL.revokeObjectURL(url),10000);
