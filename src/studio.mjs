@@ -3,7 +3,8 @@ import { PAGE_FORMATS, PANEL_COUNTS, SCENE_COUNTS, CUT_LAYOUTS } from './comic.m
 import { BUBBLE_FONTS } from './lettering.mjs';
 import { MODELS, SAMPLERS, usableReferences } from '../plugin/core.mjs';
 import { CLIENT_VERSION, serverAtLeast } from './server-health.mjs';
-import { ADDON_NAME, ADDON_VERSION } from './addon/info.mjs'; // [add] 씬북+ 이름·버전
+import { ADDON_NAME } from './addon/info.mjs'; // [add] 씬북+ 이름
+import { plusVersionBadge } from './addon/whats-new.mjs'; // [add] 버전 글자(누르면 이번 업데이트)
 import { analysisLengthField } from './addon/analysis-response.mjs'; // [add] 분석 답 길이
 import { showGuide } from './guide.mjs';
 import { imageImport } from './import-ui.mjs';
@@ -427,7 +428,7 @@ export function studio(api,{page:first='home',host=null}={}){
         bar.append(nav,tools);host.append(bar,pages);
     }else{
         const frame=modal(ADDON_NAME);dialog=frame.dialog;dialog.classList.add('ap2-studio');
-        dialog.querySelector('.ap2-header-title h2').append(el('small','ap2-version',ADDON_VERSION)); /* [add] 이름·버전 (위 줄 포함) */
+        dialog.querySelector('.ap2-header-title h2').append(plusVersionBadge()); /* [add] 이름·버전 (위 줄 포함) */
         const headerClose=dialog.querySelector('.ap2-header .ap2-close'),headerActions=el('div','ap2-actions ap2-header-actions');
         headerClose.replaceWith(headerActions);headerActions.append(button('사용법',showGuide,false,'fa-circle-question'),headerClose);
         frame.body.append(nav,pages);
@@ -530,7 +531,7 @@ export function studio(api,{page:first='home',host=null}={}){
 export function mountSettings(api,container){
     const drawer=el('div','inline-drawer');drawer.id='ap2-settings';
     const header=el('div','inline-drawer-toggle inline-drawer-header');header.tabIndex=0;header.setAttribute('role','button');header.setAttribute('aria-expanded','false');header.setAttribute('aria-controls','ap2-settings-content');
-    const label=el('b','ap2-drawer-title',ADDON_NAME),version=el('small','ap2-version',ADDON_VERSION),status=el('small','ap2-muted','');status.id='ap2-status';label.append(version); /* [add] 이름·버전 */
+    const label=el('b','ap2-drawer-title',ADDON_NAME),version=plusVersionBadge(),status=el('small','ap2-muted','');status.id='ap2-status';label.append(version); /* [add] 이름·버전 */
     const icon=el('div','inline-drawer-icon fa-solid fa-circle-chevron-down down');icon.setAttribute('aria-hidden','true');header.append(label,status,icon);
     const content=el('div','inline-drawer-content ap2-settings');content.id='ap2-settings-content';content.style.display='none';
     drawer.append(header,content);container.append(drawer);

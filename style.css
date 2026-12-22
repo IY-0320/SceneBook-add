@@ -608,3 +608,12 @@ details.ap2-group[open] { padding-bottom: 12px; }
 .ap2-mark-view { width: 100%; height: auto; border: 1px solid var(--ap2-line); border-radius: var(--ap2-r); }
 .ap2-mark-board.is-armed .ap2-mark-view { touch-action: none; cursor: crosshair; outline: 2px solid var(--ap2-fg); outline-offset: 1px; }
 .ap2-mark-band { position: absolute; border: 2px dashed #e5484d; background: rgba(229,72,77,.18); pointer-events: none; }
+
+/* [add] 씬북+ 버전 글자(누르면 이번 업데이트) */
+.ap2-plus-version { appearance: none; margin-block: -8px; padding: 10px 6px; border: 0; background: none; color: inherit; font-family: inherit; line-height: 1.2; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.ap2-plus-version:hover, .ap2-plus-version:focus-visible { opacity: .9; }
+.ap2-plus-news h3 { margin: 4px 0 8px; font-size: 1em; }
+.ap2-plus-news ul { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ap2-plus-news li b { display: block; margin-bottom: 2px; }
+.ap2-plus-news li span { opacity: .8; line-height: 1.5; }
+dialog.ap2-dialog.ap2-plus-news { inset: 0 !important; margin: auto !important; width: min(420px, calc(100vw - 32px)) !important; height: fit-content !important; min-height: 0 !important; max-height: 75vh !important; border: 1px solid var(--ap2-line) !important; border-radius: 14px !important; }
