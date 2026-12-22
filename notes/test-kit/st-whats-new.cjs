@@ -17,4 +17,7 @@ const {chromium}=require('playwright');
  await p.evaluate(()=>SillyTavern.getContext().executeSlashCommandsWithOptions('/scenebook'));await p.waitForTimeout(900);
  await p.locator('dialog.ap2-studio .ap2-plus-version').tap();await p.waitForTimeout(400);console.log('큰 창: 창',await news.count());await p.screenshot({path:out+'/news-big.png'});
  await news.locator('.ap2-close').click();await p.waitForTimeout(300);console.log('큰 창 남아 있음',await p.locator('dialog.ap2-studio[open]').count());
+ await p.locator('dialog.ap2-studio .ap2-plus-version').scrollIntoViewIfNeeded();await p.screenshot({path:out+'/news-studio.png'});
+ await p.evaluate(()=>{const r=document.documentElement.style;r.setProperty('--SmartThemeBodyColor','rgb(220,220,210)');r.setProperty('--SmartThemeBlurTintColor','rgb(23,23,23)');});
+ await p.locator('dialog.ap2-studio .ap2-plus-version').tap();await p.waitForTimeout(400);await p.screenshot({path:out+'/news-dark.png'});
  console.log(errs.join('\n')||'오류 없음');await b.close();})().catch(e=>{console.log(String(e).slice(0,500));process.exit(1);});

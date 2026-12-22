@@ -14,19 +14,23 @@ const NEWS={
     ],
 };
 
+const icon=name=>{const i=el('i',`fa-solid ${name}`);i.setAttribute('aria-hidden','true');return i;};
+
 function openNews(){
-    const {dialog,body}=modal('이번 업데이트',ADDON_VERSION);dialog.classList.add('ap2-plus-news');
-    for(const [title,items] of [['새 기능',NEWS.added],['오류 수정',NEWS.fixed]]){
+    const {dialog,body}=modal('이번 업데이트');dialog.classList.add('ap2-plus-news');
+    dialog.querySelector('.ap2-header-title').append(el('span','ap2-chip ap2-plus-news-version',ADDON_VERSION));
+    for(const [title,name,items] of [['새 기능','fa-wand-magic-sparkles',NEWS.added],['오류 수정','fa-screwdriver-wrench',NEWS.fixed]]){
         if(!items.length)continue;
-        const list=el('ul');
-        for(const [name,text] of items){const li=el('li');li.append(el('b','',name),el('span','',text));list.append(li);}
-        body.append(el('h3','',title),list);
+        const card=el('section','ap2-section'),head=el('header','ap2-plus-news-head'),mark=el('span','ap2-plus-news-icon'),list=el('ul');
+        mark.append(icon(name));head.append(mark,el('h3','',title),el('span','ap2-chip',String(items.length)));
+        for(const [label,text] of items){const li=el('li');li.append(el('b','',label),el('span','',text));list.append(li);}
+        card.append(head,list);body.append(card);
     }
 }
 
 export function plusVersionBadge(){
     if(!ADDON_VERSION.endsWith(`-add.${NEWS.version}`))return el('small','ap2-version',ADDON_VERSION);
-    const badge=el('button','ap2-version ap2-plus-version',ADDON_VERSION);badge.type='button';
+    const badge=el('button','ap2-plus-version');badge.type='button';badge.append(el('span','',ADDON_VERSION),icon('fa-chevron-right'));
     badge.title='이번 업데이트 보기';badge.setAttribute('aria-label',`${ADDON_VERSION} · 이번 업데이트 보기`);
     // 확장 칸 제목 줄 안에 있어서, 누를 때 칸이 접히거나 펴지지 않게 막습니다.
     badge.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();openNews();});
