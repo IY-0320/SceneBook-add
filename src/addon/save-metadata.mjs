@@ -19,12 +19,18 @@ export function plusSaveMetadataToggle(place){
 // 생성 정보를 뺀 PNG(Blob)
 export async function stripMetadata(blob){
     const bitmap=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'});
-    const canvas=document.createElement('canvas');canvas.width=bitmap.width;canvas.height=bitmap.height;
+    /* canvas.toBlob은 브라우저가 한가할 때(idle) PNG를 만듭니다. 휴대폰 웹뷰는 화면이 가만히 있으면 한가한 때가 오지 않아,
+       화면을 한 번 더 눌러야 저장되곤 했습니다. 그래서 OffscreenCanvas.convertToBlob을 먼저 쓰고, 없으면 toDataURL(바로 만듦)을 씁니다. */
+    const off=typeof OffscreenCanvas==='function';
+    const canvas=off?new OffscreenCanvas(bitmap.width,bitmap.height):Object.assign(document.createElement('canvas'),{width:bitmap.width,height:bitmap.height});
     const g=canvas.getContext('2d',{willReadFrequently:true});g.drawImage(bitmap,0,0);bitmap.close?.();
     const data=g.getImageData(0,0,canvas.width,canvas.height),px=data.data;
     for(let i=3;i<px.length;i+=4)if(px[i]>=254)px[i]=255;
     g.putImageData(data,0,0);
-    return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('그림을 다시 만들지 못했습니다.')),'image/png'));
+    if(off&&canvas.convertToBlob)return await canvas.convertToBlob({type:'image/png'});
+    const url=canvas.toDataURL('image/png');const bin=atob(url.slice(url.indexOf(',')+1));const bytes=new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+    return new Blob([bytes],{type:'image/png'});
 }
 
 // [저장] 링크: 켜져 있으면 원본 그대로, 꺼져 있으면 정보를 뺀 사본을 받습니다.
