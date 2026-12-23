@@ -120,8 +120,8 @@ function sortable(box,{axis,items,handle,drop}){
         // 놓은 직후의 click(탭 열기 · 카드 펼치기)은 막습니다.
         const stop=e=>{e.preventDefault();e.stopPropagation();};window.addEventListener('click',stop,true);setTimeout(()=>window.removeEventListener('click',stop,true),400);
         const to=items(box).indexOf(d.item);
-        if(cancel||to===d.from){if(cancel)items(box)[d.from]?.before(d.item);return;}
-        drop(d.from,to,d.item);
+        if(cancel||to===d.from){if(cancel)items(box)[d.from]?.before(d.item);box.dispatchEvent(new Event('ap2-plus-dropped'));return;}
+        drop(d.from,to,d.item);box.dispatchEvent(new Event('ap2-plus-dropped')); /* 인물 폴더 줄 다시 맞추기 */
     }
     // 마우스(PC)
     box.addEventListener('pointermove',e=>{

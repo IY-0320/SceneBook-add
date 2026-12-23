@@ -14,7 +14,7 @@ const ART='/user/images/autopic2/aaaaaaa1-0000-4000-8000-000000000001.png',V5='n
  await p.goto('http://127.0.0.1:8000/');await ready();
  const saved=await p.evaluate(async({ART,V5})=>{const c=SillyTavern.getContext(),s=c.extensionSettings.autopic2;await c.selectCharacterById(0);await new Promise(r=>setTimeout(r,1500));
    const m=c.chat[0],old=JSON.stringify({s,a:c.extensionSettings.autopic2_active_style,f:c.extensionSettings.autopic2_folds,mes:m.mes,extra:m.extra??{}});
-   Object.assign(s,{model:V5,scheduler:'karras',style:'flat color, white background',transparent:true});
+   Object.assign(s,{pageFormat:'single',model:V5,scheduler:'karras',style:'flat color, white background',transparent:true});
    s.presets=[{name:'투명',config:{...s,presets:undefined}},{name:'배경',config:{...s,style:'scenery',transparent:false,presets:undefined}}];
    c.extensionSettings.autopic2_active_style='투명';c.extensionSettings.autopic2_folds={all:true};
    const {sourceKey}=await import('/scripts/extensions/third-party/SceneBook-add/plugin/core.mjs');

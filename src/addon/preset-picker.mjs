@@ -128,6 +128,9 @@ const CSS=`
 `;
 function addStyle(){if(document.getElementById('ap2-plus-picker-css'))return;const style=document.createElement('style');style.id='ap2-plus-picker-css';style.textContent=CSS;document.head.append(style);}
 
+// 검색 칸: 글자마다 전부 다시 그리지 않고, 입력이 잠깐 멈추면 한 번 그립니다.
+const later=render=>{let timer=0;return event=>{event.stopPropagation();clearTimeout(timer);timer=setTimeout(render,120);};};
+
 // 팝업 열기.
 // presets: 프리셋 목록, current: 지금 고른 번호(-1 없음), noneLabel: '사용 안 함' 줄 이름(없으면 그 줄 없음)
 // onPick(index): 한 개 고르기(-1은 noneLabel). multi가 있으면 여러 개 골라 multi.run(indexes)로 넘깁니다(삭제 등).
@@ -158,6 +161,7 @@ export function openPresetPicker(options={}){
         footer.append(button('취소',()=>{dialog.close();multi.back?.();}),footerButton);dialog.append(footer);
     }
     const sync=()=>{if(footerButton){footerButton.disabled=!chosen.size;footerButton.lastChild.textContent=`${multi.label??'삭제'}${chosen.size?` (${chosen.size})`:''}`;}if(allButton)allButton.lastChild.textContent=visible.length&&visible.every(i=>chosen.has(i))?'전체 해제':`전체 선택${visible.length?` (${visible.length})`:''}`;};
+    let map={}; /* 폴더 목록은 다시 그릴 때 한 번만 읽습니다 */
     const row=({preset,index},fav)=>{
         const line=el('div','ap2-plus-picker-row');line.dataset.current=String(index===current);
         const main=el('button','ap2-plus-picker-main');main.type='button';
@@ -173,12 +177,12 @@ export function openPresetPicker(options={}){
         else main.addEventListener('click',()=>pick(index));
         const star=iconButton(fav?'즐겨찾기에서 빼기':'즐겨찾기','fa-star',()=>{setPresetFavorite(preset.name,!fav);render();});
         star.classList.add('ap2-plus-picker-star');star.setAttribute('aria-pressed',String(fav));
-        const folder=presetFolders()[preset.name]||'',move=iconButton(folder?`폴더: ${folder} (바꾸기)`:'폴더에 넣기',folder?'fa-folder':'fa-folder-plus',async()=>{if(await choosePresetFolder(preset,presets))render();});
+        const folder=map[preset.name]||'',move=iconButton(folder?`폴더: ${folder} (바꾸기)`:'폴더에 넣기',folder?'fa-folder':'fa-folder-plus',async()=>{if(await choosePresetFolder(preset,presets))render();});
         move.classList.add('ap2-plus-picker-folder');if(folder)move.dataset.on='true';
         line.append(main,move,star);return line;
     };
     function render(){
-        const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();list.replaceChildren();
+        const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();map=presetFolders();list.replaceChildren();
         if(noneLabel&&!multi&&!query){
             const none=el('div','ap2-plus-picker-row');none.dataset.current=String(current<0);
             const main=el('button','ap2-plus-picker-main');main.type='button';main.append(el('span','ap2-plus-picker-name',noneLabel));
@@ -201,7 +205,7 @@ export function openPresetPicker(options={}){
         if(!shown.length)list.append(el('p','ap2-muted',presets.length?'검색 결과가 없습니다.':'저장한 프리셋이 없습니다.'));
         sync();
     }
-    search.addEventListener('input',event=>{event.stopPropagation();render();});
+    search.addEventListener('input',later(render));
     render();search.focus();
     return dialog;
 }
@@ -299,7 +303,7 @@ export function backupPresetList({box,presets=[],active=-1,actions,showAll=false
         else if(!query&&!all&&!starCount&&!shown.some(x=>favF.has(map[x.preset.name])))list.append(el('p','ap2-muted','★ 즐겨찾기한 프리셋이 여기에 보입니다. ⋯ 메뉴의 전체 보기에서 ★를 눌러 추가하세요.'));
         rebuildMenu(box);
     }
-    search.addEventListener('input',event=>{event.stopPropagation();render();});
+    search.addEventListener('input',later(render));
     // 다른 곳(고르기 팝업 등)에서 ★를 바꾸면 다시 그림. 목록이 화면에서 빠지면 듣기를 멈춤
     const refresh=()=>{if(!list.isConnected){document.removeEventListener(FAV_EVENT,refresh);return;}render();};
     document.addEventListener(FAV_EVENT,refresh);

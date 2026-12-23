@@ -10,6 +10,7 @@ const STYLE_STORE='scenebook-active-style';
 export const STYLE_NONE='\u0000none';
 // 그림체로 취급하는 항목. 가로·세로 크기와 시드는 그림마다 따로 유지합니다.
 const STYLE_KEYS=['model','steps','scale','sampler','scheduler','cfgRescale','style','negative','look','quality','references','useCoords','useOrder'];
+const ASK_KEYS=['steps','scale','sampler','scheduler','cfgRescale','quality','references','useCoords','useOrder'];
 const sameValue=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 // 고른 프리셋 이름은 설정 파일(extensionSettings.autopic2_active_style)에 둡니다. 휴대폰·PC 어디서 골라도 같게 보이도록.
 // 원본 설정(autopic2)은 모르는 값을 지우므로 따로 둡니다. 예전 브라우저 저장(localStorage)은 한 번 옮깁니다.
@@ -47,7 +48,9 @@ export function driftedPreset(){
     if(index<0)return null;
     const preset=now.presets[index],clear=preset.config?.transparent!==undefined&&!!preset.config.transparent!==!!now.transparent;
     // 투명 배경은 '지금 적용 중인 프리셋' 판단(matchesStyle)에는 넣지 않고, 달라졌는지 묻는 데에만 씁니다.
-    return!matchesStyle(preset,now)||clear?{preset,index}:null;
+    // Steps · Guidance · 샘플러 · 참조 등도 달라졌는지 묻는 데에만 씁니다(적용하면 되돌아가는 값이므로).
+    const rest=ASK_KEYS.some(k=>preset.config?.[k]!==undefined&&!sameValue(preset.config[k],now[k]));
+    return!matchesStyle(preset,now)||clear||rest?{preset,index}:null;
 }
 // 이미 만든 그림을 다시 만들 때 쓰는 그림체: 씬북 창의 지금 그림체 설정(모델·Steps·메인 프롬프트·제외할 요소·그림체 등)을
 // 그 그림의 설정 위에 덮어씁니다. 크기·시드·장면은 그 그림 그대로입니다.

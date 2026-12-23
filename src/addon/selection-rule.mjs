@@ -14,7 +14,8 @@ export function selectionPlace(scenes,target,config,blocks){
     const sel=config?.plusSelection;if(!sel)return{scenes,config};
     const last=sel.blocks.at(-1),block=blocks.find(b=>b.index===last);
     const head=String(block?.content??'').replace(/\s+/g,' ').trim().slice(0,40);
-    const placed=scenes.slice(0,1).map(scene=>scene.after===last&&scene.evidence?scene:{...scene,after:last,evidence:head});
+    const placed=scenes.slice(0,1).map(scene=>scene.after===last&&scene.evidence?{...scene}:{...scene,after:last,evidence:head});
+    for(const scene of placed)scene.plusKey=`sel-${sel.blocks.join('-')}`; /* 대기열 이름: 같은 답변의 다른 부분도 이어서 그릴 수 있게 */
     const {plusSelection,...rest}=config;
     target.config=rest;
     return{scenes:placed,config:rest};

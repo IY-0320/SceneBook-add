@@ -17,7 +17,7 @@ async function run(b,tag,opts){
  await p.reload();await p.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await p.waitForTimeout(1500);
  const tap=async loc=>{if(tag==='phone')await loc.tap();else await loc.click();};
  await p.locator('#extensions-settings-button .drawer-toggle, #extensions-settings-button').first().click();await p.waitForTimeout(800);
- await p.locator('#ap2-settings > .inline-drawer-header').click();await p.waitForTimeout(800);
+ await p.locator('#ap2-settings > .inline-drawer-header').click({position:{x:12,y:12}})/* 가운데는 버전 버튼 */;await p.waitForTimeout(800);
  const host=p.locator('#ap2-settings');await host.locator('.ap2-nav').scrollIntoViewIfNeeded();
  const navInfo=()=>host.evaluate(h=>{const nav=h.querySelector('.ap2-nav'),tabs=[...nav.children],tops=new Set(tabs.map(t=>Math.round(t.getBoundingClientRect().top))),tools=h.querySelector('.ap2-hostbar-tools').getBoundingClientRect(),n=nav.getBoundingClientRect();
    return{oneLine:tops.size===1,toolsRight:tools.left>=n.right-2,toolsSameRow:Math.abs((tools.top+tools.height/2)-(n.top+n.height/2))<6,scroll:Math.round(nav.scrollLeft),overflow:nav.scrollWidth>nav.clientWidth};});

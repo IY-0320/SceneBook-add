@@ -46,7 +46,7 @@ async function removeFromCurrentChat(ids){
         if(changed)dirty=true;
     }
     // 화면부터 바꾸고 저장을 기다립니다(긴 채팅은 저장이 오래 걸려 그림이 늦게 사라져 보였음).
-    if(removed||dirty){host.scheduleRender();await ctx.saveChat();}
+    if(removed||dirty){host.scheduleRender();await host.persistChat();}
     return removed;
 }
 

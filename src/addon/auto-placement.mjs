@@ -56,7 +56,10 @@ export function plusDisplayParagraph(nodes,anchor,sourceCount,blocks=null){
     if(!nodes.length||!(anchor?.quote||anchor?.index>0))return null;
     if(anchor.quote){
         const wanted=normalized(String(anchor.quote).replace(/[*_]/g,''));
-        const exact=nodes.find(n=>normalized(n.textContent)===wanted);if(exact)return exact;
+        const hits=nodes.filter(n=>normalized(n.textContent)===wanted);
+        if(hits.length===1)return hits[0];
+        // 같은 글의 문단이 여럿이면(“……” 등) 문단 번호에 가장 가까운 것.
+        if(hits.length){const far=n=>Math.abs(nodes.indexOf(n)-(anchor.index-1));return anchor.index>0?hits.reduce((a,b)=>far(b)<far(a)?b:a):hits[0];}
     }
     // blocks: 원문 문단(또는 그것을 돌려주는 함수). 있으면 길이 · 대사로 짝을 맞춥니다(번역기가 문단을 합치거나 나눠도).
     const list=typeof blocks==='function'?blocks():blocks;

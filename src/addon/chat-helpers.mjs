@@ -51,7 +51,7 @@ async function flushSave(){
     if(pendingChat!==c.getCurrentChatId?.())return;// 그사이 다른 채팅으로 옮겼으면 저장하지 않습니다.
     if(saving){again=true;return;}
     saving=true;
-    try{await c.saveChat();}catch(e){console.error('씬북+ 삽화 버전 저장 실패',e);}
+    try{await host.persistChat();}catch(e){console.error('씬북+ 삽화 버전 저장 실패',e);}
     finally{saving=false;if(again){again=false;void flushSave();}}
 }
 export function showVersionNow(message){

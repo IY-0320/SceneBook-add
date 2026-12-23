@@ -1,5 +1,6 @@
 import { DEFAULTS } from '../plugin/core.mjs';
 import { migrateWorkflow } from './automatic.mjs';
+import { openHistory, packHistory } from './addon/settings-history.mjs'; // [add] 씬북+ 이전 설정 기록 줄이기
 const KEY='autopic2',HISTORY='scenebookSettingsHistory';
 export const CLIENT_DEFAULTS={...DEFAULTS,placement:'end',leanPrompt:false,autoSize:true,frame:'soft',frameWide:'',customFrames:[],look:'',frameInk:'',analysisLength:0,imageTools:'tap',galleryHidden:[],pageFormat:'single',panelCount:0,cutLayout:'story',planSource:'reply',separateProfileId:'',separateLength:16000,speechBubbles:false,bubbleLettering:true,bubbleFont:'plex',bubbleFontName:'',photos:'off',captions:false,galleryFavorites:[]};
 CLIENT_DEFAULTS.bubbleTranslate=false; // [add] 씬북+ 한국어 번역본 생성하기
@@ -8,7 +9,7 @@ export function preserveSettings(store,value,{now=Date.now(),reason='변경 전'
     const previous=store[KEY];
     if(previous&&JSON.stringify(settingsSnapshot(previous))!==JSON.stringify(settingsSnapshot(value))){
         const history=Array.isArray(store[HISTORY])?store[HISTORY]:[];
-        if(force||!history.length||now-history[0].time>60000){history.unshift({time:now,reason,settings:settingsSnapshot(previous)});store[HISTORY]=history.slice(0,10);}
+        if(force||!history.length||now-history[0].time>60000){history.unshift({time:now,reason,settings:settingsSnapshot(previous)});store[HISTORY]=packHistory(history.slice(0,10))/* [add] */;}
     }
     // Retain future/legacy fields owned by this extension; no whole-store reset.
     store[KEY]={...previous,...structuredClone(value)};
@@ -23,4 +24,4 @@ export function initializeSettings(store){
     if(changed)preserveSettings(store,next,{reason:'업데이트 전',force:true});
     return changed;
 }
-export function settingsHistory(store){return structuredClone(Array.isArray(store[HISTORY])?store[HISTORY]:[]);}
+export function settingsHistory(store){return structuredClone(openHistory(Array.isArray(store[HISTORY])?store[HISTORY]:[])/* [add] */);}

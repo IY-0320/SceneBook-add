@@ -54,9 +54,9 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
     async function send(items,where,move){
         if(!items.length)throw new Error('보낼 인물을 골라 주세요.');
         const name=label(where),base=api.visualSettings(where);
-        let target=structuredClone(base.library??[]);
+        let target=structuredClone(base.library??[]);const from=where==='chat'&&api.hasVisualOverride('character')?'현재 캐릭터 목록':'계정 전체 목록'; /* 이 범위가 지금 빌려 쓰는 목록 */
         if(where!=='account'&&!api.hasVisualOverride(where)){
-            const how=await chooseAction(`${name}${ro(name)} 보내기`,`${name}에는 따로 저장한 인물 목록이 없어 지금은 계정 전체 목록(${target.length}명)을 씁니다. 어떻게 할까요?`,[['fresh','보낸 인물만으로 새 목록'],['merge','계정 전체 목록에 더하기',true]]);
+            const how=await chooseAction(`${name}${ro(name)} 보내기`,`${name}에는 따로 저장한 인물 목록이 없어 지금은 ${from}(${target.length}명)을 씁니다. 어떻게 할까요?`,[['fresh','보낸 인물만으로 새 목록'],['merge',`${from}에 더하기`,true]]);
             if(!how)return;if(how==='fresh')target=[];
         }
         const clash=items.filter(x=>target.some(t=>t.name===x.name));
@@ -118,7 +118,7 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
 
     // 원본이 목록을 다시 그릴 때마다 폴더 머리 줄 · 체크 칸을 덧붙입니다.
     function decorate(){
-        if(busy)return; /* 탭을 새로 그릴 때는 화면에 붙기 전에 부르므로, 붙어 있는지는 따지지 않습니다 */
+        if(busy||document.body.classList.contains('ap2-plus-dragging'))return; /* 끄는 중에는 카드 순서와 목록이 잠시 달라서 놓은 뒤에. 탭을 새로 그릴 때는 화면에 붙기 전에 부르므로, 붙어 있는지는 따지지 않습니다 */
         const items=get(),cards=[...list.children].filter(n=>n.matches('details.ap2-character'));
         if(cards.length!==items.length){drawBar();return;}
         const grouped=groupByFolder(items);
@@ -166,5 +166,6 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
     },true);
     const observer=new MutationObserver(()=>{if(!busy)decorate();});
     observer.observe(list,{childList:true});
+    list.addEventListener('ap2-plus-dropped',()=>decorate());
     decorate();
 }

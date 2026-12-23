@@ -13,11 +13,13 @@ function features(texts){
     const lengths=texts.map(t=>Math.max(1,plain(t).length)),total=lengths.reduce((a,b)=>a+b,0)||1;
     return texts.map((t,i)=>({share:lengths[i]/total,quotes:quotes(t),marks:marks(t)}));
 }
-const sum=(list,from,to,key)=>{let s=0;for(let i=from;i<to;i++)s+=list[i][key];return s;};
+// 앞에서부터 더한 값: 묶음의 합을 뺄셈 한 번으로 구합니다(문단이 많은 답변도 빠르게).
+const running=(list,key)=>{const out=new Float64Array(list.length+1);for(let i=0;i<list.length;i++)out[i+1]=out[i]+list[i][key];return out;};
+const totals=list=>({share:running(list,'share'),quotes:running(list,'quotes'),marks:running(list,'marks')});
 // 두 묶음이 같은 내용일수록 0에 가깝습니다.
 function groupCost(src,i,a,dst,j,b){
-    const ps=sum(src,i,i+a,'share'),pd=sum(dst,j,j+b,'share');
-    const qs=sum(src,i,i+a,'quotes'),qd=sum(dst,j,j+b,'quotes'),ms=sum(src,i,i+a,'marks'),md=sum(dst,j,j+b,'marks');
+    const ps=src.share[i+a]-src.share[i],pd=dst.share[j+b]-dst.share[j];
+    const qs=src.quotes[i+a]-src.quotes[i],qd=dst.quotes[j+b]-dst.quotes[j],ms=src.marks[i+a]-src.marks[i],md=dst.marks[j+b]-dst.marks[j];
     return Math.abs(Math.log((ps+.004)/(pd+.004)))+.5*Math.abs(qs-qd)/(qs+qd+1)+.25*Math.abs(ms-md)/(ms+md+1);
 }
 // [원문 몇 개, 화면 몇 개, 덧붙는 값]. 1:1이 가장 흔하고, 합치기 · 나누기는 조금 비쌉니다.
@@ -31,14 +33,14 @@ const SKIP=share=>1.4+25*share;
 //   cost: 묶음 하나당 평균 비용(작을수록 잘 맞음)
 export function alignParagraphs(src,dst){
     const n=src.length,m=dst.length;if(!n||!m)return null;
-    const S=features(src),D=features(dst),INF=1e9;
+    const S=features(src),D=features(dst),ST=totals(S),DT=totals(D),INF=1e9;
     const best=Array.from({length:n+1},()=>new Float64Array(m+1).fill(INF)),from=Array.from({length:n+1},()=>new Array(m+1));
     best[0][0]=0;
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
         const here=best[i][j];if(here>=INF)continue;
         for(const [a,b,extra] of MOVES){
             if(i+a>n||j+b>m)continue;
-            const c=here+groupCost(S,i,a,D,j,b)+extra;
+            const c=here+groupCost(ST,i,a,DT,j,b)+extra;
             if(c<best[i+a][j+b]){best[i+a][j+b]=c;from[i+a][j+b]=[a,b];}
         }
         if(i<n){const c=here+SKIP(S[i].share);if(c<best[i+1][j]){best[i+1][j]=c;from[i+1][j]=[1,0];}}
@@ -68,12 +70,14 @@ export function sameOrder(src,dst){
     return S.every((s,i)=>Math.abs(Math.log((s.share+.004)/(D[i].share+.004)))<.9);
 }
 
+const lastMaps=new WeakMap();
 // 그림 자리: 원문 index번째(1부터) 문단 → 화면 문단(노드). 못 찾으면 null.
 export function shownParagraph(nodes,blocks,index){
     if(!(index>0)||!nodes.length||!blocks?.length)return null;
     const src=blocks.map(b=>b.content??b),dst=nodes.map(n=>n.textContent);
     if(sameOrder(src,dst))return nodes[index-1]??null;
-    const map=alignParagraphs(src,dst);
+    // 한 답변에 그림이 여러 장이면 같은 짝 맞추기를 다시 쓰도록, 이번에 읽은 문단 목록(nodes)에 붙여 둡니다.
+    let map=lastMaps.get(nodes);if(map===undefined){map=alignParagraphs(src,dst);lastMaps.set(nodes,map);}
     if(!map||map.cost>2.5)return null;
     const k=map.toShown[Math.min(index,src.length)-1];
     return k>=0?nodes[k]:null;

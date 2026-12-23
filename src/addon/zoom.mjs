@@ -44,7 +44,7 @@ export function enableZoom(area,img,makeButton,onTap=null){
         // 새 손길의 첫 손가락이면, 끝 신호를 못 받고 남은 손가락 기록을 비웁니다.
         if(event.isPrimary){pointers.clear();pinch=pan=null;}
         area.setPointerCapture?.(event.pointerId);
-        pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});moved=false;
+        pointers.set(event.pointerId,{x:event.clientX,y:event.clientY,sx:event.clientX,sy:event.clientY});moved=false;
         if(pointers.size===2){
             const [a,b]=[...pointers.values()];
             pinch={distance:Math.hypot(a.x-b.x,a.y-b.y)||1,scale,mid:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};pan=null;
@@ -52,7 +52,7 @@ export function enableZoom(area,img,makeButton,onTap=null){
     });
     area.addEventListener('pointermove',event=>{
         const point=pointers.get(event.pointerId);if(!point)return;
-        if(Math.hypot(event.clientX-point.x,event.clientY-point.y)>6)moved=true;
+        if(Math.hypot(event.clientX-point.sx,event.clientY-point.sy)>8)moved=true; /* 처음 누른 곳에서 잰 거리: 천천히 끌어도 톡으로 보지 않음 */
         point.x=event.clientX;point.y=event.clientY;
         if(pinch&&pointers.size>=2){
             const [a,b]=[...pointers.values()],mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};

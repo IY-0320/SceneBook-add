@@ -25,6 +25,8 @@ function store(){
     };
 }
 function write(next){const c=stContext();if(!c?.extensionSettings)throw new Error('설정을 저장할 수 없습니다.');c.extensionSettings[KEY]=next;c.saveSettingsDebounced?.();}
+// 고르기 칸의 값('' = 아무것도 안 고름)으로 목록에서 꺼냅니다. Number('')는 0이라 첫 번째가 골라졌습니다.
+const chosen=(list,value)=>value===''?null:list[Number(value)]??null;
 const cleanName=value=>String(value??'').trim().slice(0,100);
 // 같은 이름이면 확인 후 덮어쓰기. 저장했으면 true.
 async function upsert(listName,item,label){
@@ -51,12 +53,12 @@ export function savedPromptPicker({kind,prompt,rules}){
         const list=store()[kind];
         pick=field('불러오기','',{choices:[['','고르기'],...list.map((p,i)=>[String(i),p.name])]});
         pick.input.addEventListener('change',()=>{
-            const item=store()[kind][Number(pick.read())];if(!item)return;
+            const item=chosen(store()[kind],pick.read());if(!item)return;
             prompt.set(item.prompt);rules?.set(item.rules);
             if(nameField)nameField.input.value=item.name;
             notice(`불러옴 · ${item.name} · 적용을 눌러야 저장됩니다.`);
         });
-        const del=button('삭제',async()=>{const item=store()[kind][Number(pick.read())];if(!item)throw new Error('삭제할 지시문을 고르세요.');if(await remove(kind,item.name,'저장한 지시문'))draw();},false,'fa-trash-can');
+        const del=button('삭제',async()=>{const item=chosen(store()[kind],pick.read());if(!item)throw new Error('삭제할 지시문을 고르세요.');if(await remove(kind,item.name,'저장한 지시문'))draw();},false,'fa-trash-can');
         row.replaceChildren(pick.wrap,del);
     };
     nameField=field('저장할 이름','');nameField.input.maxLength=100;
@@ -91,7 +93,7 @@ export function promptSetSection(parent,{api,open}){
     box.append(el('p','ap2-muted','지시문 세트: 지금의 수동 분석 지시문과 삽화 지시문(각 출력 규칙 포함)을 한 묶음으로 저장해 두고 한 번에 바꿉니다.'));
     if(sets.length){
         const pick=field('지시문 세트 빠른 선택',active>=0?String(active):'',{choices:[['','고르기'],...sets.map((s,i)=>[String(i),s.name])]});quiet(pick.input);
-        pick.input.addEventListener('change',()=>{const set=store().sets[Number(pick.read())];if(!set)return;try{applySet(api,set);}catch(e){notice(e.message,true);}return open('prompt',true);});
+        pick.input.addEventListener('change',()=>{const set=chosen(store().sets,pick.read());if(!set)return;try{applySet(api,set);}catch(e){notice(e.message,true);}return open('prompt',true);});
         box.append(pick.wrap);
         for(const [i,s]of sets.entries()){
             const row=el('div','ap2-preset-row');row.append(el('span','',s.name));
