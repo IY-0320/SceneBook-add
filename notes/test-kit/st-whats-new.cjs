@@ -1,3 +1,4 @@
+// 마지막에 테마 CSS가 버튼 위치를 바꿔도 화살표 · 이름을 누르면 확장 칸이 열리는지 봅니다(1.6.2에서 겪은 문제).
 // 버전 글자 누르기: 확장 칸 · 큰 창 두 곳에서 '이번 업데이트' 창이 열리고, 확장 칸은 접히거나 펴지지 않는지 봅니다. 인자: 사진 폴더
 const {chromium}=require('playwright');
 (async()=>{const out=process.argv[2];const b=await chromium.launch();const x=await b.newContext({viewport:{width:412,height:915},deviceScaleFactor:2,hasTouch:true,isMobile:true});const p=await x.newPage();
@@ -20,4 +21,13 @@ const {chromium}=require('playwright');
  await p.locator('dialog.ap2-studio .ap2-plus-version').scrollIntoViewIfNeeded();await p.screenshot({path:out+'/news-studio.png'});
  await p.evaluate(()=>{const r=document.documentElement.style;r.setProperty('--SmartThemeBodyColor','rgb(220,220,210)');r.setProperty('--SmartThemeBlurTintColor','rgb(23,23,23)');});
  await p.locator('dialog.ap2-studio .ap2-plus-version').tap();await p.waitForTimeout(400);await p.screenshot({path:out+'/news-dark.png'});
+ // 테마가 버튼을 건드린 경우: 줄 어디를 눌러도 칸이 열리고, 버튼을 누를 때만 업데이트 창
+ await news.locator('.ap2-close').click();await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await p.waitForTimeout(300);
+ const H='.inline-drawer-header',base=`${H}{position:relative!important}${H} .inline-drawer-icon{opacity:1!important;filter:none!important}`,spot={화살표:.955,이름:.05,빈곳:.75};
+ for(const [name,css]of Object.entries({'위치 기준 풀림':`${base}${H} button{position:static!important}`,'> 왼쪽으로 뺌':`${base}${H} button{position:static!important}${H} i{position:absolute!important;left:14px}`,'버튼 상자 없앰':`${base}${H} button{display:contents!important}`,'누르는 여유를 크게':`${base}${H} button::after{position:fixed!important;inset:0!important}`})){
+  await p.evaluate(css=>{let s=document.getElementById('plus-theme');if(!s){s=document.createElement('style');s.id='plus-theme';document.head.append(s);}s.textContent=css;},css);
+  const head=p.locator('#ap2-settings > '+H),r={};await head.scrollIntoViewIfNeeded();
+  for(const [where,at]of Object.entries(spot)){const q=await head.boundingBox(),was=await open();await p.touchscreen.tap(q.x+q.width*at,q.y+q.height/2);await p.waitForTimeout(600);const n=await news.count();r[where]=n?'업데이트 창':was!==await open()?'칸 열림/닫힘':'아무 일 없음';if(n)await news.locator('.ap2-close').click();await p.waitForTimeout(150);}
+  const v=await p.locator('.ap2-drawer-title .ap2-plus-version > span').boundingBox();await p.touchscreen.tap(v.x+v.width/2,v.y+v.height/2);await p.waitForTimeout(500);r.버전=await news.count()?'업데이트 창':'안 열림';if(await news.count())await news.locator('.ap2-close').click();await p.waitForTimeout(150);
+  const good=Object.keys(spot).every(k=>r[k]==='칸 열림/닫힘');console.log(good?'✓':'✗','테마:',name,JSON.stringify(r));if(name.startsWith('>'))await p.screenshot({path:out+'/news-theme.png'});}
  console.log(errs.join('\n')||'오류 없음');await b.close();})().catch(e=>{console.log(String(e).slice(0,500));process.exit(1);});
