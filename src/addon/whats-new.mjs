@@ -37,7 +37,8 @@ function openNews(){
 
 // 테마 CSS가 버튼의 위치 기준(position)을 풀면 버튼 둘레의 누르는 여유(::after)가 제목 줄 전체를 덮습니다.
 // 그래서 위치는 테마가 못 바꾸게 정해 두고, 그래도 버튼에서 떨어진 곳을 누른 것이면 버튼을 누른 것으로 보지 않습니다.
-const pin=(node,position)=>node.style.setProperty('position',position,'important');
+// ›도 아이콘(i · fa-)으로 만들면 테마가 확장 대표 아이콘으로 보고 줄 왼쪽으로 빼므로, 글자 없는 span에 CSS로 그립니다.
+const pin=node=>node.style.setProperty('position','relative','important');
 function pressedNear(badge,event){
     if(!event.detail)return true; // 키보드로 누름
     const r=badge.getBoundingClientRect();
@@ -46,7 +47,7 @@ function pressedNear(badge,event){
 
 export function plusVersionBadge(){
     if(!ADDON_VERSION.endsWith(`-add.${NEWS.version}`))return el('small','ap2-version',ADDON_VERSION);
-    const badge=el('button','ap2-plus-version'),arrow=icon('fa-chevron-right');badge.type='button';badge.append(el('span','',ADDON_VERSION),arrow);pin(badge,'relative');pin(arrow,'static');
+    const badge=el('button','ap2-plus-version'),arrow=el('span','ap2-plus-version-arrow');arrow.setAttribute('aria-hidden','true');badge.type='button';badge.append(el('span','',ADDON_VERSION),arrow);pin(badge);
     badge.title='이번 업데이트 보기';badge.setAttribute('aria-label',`${ADDON_VERSION} · 이번 업데이트 보기`);
     // 확장 칸 제목 줄 안에 있어서, 누를 때 칸이 접히거나 펴지지 않게 막습니다.
     badge.addEventListener('click',event=>{if(!pressedNear(badge,event))return;event.preventDefault();event.stopPropagation();openNews();});
