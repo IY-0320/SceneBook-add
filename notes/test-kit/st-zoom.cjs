@@ -22,7 +22,7 @@ const {chromium,devices}=require('playwright');
  console.log('두 번 톡톡 →',await tf());
  // 확대 상태에서 옆으로 밀기: 넘어가면 안 됨 (CDP 터치)
  const cdp=await ctx.newCDPSession(p);
- const touch=async(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],i)=>({x,y,id:i}))});
+ const touch=async(type,pts)=>{await cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(([x,y],i)=>({x,y,id:i}))});await p.waitForTimeout(type==='touchMove'?25:60);}; /* 순간이동처럼 끌면 브라우저가 다음 톡을 클릭으로 안 만들 때가 있음 */
  await touch('touchStart',[[cx+100,cy]]);for(let i=1;i<=8;i++)await touch('touchMove',[[cx+100-i*25,cy]]);await touch('touchEnd',[]);await p.waitForTimeout(900);
  console.log('확대 중 끌기 →',await tf(),'|',await sub());
  await v.getByRole('button',{name:'원래 크기'}).tap();await p.waitForTimeout(300);

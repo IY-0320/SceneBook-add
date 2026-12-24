@@ -8,12 +8,12 @@ const {chromium}=require('playwright');
  await p.goto('http://127.0.0.1:8000/');await p.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await p.waitForTimeout(1500);
  await p.evaluate(async()=>{const c=SillyTavern.getContext();const s=c.extensionSettings.autopic2;
    s.presets=[{name:'당쓰',config:{model:'nai-diffusion-4-5-full',style:'dang style',negative:'bad hands',steps:28}},{name:'존연',config:{model:'nai-diffusion-4-5-curated',style:'zon style',negative:'lowres',steps:23,scale:6}}];
-   Object.assign(s,{style:'dang style',negative:'bad hands',model:'nai-diffusion-4-5-full'});localStorage.removeItem('scenebook-active-style');
+   Object.assign(s,{transparent:false,style:'dang style',negative:'bad hands',model:'nai-diffusion-4-5-full'});localStorage.removeItem('scenebook-active-style');
    await c.selectCharacterById(0);});
  await p.waitForTimeout(2000);
  const fig=p.locator('#chat .ap2-figure').first();
  console.log('figures',await p.locator('#chat .ap2-figure').count());
- await fig.hover();await fig.getByRole('button',{name:'수정'}).click();await p.waitForTimeout(600);
+ await fig.getByRole('button',{name:'수정'}).evaluate(n=>n.click())/* 도구 줄이 숨겨져 있어도 */;await p.waitForTimeout(600);
  const d=p.locator('dialog.ap2-quick-edit');
  console.log('순서',JSON.stringify(await d.evaluate(n=>[...n.querySelector('.ap2-edit-main').children].filter(x=>!x.hidden).map(x=>x.querySelector('h3')?.textContent||x.className))));
  const pick=d.locator('section.ap2-edit-block',{has:p.locator('h3',{hasText:'그림체 프리셋'})});
@@ -29,6 +29,7 @@ const {chromium}=require('playwright');
  // 장면 편집 프롬프트 탭 확인용 표시
  await p.evaluate(async()=>{await SillyTavern.getContext().executeSlashCommandsWithOptions('/scenebook');});await p.waitForTimeout(300);
  await p.keyboard.press('Escape');
+ await p.evaluate(()=>{for(const v of Object.values(SillyTavern.getContext().chat[0].extra.autopic2.views))v.draft??=[];}); /* 다른 테스트가 남긴 가짜 기록에는 초안 칸이 없을 수 있음 */
  await p.locator('#chat .mes[mesid="0"] .ap2-mes-button.fa-panorama').evaluate(n=>n.click());await p.waitForTimeout(1200);
  const ed=p.locator('dialog.ap2-editor');await ed.getByRole('button',{name:'프롬프트'}).click();await p.waitForTimeout(400);
  console.log('프롬프트 탭',await ed.locator('.ap2-editor-content .ap2-note').first().textContent(),'| select 있음?',await ed.locator('.ap2-editor-content select').count());
