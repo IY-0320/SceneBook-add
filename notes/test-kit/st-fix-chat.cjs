@@ -48,6 +48,17 @@ const {chromium}=require('playwright');
    const got=await p.evaluate(()=>({그림:__pics().length,예전그림:__pics().includes('pic-A'),지시남음:SillyTavern.getContext().chat[0].mes.includes('scenebook')}));
    ok(`이어쓰기(${slowRender?'느린 확장 있음':'보통'}, 새 지시 ${plan?'있음':'없음'})`,{...got,새로그림:draws},{그림:plan?2:1,예전그림:true,지시남음:false,새로그림:plan?1:0});
  }
+ // ②-2 이어쓰기로 사진을 보냄('사진만'): 예전 사진은 그대로, 새 사진만 그림. 보이는 [photo:] 줄은 숨김
+ { const mes='첫 문단.\n\n둘째 문단.';await p.evaluate(()=>{SillyTavern.getContext().extensionSettings.autopic2.photos='photo';});
+   await setChat({mes,swipes:[mes],swipe_id:0,swipe_info:[{extra:{}}],extra:{autopic2:{schema:1,id:'y',views:await p.evaluate(m=>{const v=__view(m,0,'A');Object.values(v)[0].automatic.status='none';return v;},mes)}}});
+   draws=0;for(const [n,add]of [[1,'\n\n[photo: kind=selfie shows="smile, room"]'],[2,'\n\n이어서 말했다.']]){await p.evaluate(async add=>{const c=SillyTavern.getContext(),E=c.eventTypes,m=c.chat[0];
+     await c.eventSource.emit(E.GENERATION_STARTED,'continue',{},false);m.mes+=add;m.swipes[0]=m.mes;c.updateMessageBlock(0,m);
+     await c.eventSource.emit(E.MESSAGE_RECEIVED,0,'continue');await c.eventSource.emit(E.CHARACTER_MESSAGE_RENDERED,0,'continue');await c.eventSource.emit(E.GENERATION_ENDED,c.chat.length);await __wait(2500);},add);
+   ok(n===1?'이어쓰기로 보낸 사진을 그림':'한 번 더 이어써도 사진을 또 그리지 않음',{...await p.evaluate(()=>({그림:__pics().length,글남음:document.querySelector('#chat .mes[mesid="0"] .mes_text').textContent.includes('[photo')})),새로그림:draws},{그림:2,글남음:false,새로그림:1});}
+   await p.evaluate(()=>{SillyTavern.getContext().extensionSettings.autopic2.photos='off';}); }
+ // ②-3 똑같은 글의 스와이프가 둘일 때 조용히 바뀐 글에도 그림 유지
+ { const mes='첫 문단.\n\n둘째 문단.';await setChat({mes,swipes:[mes,mes],swipe_id:0,swipe_info:[{extra:{}},{extra:{}}],extra:{autopic2:{schema:1,id:'y',views:await p.evaluate(m=>__view(m,0,'A'),mes)}}});
+   await p.evaluate(async()=>{const c=SillyTavern.getContext(),m=c.chat[0];m.mes+=' 더 이어진 글.';c.updateMessageBlock(0,m);await __wait(1500);});ok('똑같은 스와이프가 있어도 그림이 안 사라짐',await pics(),['pic-A']); }
  await p.evaluate(()=>{SillyTavern.getContext().extensionSettings.autopic2.automatic='off';});
  // ③ 드래그 두 번: 첫 그림을 그리는 동안 다른 문단
  const TEXT='첫 문단.\n\n둘째 문단입니다.\n\n셋째 문단입니다.\n\n넷째 문단입니다.\n\n다섯째 문단입니다.';

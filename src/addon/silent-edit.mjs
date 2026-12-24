@@ -5,6 +5,7 @@
 // 글이 그대로면 adoptEditedView가 바로 false를 돌려주므로 평소에는 아무 일도 하지 않습니다.
 import { sourceKey } from '../../plugin/core.mjs';
 import { adoptEditedView } from '../edited-view.mjs';
+import { readPhotos, hidePhotoLines } from '../photos.mjs';
 import { plusHiddenReply } from './hidden-reply.mjs';
 
 // 그림 기록의 이름표는 '스와이프 번호-글 표시'입니다(sourceKey).
@@ -33,7 +34,9 @@ function sendHome(views,message){
     const now=message.swipe_id??0,textOf=i=>i===now?String(message.mes??''):String(swipes[i]??'');
     for(const [name,view]of Object.entries(views)){
         const at=numbered(name);if(!at||typeof view?.source!=='string'||(at[0]<swipes.length&&textOf(at[0])===view.source))continue;
-        const home=swipes.findIndex((_,i)=>textOf(i)===view.source);if(home<0)continue;
+        /* 이어쓰기로 늘어난 지금 답변의 그림은 그대로 둡니다(adoptEditedView가 옮김). 번호는 당겨지기만 하므로 더 앞 번호로만 돌려놓습니다. */
+        if(at[0]===now&&textOf(now).startsWith(view.source))continue;
+        const home=swipes.findIndex((_,i)=>i<at[0]&&textOf(i)===view.source);if(home<0)continue;
         const right=sourceKey(view.source,home);
         if(right===name||views[right]?.slots?.length)continue;
         delete views[name];views[right]=view;
@@ -53,12 +56,17 @@ export function plusAdoptSilentEdit(ctx,message,key,placement){
     return true;
 }
 // 이어쓰기(Continue)가 끝난 답변: 있던 그림을 늘어난 글로 옮기고, 새 지시를 읽을 수 있게 예전 처리 기록만 비웁니다.
-// fresh: 이번 글에 새 삽화 지시가 있거나, 보조 모델이 장면을 쓰는 설정일 때 true. 아니면 그림만 옮깁니다.
+// fresh: 이번 글에 새 삽화 지시나 아직 안 그린 사진이 있거나, 보조 모델이 장면을 쓰는 설정일 때 true. 아니면 그림만 옮깁니다.
 export function plusContinued(ctx,message,key,placement,fresh){
     plusAdoptSilentEdit(ctx,message,key,placement);
     if(!adopted.delete(message)||!fresh)return;
     const view=message.extra?.[key]?.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)];
     if(view){delete view.automatic;delete view.injected;delete view.automaticOrder;}
+}
+// 캐릭터가 보낸 사진 가운데 아직 그리지 않은 것이 있는지
+export function plusUndrawnPhoto(message,key){
+    const slots=Object.values(message?.extra?.[key]?.views??{}).flatMap(view=>view.slots??[]);
+    return readPhotos(hidePhotoLines(message?.mes)).some(photo=>!slots.some(slot=>slot.photo===photo.id&&slot.versions?.length));
 }
 // 이어쓰기로 글이 써지는 중인 답변인지. 글자마다 그림을 옮기고 다시 붙이면 깜빡이므로 다 써진 뒤에 붙입니다.
 export function plusStreamingContinue(ctx,index){

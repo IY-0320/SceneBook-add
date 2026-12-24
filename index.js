@@ -36,7 +36,7 @@ import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from 
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { initSelectionDraw } from './src/addon/selection-draw.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { selectionPlace } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
-import { plusAdoptSilentEdit, plusSwipeDeleted, plusContinued, plusStreamingContinue } from './src/addon/silent-edit.mjs'; // [add] 씬북+ 알림 없이 바뀐 원문 · 스와이프 삭제 · 이어쓰기
+import { plusAdoptSilentEdit, plusSwipeDeleted, plusContinued, plusUndrawnPhoto, plusStreamingContinue } from './src/addon/silent-edit.mjs'; // [add] 씬북+ 알림 없이 바뀐 원문 · 스와이프 삭제 · 이어쓰기
 import { plusHiddenReply } from './src/addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변에도 그림
 import { plusFixCount, plusFixPanels } from './src/addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { legacyCount } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
@@ -730,7 +730,7 @@ function openQuickEdit(index,slot,plusFrom=null,plusPicked='') { /* [add] plusFr
     const styled=restyle(job.config); /* [add] 씬북+: 적용 중인(직접 고른) 프리셋 그림체로 고칩니다 */
     quickEdit({scene:plusSource.plainScene??plusSource.scene,page:plusSource.pageScene,config:editableConfig(styled),plusPresets:settings().presets??[],plusJob:slot.photo?null:job,seed:job.seed,imageUrl:plusSource.url, /* [add] plusSource */
         plusFormatPick:{initial:plusPicked,onPick:format=>{const older=latestOf(slot,format,null,job)??(jobFormat(job)===format?job:null);if(!older||older===plusSource)return false;openQuickEdit(index,slot,older===job?null:older,older===job?'':format);if(older!==job)notice(`예전 ${formatLabel(format)} 지시를 불러왔습니다. 확인하고 다시 그리세요.`);return true;}}, /* [add] 씬북+ 형식을 바꾸면 그 자리의 예전 지시 불러오기 */
-        onRewrite:async(scene,request)=>{check();return(await analyze({...target,config:withCuts({...target.config,model:job.config.model,pageFormat:jobFormat(job),maxScenes:1})}/* [add] 씬북+ 이 그림의 형식 · 모델로 한 장만 */,[{...scene,after:Math.min(scene.after,target.snapshot.blocks.length)}],request,'all',false))[0];},
+        onRewrite:async(scene,request,plusFormat)=>{check();return(await analyze({...target,config:withCuts({...target.config,model:job.config.model,pageFormat:plusFormat??jobFormat(plusSource),maxScenes:1})}/* [add] 씬북+ 창에서 고른 형식 · 이 그림의 모델로 한 장만 */,[{...scene,after:Math.min(scene.after,target.snapshot.blocks.length)}],request,'all',false))[0];},
         onGenerate:(scene,{size,keepSeed,saveDefault,pin,plusFormat,...edits})=>{
             check();
             if(pin)pinQuickStyle(pin);/* [add] 연필에서 고른 그림체·프리셋을 기본 설정으로 고정 */if(saveDefault)saveSettings({...settings(),style:edits.style,negative:edits.negative,look:edits.look});/* [add] 도움말대로 메인 프롬프트·제외 요소·그림체만 기본값에 저장 (프리셋을 고정한 뒤에 해야 고친 글이 남음) */
@@ -944,7 +944,7 @@ function injectPrompt(type,options,dryRun){
 async function processAutomatic(candidate) {
     const ctx=context(),index=ctx.chat.indexOf(candidate.message),c=settings(),photos=photoMode(c);
     if(!workflowEnabled(c)||index<0||candidate.scope!==scope())return;
-    plusContinued(ctx,candidate.message,KEY,c.placement,c.planSource==='separate'||extractInjectedPlan(candidate.message.mes).found||!!candidate.embedded?.found); // [add] 씬북+ 이어쓰기: 있던 그림을 지키고 새 지시를 읽음
+    plusContinued(ctx,candidate.message,KEY,c.placement,c.planSource==='separate'||extractInjectedPlan(candidate.message.mes).found||!!candidate.embedded?.found||photoMode(c)!=='off'&&plusUndrawnPhoto(candidate.message,KEY)); // [add] 씬북+ 이어쓰기: 있던 그림을 지키고 새 지시를 읽음
     let target=capture(index),state=viewState(target);
     if(state.automatic?.source===target.snapshot.source&&state.automatic.status!=='missing')return;
     // Keep generated planning out of the visible reply and subsequent chat context,

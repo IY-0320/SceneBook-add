@@ -10,7 +10,7 @@ const STYLE_STORE='scenebook-active-style';
 export const STYLE_NONE='\u0000none';
 // 그림체로 취급하는 항목. 가로·세로 크기와 시드는 그림마다 따로 유지합니다.
 const STYLE_KEYS=['model','steps','scale','sampler','scheduler','cfgRescale','style','negative','look','quality','references','useCoords','useOrder'];
-const ASK_KEYS=['steps','scale','sampler','scheduler','cfgRescale','quality','references','useCoords','useOrder'];
+const ASK_KEYS=['steps','scale','sampler','scheduler','cfgRescale','quality','references']; /* 프리셋 칸이 적용할 때 되돌리는 값만: 인물 좌표 · 순서는 안 되돌리므로 넣지 않음 */
 const sameValue=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
 // 고른 프리셋 이름은 설정 파일(extensionSettings.autopic2_active_style)에 둡니다. 휴대폰·PC 어디서 골라도 같게 보이도록.
 // 원본 설정(autopic2)은 모르는 값을 지우므로 따로 둡니다. 예전 브라우저 저장(localStorage)은 한 번 옮깁니다.

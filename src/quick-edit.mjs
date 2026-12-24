@@ -50,7 +50,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     const rewrite=button('AI로 고쳐 쓰기',async()=>{
         const request=ask.read().trim();if(!request)throw new Error('바꾸고 싶은 점을 먼저 적어 주세요.');
         status.textContent='AI가 장면을 고쳐 쓰는 중…';
-        try{draft={...await onRewrite(read().scene,request)};fill();status.textContent='고쳐 썼습니다. 아래 내용을 확인하고 다시 그리기를 누르세요.';}
+        try{draft={...await onRewrite(read().scene,request,plusFormat?.read()/* [add] 지금 고른 그림 형식 */)};fill();status.textContent='고쳐 썼습니다. 아래 내용을 확인하고 다시 그리기를 누르세요.';}
         catch(e){status.textContent='고쳐 쓰지 못했습니다. 아래 내용을 직접 고칠 수 있습니다.';throw e;}
     },false,'fa-wand-magic-sparkles');rewrite.title='적은 내용대로 AI가 장면·구도·인물 프롬프트를 고쳐 씁니다. AI 요청이 한 번 발생합니다.';
     const assist=el('section','ap2-quick-assist'),askRow=el('div','ap2-quick-ask');askRow.append(ask.wrap,rewrite);assist.append(askRow,status);main.append(assist);
