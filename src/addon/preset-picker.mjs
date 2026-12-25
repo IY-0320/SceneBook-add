@@ -263,7 +263,7 @@ function askName(onSave){
     input.addEventListener('input',e=>e.stopPropagation());input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void save();}});
     requestAnimationFrame(()=>input.focus());
 }
-export function backupPresetList({box,presets=[],active=-1,actions,showAll=false,setShowAll=()=>{}}){
+export function backupPresetList({box,presets=[],active=-1,actions,showAll=false,setShowAll=()=>{},listen}){
     addStyle();
     if(!document.getElementById('ap2-plus-backup-css')){const style=document.createElement('style');style.id='ap2-plus-backup-css';style.textContent=BACKUP_CSS;document.head.append(style);}
     let all=showAll;
@@ -311,8 +311,7 @@ export function backupPresetList({box,presets=[],active=-1,actions,showAll=false
     }
     search.addEventListener('input',later(render));
     // 다른 곳(고르기 팝업 등)에서 ★를 바꾸면 다시 그림. 목록이 화면에서 빠지면 듣기를 멈춤
-    const refresh=()=>{if(!list.isConnected){document.removeEventListener(FAV_EVENT,refresh);return;}render();};
-    document.addEventListener(FAV_EVENT,refresh);
+    listen([FAV_EVENT],()=>render());
     render();
 }
 // 맨 위 ⋯ 메뉴: 전체 보기 / 즐겨찾기만 보기 + 원본 이전 설정·내보내기·가져오기

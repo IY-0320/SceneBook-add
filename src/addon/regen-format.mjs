@@ -7,7 +7,7 @@
 // 그림 고치기(연필)의 '그림 형식' 칸도 이 함수를 씁니다.
 // 연필에서 고른 형식은 그 그림 자리(slot.plusFormat)에 남겨, 채팅의 재생성도 그 형식으로 그립니다. (pickedFormat)
 import { selectionRule } from './selection-rule.mjs';
-import { PAGE_FORMATS, pagesAllowed, withCuts } from '../comic.mjs';
+import { PAGE_FORMATS, pagesAllowed, withCuts, cutMode, pageFormat } from '../comic.mjs';
 import { sizeFor } from '../framing.mjs';
 import { el, field } from '../ui.mjs';
 
@@ -42,6 +42,17 @@ export function plusLanding(job,slotId){
     const family=pending.get(slotId);pending.delete(slotId);
     if(family&&family!==job.id)job.plusFrom=family;
 }
+// 손보기로 그릴 그림도 원래 그림과 같은 묶음 (51차)
+export const plusFollow=(slotId,job)=>{pending.set(slotId,familyOf(job));};
+// 연필 → 인물 배치 · 설정: AI가 새 형식으로 써 준 장면을 기억합니다. 창을 그냥 닫았다가 같은 장면으로 다시 열면 AI에 또 묻지 않습니다(51차).
+const converted=new Map();
+export async function convertScenes(args){
+    const {job,scene,want,render,slot,analyze,notice}=args,key=JSON.stringify([job.id,want,render.model,scene]),old=converted.get(key);
+    if(old){if(slot?.id)pending.set(slot.id,familyOf(job));notice?.('방금 새 형식으로 써 둔 장면을 불러왔습니다(AI 요청 없음).');return structuredClone(old);}
+    let asked=false;const made=await formatScenes({...args,analyze:(...x)=>{asked=true;return analyze(...x);}});
+    if(asked){converted.set(key,structuredClone(made));if(converted.size>8)converted.delete(converted.keys().next().value);}
+    return made;
+}
 // 장면이 이미 그 형식인지: 삽화는 칸이 없고, 만화·웹툰은 칸이 있고 종류가 같음 (웹툰 컷은 세로 웹툰 칸)
 function fits(scene,want){
     const panels=scene?.page?.panels?.length;
@@ -56,6 +67,8 @@ function asFormat(scene,want){
     if(want==='cuts')copy.cut=true;else delete copy.cut;
     return copy;
 }
+// 장면의 모양: 칸이 있으면 그 종류, 없으면 'single'
+export const formOf=scene=>scene?.page?.panels?.length?scene.pageFormat??'page':'single';
 // 장면에서 만화 칸 정보를 뺀 보통 장면
 function plain(scene){
     const copy=structuredClone(scene);
@@ -132,6 +145,8 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     const have=jobFormat(job);
     if(slot?.id)pending.set(slot.id,familyOf(job)); /* 이번에 그릴 그림은 이 그림과 같은 묶음 */
     // 같은 형식: 그대로. 웹툰 컷은 장면에 컷 표시가 없어(그림에만 있음) 붙여 줍니다. 안 붙이면 세로 웹툰으로 바뀌었습니다.
+    // 연필에서 다른 형식으로 고쳐 쓴 뒤 형식을 되돌리면, 창의 장면은 아직 그 다른 형식입니다. 이 그림의 원래 지시로 그립니다(51차).
+    if((!want||want===have)&&formOf(scene)!==formOf(sceneOf(job))){notice?.('형식을 되돌려, 이 그림의 원래 지시로 그립니다.');scene=structuredClone(sceneOf(job));}
     if(!want||want===have)return{scenes:[have==='cuts'?{...scene,cut:true}:scene],config:{}};
     // 웹툰 세로 띠 크기는 보통 삽화 크기로 돌려놓습니다.
     const long=Math.max(render.width,render.height)/Math.min(render.width,render.height)>1.6;
@@ -148,7 +163,7 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
         const base=plain(scene);
         // 칸마다 인물이 들어 있던 장면: 칸을 빼면 인물이 사라지므로 AI가 삽화 한 장으로 다시 씁니다.
         if(scene?.page?.panels?.length&&!base.finalPrompt){
-            busy?.();
+            await busy?.();
             const after=Math.min(base.after??0,target.snapshot.blocks.length);
             notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔, AI가 이 장면을 한 장 그림으로 다시 씁니다.`);
             const scenes=await writeInFormat({target,config:{...target.config,model:render.model,maxScenes:1,plusFocus:focus(target,scene,slot)},want,existing:[{...base,...(scene.page?.panels?.length?{page:structuredClone(scene.page)}:{}),after}]/* 고친 칸과 칸 속 인물도 AI에게 보임 */,analyze,notice});
@@ -160,7 +175,7 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     if(!pagesAllowed(render))throw new Error(needV5(want));
     const base=plain(scene);
     if(base.finalPrompt)throw new Error('최종 프롬프트를 직접 고쳐 만든 그림은 형식을 바꿀 수 없습니다. 장면 편집에서 새로 그려 주세요.');
-    busy?.();
+    await busy?.();
     // 삽화 → 만화·웹툰: 이 장면 하나를 새 형식으로 다시 씁니다.
     const after=Math.min(base.after??0,target.snapshot.blocks.length);
     notice?.(`그림 형식을 ${formatLabel(want)}(으)로 바꿔, AI가 이 장면을 새 형식으로 다시 씁니다.`);
@@ -191,7 +206,9 @@ export async function reanalyze({target,old,direction,scope,analyze,notice,own=f
     const blank=s=>!String(s.prompt??'').trim()&&!s.page&&!s.characters?.length;
     const kind=s=>s.page?.panels?.length?(s.cut&&(s.pageFormat??'webtoon')==='webtoon'?'cuts':s.pageFormat??'manga'):'single';
     const kinds=[...new Set(old.filter(s=>!blank(s)).map(kind))];
-    const want=kinds.length===1&&(kinds[0]!=='single'||own)?kinds[0]:'';
+    const usual=cutMode(target.config)?'cuts':pageFormat(target.config);
+    // 새 장면은 그림 설정의 형식을 따르되, 만화 · 웹툰이면 칸이 있는지 확인합니다(51차).
+    const want=kinds.length===1&&(kinds[0]!=='single'||own)?kinds[0]:!own&&kinds.length<=1&&usual!=='single'?usual:'';
     if(scope!=='all'||(!want&&kinds.length<=1))return analyze(target,old,direction,scope);
     if(!want)throw new Error('형식이 다른 장면이 섞여 있어 전체를 한 번에 다시 쓸 수 없습니다. 수정 범위를 구도 · 배경 · 인물 중에서 골라 주세요.');
     const before=target.config;

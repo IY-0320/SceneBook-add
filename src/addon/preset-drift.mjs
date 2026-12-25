@@ -15,7 +15,7 @@ const CSS=`
 `;
 function addStyle(){if(document.getElementById('ap2-plus-drift-css'))return;const style=document.createElement('style');style.id='ap2-plus-drift-css';style.textContent=CSS;document.head.append(style);}
 
-export function presetDriftBar(page,{open,tab}){
+export function presetDriftBar(page,{open,tab,listen}){
     addStyle();
     const bar=el('div','ap2-plus-drift'),text=el('p',''),help=el('p','ap2-muted','반영하면 이 프리셋을 고를 때(연필 · 빠른 선택 포함)도 고친 내용으로 그립니다. 그대로 두면 프리셋에는 예전 값이 남습니다.');
     bar.setAttribute('role','status');
@@ -29,10 +29,7 @@ export function presetDriftBar(page,{open,tab}){
     },true,'fa-floppy-disk');
     const keep=button('그대로 두기',()=>{writeActiveStyle('');update();},false,'fa-xmark');
     actions.append(apply,keep);bar.append(text,help,actions);
-    let seen=false;
     function update(){
-        /* 탭 페이지는 화면 밖에서 먼저 만들어지므로, 한 번 화면에 붙은 뒤 빠졌을 때만 듣기를 멈춤 */
-        if(bar.isConnected)seen=true;else if(seen){document.removeEventListener('scenebook-settings-changed',update);return;}
         const found=driftedPreset();
         if(found)text.textContent=`적용 중이던 프리셋 “${found.preset.name}”과 달라졌습니다. 고친 내용을 이 프리셋에도 반영할까요?`;
         if(bar.hidden===!!found)bar.hidden=!found;
@@ -46,5 +43,5 @@ export function presetDriftBar(page,{open,tab}){
         if(block&&block!==bar&&block.nextElementSibling!==bar)block.after(bar);
     };
     page.addEventListener('input',follow);page.addEventListener('change',follow);
-    document.addEventListener('scenebook-settings-changed',update);update();
+    listen(['scenebook-settings-changed'],update);update(); /* 탭을 다시 그리거나 창을 닫으면 함께 풀림 (전에는 닫은 탭이 계속 남아 점점 느려짐 · 51차) */
 }

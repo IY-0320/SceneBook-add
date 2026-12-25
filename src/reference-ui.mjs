@@ -27,11 +27,12 @@ export async function referencesPage(page,{api,open,isCurrent}){
     tools.append(input,upload);intro.append(tools,cost,blend);
     input.addEventListener('change',async()=>{
         const files=[...(input.files??[])];if(!files.length)return;
+        let done=0; // [add] 씬북+ 일부만 등록돼도 목록에 보이게
         try{
             upload.disabled=true;
-            for(const file of files)await api.uploadReference({label:file.name,...await prepareReference(file)});
+            for(const file of files){await api.uploadReference({label:file.name,...await prepareReference(file)});done++;}
             notice(files.length>1?`참조 이미지 ${files.length}장을 등록했습니다. 사용할 이미지를 켜세요.`:'참조 이미지를 등록했습니다. 사용하려면 켜세요.');await open('references',true);
-        }catch(e){notice(e.message,true);}finally{upload.disabled=false;input.value='';}
+        }catch(e){notice(done?`${files.length}장 중 ${done}장만 등록했습니다 · ${files[done]?.name??''}: ${e.message}`:e.message,true);if(done)await open('references',true);/* [add] 씬북+ */}finally{upload.disabled=false;input.value='';}
     });
     let refs,health;
     try{[refs,health]=await Promise.all([api.references(),api.health()]);}

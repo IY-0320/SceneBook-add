@@ -74,7 +74,7 @@ export async function deleteIllustrationImages(jobs,permanent){
 // 갤러리 '삭제': 숨김 기록에 적고 지금 채팅(다른 스와이프 기록 포함)에서 뺍니다. 파일은 지우지 않습니다.
 export async function hideEverywhere(jobs){
     const ids=jobs.map(job=>job.id).filter(Boolean);
-    rememberDeleted(ids);
+    rememberDeleted(ids);rememberRemoved(jobs.filter(job=>job.status==='failed'&&job.id).map(job=>job.id)); /* 실패한 기록은 파일이 없으니 나중에 '숨긴 그림'에 빈 칸으로 나오지 않게 (51차) */
     const removed=ids.length?await removeFromCurrentChat(ids):0;
     return{hidden:ids.length,removed,ids};
 }

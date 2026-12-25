@@ -1,7 +1,7 @@
 import { renderAnalysis } from './prompts.mjs';
 import { wantedTags, unfeminize } from './gender.mjs';
 import { autoPosition } from './addon/auto-placement.mjs'; // [add]
-import { quoteContinues } from './addon/paragraphs.mjs'; // [add] 씬북+ 문단 나누기 보정
+import { quoteContinues, plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 문단 나누기 보정
 import { plusHiddenReply } from './addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변
 // Story data is kept separate from render settings and from generated observations.
 export function normalized(value) { return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(); }
@@ -17,7 +17,7 @@ export function narrativeBlocks(source) {
         const marker = line.match(/^\s*(`{3,}|~{3,})/);
         if (fence) { if (marker && marker[1][0] === fence[0] && marker[1].length >= fence.length) fence = ''; offset += line.length + 1; continue; }
         if (protectedTag) { if (new RegExp(`</${protectedTag}\\s*>`, 'i').test(line)) protectedTag = ''; offset += line.length + 1; continue; }
-        if (marker) { flush(); fence = marker[1]; offset += line.length + 1; continue; }
+        if (marker && plusFence(line, lines.join('\n').slice(offset + line.length + 1))/* [add] 씬북+ 한 줄 상태창 · 안 닫힌 것은 코드 블록이 아님 */) { flush(); fence = marker[1]; offset += line.length + 1; continue; }
         const html = line.match(/^\s*<(details|script|style|table|pre|div|section|autopic|lb-xnai)\b/i);
         if (html) { flush(); if (!new RegExp(`</${html[1]}\\s*>`, 'i').test(line)) protectedTag = html[1]; offset += line.length + 1; continue; }
         if (!line.trim() && quote && !quoteContinues(lines.join('\n').slice(offset + line.length + 1), quote)) quote = ''; /* [add] 씬북+ 짝 안 맞는 따옴표 */

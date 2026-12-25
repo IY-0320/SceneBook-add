@@ -11,6 +11,7 @@ import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT, playerRule
 import { readingOrder } from './prompt-order.mjs';
 import { plusFixCount, plusFixPanels } from './addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { narrativeBlocks, illustrationBlocks, scenePosition, compileCharacter } from './context.mjs';
+import { plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 한 줄 상태창
 
 export const DEFAULT_INJECTION_PROMPT = `Each image is one frozen instant of this reply, in reading order. Pick the instant the reply builds toward (a peak of emotion, action or atmosphere) over a routine pose, and vary framing from the previous illustration. Keep clothing, actions and facts true to that instant; never mix in later actions, memories or hypothetical talk. A quiet reply still has a picture: the current interaction, posture or the established setting; a reply without new action shows the latest setting or a relevant non-explicit detail. Use only established visible facts and omit the unknown instead of inventing it. Gaze follows the scene: people look at each other or at what they are doing, at the viewer only in a pov shot or direct address. Name the visible light and weather (backlighting, window light, candlelight, rain, mist) instead of mood words.
 
@@ -138,7 +139,7 @@ export function extractInjectedPlan(source) {
     const tokens=/^ {0,3}(`{3,}|~{3,})[^\n]*|(?:<!--|&lt;!--)\s*scenebook\b\s*:?\s*/gim;
     const blocks=[],kept=[];let fence='',cursor=0,match;
     while((match=tokens.exec(source))){
-        if(match[1]){if(!fence)fence=match[1];else if(match[1][0]===fence[0]&&match[1].length>=fence.length)fence='';continue;}
+        if(match[1]){if(!fence){if(plusFence(match[0],source.slice(tokens.lastIndex))/* [add] 씬북+ */)fence=match[1];}else if(match[1][0]===fence[0]&&match[1].length>=fence.length)fence='';continue;}
         if(fence)continue;
         const start=source[match.index-1]==='\\'?match.index-1:match.index;
         const closing=/--(?:>|&gt;)/gi;closing.lastIndex=tokens.lastIndex;const close=closing.exec(source),end=close?.index??-1;

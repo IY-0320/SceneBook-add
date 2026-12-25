@@ -34,6 +34,9 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
     // The chat's copy adds what only the client knows, such as the preset and a page's panels.
     const byId=new Map(recent.map(job=>[job.id,job]));for(const job of chatJobs)byId.set(job.id,{...byId.get(job.id),...job});
     let jobs=[...byId.values()].sort((a,b)=>new Date(b.created)-new Date(a.created));
+    // [add] 씬북+ 서버 목록(최근 100개)에서 밀려난 즐겨찾기 · 숨긴 그림도 그 두 화면에는 보이게 (파일 주소만 앎)
+    {const known=new Set(jobs.map(job=>job.id)),lost=new Set(api.removedFiles?.()??[]),ids=[...new Set([...(api.favorites?.()??[]),...(api.settings().galleryHidden??[]),...(api.deletedJobs?.()??[])])].reverse();
+    if(recent.length>=100)for(const id of ids)if(!known.has(id)&&!lost.has(id)&&/^[0-9a-f-]{36}$/i.test(id))jobs.push({id,status:'done',url:`/user/images/autopic2/${id}.png`,plusOld:true,scene:{prompt:''}});}
     const namesOf=job=>[...new Set([...(job.scene?.characters??[]),...(job.plainScene?.characters??[]),...(job.pageScene?.page?.panels??[]).flatMap(p=>p.characters??[])].map(c=>String(c?.name??'').trim()).filter(Boolean))];
     const tally=new Map();for(const job of jobs)if(job.status==='done')for(const name of namesOf(job))tally.set(name,(tally.get(name)??0)+1);
     const names=[...tally.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([name])=>name);
@@ -51,6 +54,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
         chosen.clear();render();
     }
     async function remove(items){
+        if(!items.some(ready))return plusErase(items); // [add] 씬북+ 미완료 기록에는 지울 파일이 없음
         const inChat=items.filter(job=>chatIds.has(job.id)).length;
         if(!await confirmAction('완전히 삭제',`${items.length}장의 이미지 파일을 지웁니다.${inChat?` 지금 채팅에 들어간 ${inChat}장도 채팅에서 빠집니다.`:''} 되돌릴 수 없습니다.`,'완전히 삭제'))return false;
         const done=await api.deleteImages(items);
@@ -84,6 +88,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
         const query=search.value.trim().toLocaleLowerCase(),gone=hidden(),view=filter.value,lost=removed(); // [add] lost
         matches=jobs.filter(job=>{
             if(view==='failed'?ready(job):!ready(job))return false;
+            if(job.plusOld&&view!=='fav'&&view!=='hidden')return false; // [add] 씬북+
             if(view==='hidden'?!gone.has(job.id)||lost.has(job.id):gone.has(job.id))return false; // [add] 파일까지 지운 그림은 숨긴 그림에도 안 보임
             if(view==='chat'&&!chatIds.has(job.id))return false;
             if(view==='fav'&&!favorites().has(job.id))return false;
@@ -105,7 +110,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
             });
             card.className='ap2-gallery-item';card.replaceChildren();card.title=title;card.setAttribute('aria-label',`${title} · ${selecting?'고르기':isReady?'이미지 보기':'작업 확인'}`);
             if(selecting)setFlag(card,'aria-pressed',chosen.has(job.id));
-            if(isReady){const img=el('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=job.url;card.append(img);if(view==='hidden')img.addEventListener('error',()=>{img.replaceWith(el('span','ap2-gallery-failed','파일 없음'));},{once:true});/* [add] 예전에 파일까지 지운 그림 */}
+            if(isReady){const img=el('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=job.url;card.append(img);if(view==='hidden'||job.plusOld)img.addEventListener('error',()=>{img.replaceWith(el('span','ap2-gallery-failed','파일 없음'));},{once:true});/* [add] 예전에 파일까지 지운 그림 */}
             else card.append(el('span','ap2-gallery-failed',job.status==='failed'?'실패':job.status==='running'?'생성 중':'확인 필요'));
             // Only a title someone wrote is shown over the picture; the prompt is the tooltip.
             if(label)card.append(el('span','ap2-gallery-title',label));
@@ -126,14 +131,14 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
         const ensureScope=()=>{if(scope!==api.contextKey())throw new Error('채팅이 바뀌었습니다. 갤러리를 새로고침해 주세요.');};
         // The viewer moves through the same filtered list the grid shows, page after page.
         const shown=matches.filter(ready);
-        const view=openViewer({items:shown,index:Math.max(0,shown.indexOf(job)),describe:item=>({actions:[
+        const view=openViewer({items:shown,index:Math.max(0,shown.indexOf(job)),describe:item=>({actions:item.plusOld?[]:/* [add] 씬북+ 기록이 없는 오래된 그림 */[
             {label:'삽입',icon:'fa-plus',close:true,run:()=>{ensureScope();return api.recover(item);}},
             {label:'편집',icon:'fa-sliders',close:true,run:()=>{ensureScope();plusMarkImported();/* [add] 씬북+ 최근 답변에 새로 만든다는 안내 */return api.importScene(item.pageScene??item.plainScene??item.scene,item.config);}},
         ],more:[
-            {label:plusGotoLabel(item),icon:'fa-location-crosshairs',close:true,run:()=>{ensureScope();return plusGotoPicture(item);}}, // [add] 씬북+ 원래 자리로 이동
+            ...(item.plusOld?[]:[{label:plusGotoLabel(item),icon:'fa-location-crosshairs',close:true,run:()=>{ensureScope();return plusGotoPicture(item);}}]), // [add] 씬북+ 원래 자리로 이동
             favorites().has(item.id)?{label:'즐겨찾기에서 빼기',icon:'fa-heart-crack',close:true,run:()=>favorite(item,false)}:{label:'즐겨찾기',icon:'fa-heart',close:true,run:()=>favorite(item,true)},
-            {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>api.review(item)},
-            {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(item)},
+            ...(item.plusOld?[]:[{label:'AI 검수',icon:'fa-magnifying-glass',run:()=>api.review(item)},
+            {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(item)}]),
             hidden().has(item.id)?{label:'갤러리에 다시 보이기',icon:'fa-eye',close:true,run:()=>hide([item.id],false)}:{label:'갤러리에서 빼기',icon:'fa-eye-slash',close:true,run:()=>hide([item.id],true)},
             {label:'삭제 (채팅에서도 빼기)',icon:'fa-eraser',run:async()=>{if(await plusErase([item]))view.dialog.close();}}, // [add] 씬북+ 삭제
             {label:'완전히 삭제',icon:'fa-trash-can',danger:true,run:async()=>{if(await remove([item]))view.dialog.close();}},

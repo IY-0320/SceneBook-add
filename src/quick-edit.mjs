@@ -6,7 +6,7 @@ import { PAGE_FORMATS, PAGE_GRIDS, STRIP_HEIGHTS, gridFor } from './comic.mjs';
 import { el, button, field, modal, segmented, notice as addonNotice } from './ui.mjs'; // [add] notice
 import { POSES, defaultLead, swapTags, posePlaces } from './romance.mjs';
 import { quickPresetPicker } from './addon/style-presets.mjs'; // [add] 씬북+ 그림체 프리셋
-import { formatField } from './addon/regen-format.mjs'; // [add] 씬북+ 그림 형식 칸
+import { formatField, formOf } from './addon/regen-format.mjs'; // [add] 씬북+ 그림 형식 칸
 
 // Under a camera field: a viewpoint no camera can take, in one sentence, with its fix below.
 // `read` returns the scene as it stands; the warning follows every edit.
@@ -79,7 +79,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     styleBox.append(style.wrap,look.wrap); /* [add] 원본 그림체 프리셋 칸 대신 씬북+ 칸을 씁니다 */
     const excludeBox=block('제외할 요소 (UC)'),negative=bare(field('제외할 요소',config.negative??'',{multiline:true,rows:2}));excludeBox.append(negative.wrap,keep.wrap);
     // [add] 씬북+ 그림체 프리셋: 고르면 메인 프롬프트·제외할 요소·그림체 칸을 채우고, 모델 등은 이번 그림에만 씁니다.
-    const presetPick=quickPresetPicker({presets:plusPresets,config,fields:{style,negative,look},characters:()=>(draft.characters??[]).length,isFinal:()=>!!draft.finalPrompt,field,notice:addonNotice,MODELS});const plusFormat=plusJob?formatField({job:plusJob,config,initial:plusFormatPick?.initial,onPick:format=>{if(plusFormatPick?.onPick(format))dialog.close();}}):null;presetSlot.replaceWith(presetPick.wrap,...(plusFormat?[plusFormat.wrap]:[]));/* [add] 그림체 프리셋 아래 그림 형식 칸 */const startLook=look.read(); /* [add] 처음 보인 그림체 */
+    const presetPick=quickPresetPicker({presets:plusPresets,config,fields:{style,negative,look},characters:()=>(draft.characters??[]).length,isFinal:()=>!!draft.finalPrompt,field,notice:addonNotice,MODELS});const plusFormat=plusJob?formatField({job:plusJob,config,initial:plusFormatPick?.initial,onPick:format=>{if(plusFormatPick?.onPick(format))return dialog.close();const first=page?.page?.panels?.length?page:scene;if(!plusFormat.changed()&&formOf(draft)!==formOf(first)){draft=structuredClone(first);fill();addonNotice('형식을 되돌려, 이 그림의 원래 지시를 다시 불러왔습니다.');}/* [add] 고쳐 쓴 뒤 형식을 되돌린 경우 */}}):null;presetSlot.replaceWith(presetPick.wrap,...(plusFormat?[plusFormat.wrap]:[]));/* [add] 그림체 프리셋 아래 그림 형식 칸 */const startLook=look.read(); /* [add] 처음 보인 그림체 */
     const cameraBox=block('구도 · 화면 비율 · 시드'),camera=bare(field('구도','',{placeholder:'예: from side, upper body'})),chips=cameraChips(camera);
     const shape=segmented('화면 비율',[['','그대로'],...ORIENTATIONS.slice(1)],size,value=>{size=value;}),shapeRow=el('div','ap2-quick-shape');shapeRow.append(el('span','','화면 비율'),shape.wrap);
     // The same seed keeps the composition as close as it can, to judge a prompt change alone.
@@ -176,7 +176,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     }
     fill();
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');
-    left.append(button('인물 배치 · 설정',async()=>{const value=read(),want=plusFormat?.changed()?plusFormat.read():'';if(want&&plusConvert){const made=await plusConvert(value.scene,value.edits,want);value.scene=made.scenes[0];Object.assign(value.edits,made.config);}/* [add] 고른 그림 형식으로 바꾼 뒤 엶 */dialog.close();return onDetail(value.scene,value.edits,want);},false,'fa-sliders'));
+    left.append(button('인물 배치 · 설정',async()=>{const value=read(),want=plusFormat?.changed()?plusFormat.read():'';if(want&&plusConvert){status.textContent='AI가 새 형식으로 쓰는 중…';let made;try{made=await plusConvert(value.scene,value.edits,want);}finally{status.textContent='';}if(!dialog.open){addonNotice('창을 닫아 장면 편집을 열지 않았습니다. 연필에서 같은 형식으로 다시 열면 AI 요청 없이 이어집니다.');return;}value.scene=made.scenes[0];Object.assign(value.edits,made.config);}/* [add] 고른 그림 형식으로 바꾼 뒤 엶 */dialog.close();return onDetail(value.scene,value.edits,want);},false,'fa-sliders'));
     right.append(button('다시 그리기',async()=>{const value=read();await onGenerate(value.scene,{...value.edits,size,keepSeed:seedChoice.read()==='same',saveDefault:!keep.wrap.hidden&&keep.read(),plusFormat:plusFormat?.changed()?plusFormat.read():undefined,/* [add] 그림 형식 (바꿨을 때만) */pin:{preset:presetPick.pinned(),look:styleBox.hidden?startLook:look.read(),startLook}});/* [add] 씬북+ 고른 그림체 고정 */dialog.close();},true,'fa-rotate-right'));
     footer.append(left,right);dialog.append(footer);return dialog;
 }

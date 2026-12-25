@@ -1,6 +1,6 @@
 import { MODELS, safeImagePath } from '../plugin/core.mjs';
 import { HELP } from './guide.mjs';
-import { notice,placeNotices } from './notifications.mjs';
+import { notice,placeNotices, noticesIn } from './notifications.mjs';
 import { sceneLabel } from './scene-label.mjs';
 import { shownUrl } from './lettering.mjs';
 import { plusPlainOf } from './addon/lettered-fallback.mjs'; // [add] 씬북+
@@ -80,12 +80,12 @@ export function modal(title, subtitle = '') {
     if (subtitle) titleBox.append(el('p', 'ap2-muted', subtitle));
     const close=iconButton('닫기','fa-xmark',()=>dialog.close());close.classList.add('ap2-close');header.append(titleBox, close);
     const body = el('div', 'ap2-body'); dialog.append(header, body); document.body.append(dialog);
-    dialog.addEventListener('close', () => { placeNotices(); dialog.remove(); previous?.focus(); });
+    dialog.addEventListener('close', () => { const box = noticesIn(dialog); dialog.remove(); placeNotices(null, box); /* [add] 씬북+ 창부터 빼고 알림을 옮김 */ previous?.focus(); });
     // SillyTavern closes its open drawers on any touch or press outside them and swipes
     // the last reply on arrow keys. Nothing done inside a dialog reaches the page behind it.
     for(const event of ['mousedown','pointerdown','click','touchstart','touchend','keydown','keyup'])dialog.addEventListener(event,e=>e.stopPropagation());
     dialog.addEventListener('click', e => { if (e.target === dialog) { const r = dialog.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close(); } });
-    dialog.showModal();placeNotices(); return { dialog, body };
+    placeNotices(dialog);dialog.showModal(); /* [add] 씬북+ 알림을 먼저 옮기고 엶 */ return { dialog, body };
 }
 // Long prompts stay fully visible: a text box grows with what is typed in it.
 // Browsers without `field-sizing` get the same result from this measurement.

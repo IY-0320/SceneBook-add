@@ -237,7 +237,7 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
     if(list.length)actions.append(deletePresetsButton(api,{label:'삭제',askActive:true,after:()=>{api.saveSettings({...api.settings(),...pending()});return reopen();}})); /* [add] 씬북+: 적용 중인 것만 삭제 / 여러 개 골라 삭제 */
     box.append(actions,el('p','ap2-muted',applied?'아래 설정을 고치면 이 프리셋과 달라져 적용 중 표시가 풀립니다. 그대로 두려면 고친 뒤 기존 프리셋에 덮어쓰세요.':'NovelAI에서 받은 원본 PNG의 프롬프트 · 설정을 가져온 뒤 새 프리셋으로 저장할 수 있습니다.'));
 }
-function promptPage(page,{api,open}){
+function promptPage(page,{api,open,listen}){
     const c=api.settings(),fields={};
     page.append(el('p','ap2-lead','모든 그림에 공통으로 붙는 프롬프트입니다. 장면과 인물은 답변마다 AI가 따로 쓰므로 여기에는 항상 유지할 화풍·품질만 적으면 됩니다.'));
     presetManager(page,{api,open},'prompt',()=>readFields(fields));
@@ -263,12 +263,12 @@ function promptPage(page,{api,open}){
     advanced.append(el('p','ap2-muted','대화 AI에게 삽화 지시를 쓰게 하는 지시문과 수동 분석 지시문을 고치거나, 프롬프트를 파일로 주고받습니다.'),
         button('지시문 편집 · 공유',()=>promptEditor({...api.settings(),...readFields(fields)},value=>{api.saveSettings({...api.settings(),...value});return open('prompt',true);},{initial:'injection'}),false,'fa-pen'));
     promptSetSection(advanced,{api,open}); /* [add] 씬북+ 지시문 세트 */
-    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));presetDriftBar(page,{open,tab:'prompt'}); /* [add] 씬북+ 프리셋과 달라지면 묻고 반영 */
+    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));presetDriftBar(page,{open,listen,tab:'prompt'}); /* [add] 씬북+ 프리셋과 달라지면 묻고 반영 */
 }
 // [add] '프리셋 · 백업'을 펼쳐 두었는지 (탭을 다시 그려도 유지)
 let presetsOpen=false;
 let presetsAll=false; // [add] 씬북+ 프리셋 · 백업 '전체 보기' 펼친 상태
-function imagePage(page,{api,open}){
+function imagePage(page,{api,open,listen}){
     const c=api.settings(),fields={};
     const styleActive=api.activeStyle?.()??-1; /* [add] 적용 중 표시용 */
     presetManager(page,{api,open},'image',()=>readFields(fields));
@@ -354,14 +354,14 @@ function imagePage(page,{api,open}){
     // [add] 분석 답 길이: 자동 / 직접 정하기 (씬북+ 방식, 씬북 설정과 따로 저장)
     analysis.append(analysisLengthField({field,notice}));
     analysis.append(button('마지막 답변 분석',()=>api.analyze(),false,'fa-wand-magic-sparkles'));
-    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));presetDriftBar(page,{open,tab:'image'}); /* [add] 씬북+ 프리셋과 달라지면 묻고 반영 */
+    saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));presetDriftBar(page,{open,listen,tab:'image'}); /* [add] 씬북+ 프리셋과 달라지면 묻고 반영 */
     const presets=foldout(page,'프리셋 · 백업',presetsOpen);
     // [add] 적용·삭제로 탭을 다시 그려도 펼친 상태를 유지합니다.
     presets.parentElement.addEventListener('toggle',event=>{presetsOpen=event.target.open;});
     presets.append(el('p','ap2-muted','프리셋은 모델·크기·프롬프트·참조를 묶어 저장합니다.'));
     const presetName=field('새 프리셋 이름','');presetName.input.maxLength=100;/* [add] 씬북+ */presetName.input.addEventListener('input',event=>event.stopPropagation());presets.append(presetName.wrap);
     presets.append(button('프리셋 저장',()=>{const name=presetName.read().trim();if(!name)throw new Error('프리셋 이름을 입력하세요.');const latest={...api.settings(),...readFields(fields)},list=[...(latest.presets??[])];if(list.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');list.push({name,config:latest});keepPresetRecords(()=>{api.setActiveStyle?.(name);/* [add] */api.saveSettings({...latest,presets:list});});return open('image',true);},false,'fa-plus'));
-    /* [add] 씬북+: ★ 즐겨찾기만 보이기 · 검색 · 전체 보기 */backupPresetList({box:presets,presets:c.presets??[],active:styleActive,showAll:presetsAll,setShowAll:v=>{presetsAll=v;},actions:p=>[button('적용',()=>{{const now=api.settings(),next={...now,...(now.presets?.find(x=>x.name===p.name)??p).config/* 방금 덮어쓴 내용으로 */,automatic:'off'};if(MODELS[next.model]?.family!==5)next.transparent=false;/* [add] 투명 배경은 V5에서만 */api.saveSettings(next);}api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();dropPresetFavorites([p.name]);/* [add] */api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);})]});
+    /* [add] 씬북+: ★ 즐겨찾기만 보이기 · 검색 · 전체 보기 */backupPresetList({box:presets,listen,presets:c.presets??[],active:styleActive,showAll:presetsAll,setShowAll:v=>{presetsAll=v;},actions:p=>[button('적용',()=>{{const now=api.settings(),next={...now,...(now.presets?.find(x=>x.name===p.name)??p).config/* 방금 덮어쓴 내용으로 */,automatic:'off'};if(MODELS[next.model]?.family!==5)next.transparent=false;/* [add] 투명 배경은 V5에서만 */api.saveSettings(next);}api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();dropPresetFavorites([p.name]);/* [add] */api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);})]});
     const transfer=el('div','ap2-actions');presets.append(transfer);
     transfer.append(button('이전 설정',()=>{const entries=api.settingsHistory(),{dialog,body}=modal('이전 설정');if(!entries.length){body.append(el('p','','저장된 이전 설정이 없습니다. 다음 변경부터 자동 보관합니다.'));return;}for(const entry of entries){const row=el('div','ap2-card');row.append(el('strong','',`${new Date(entry.time).toLocaleString()} · ${entry.reason}`),el('p','ap2-muted',`${MODELS[entry.settings.model]?.label??entry.settings.model??'기존 설정'} · ${entry.settings.width??'?'} × ${entry.settings.height??'?'}`),...(entry.presetsKept===false?[el('p','ap2-muted','프리셋은 바꾸지 않고 지금 목록을 그대로 씁니다.')]:[])/* [add] */,button('복구',()=>{api.restoreSettings(entry.settings);dialog.close();return open('image',true);}));body.append(row);}},false,'fa-clock-rotate-left'));
     transfer.append(button('내보내기',()=>downloadJson({schema:1,settings:api.settings(),addon:addonBackup()/* [add] 씬북+ 폴더 · ★ · 지시문 · 출력 규칙도 */},'scenebook-settings.json'),false,'fa-file-export'));

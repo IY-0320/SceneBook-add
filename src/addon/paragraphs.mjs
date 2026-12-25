@@ -25,3 +25,24 @@ export function plusNearest(blocks,anchor,before=null){
     if(before?.length===blocks.length&&before.find(b=>b.index===anchor?.index)?.content===anchor?.quote/* 1.3.0 그림은 번호가 다르므로 글로만 */&&!hits.some(b=>b.index===anchor?.index))hits=hits.filter(b=>before.find(x=>x.index===b.index)?.content!==b.content);
     return hits.length?hits.reduce((a,b)=>Math.abs(b.index-anchor.index)<Math.abs(a.index-anchor.index)?b:a):undefined;
 }
+
+// 코드 블록을 여는 줄인지 (51차). 한 줄 상태창 ```🕒 12:00``` 이나 닫는 줄이 없는 ``` 은 화면에서도 코드 블록이 아닌데,
+// 예전에는 그 뒤 글 전체를 코드로 보아 삽화 지시를 못 읽고 문단도 세지 못했습니다. rest: 다음 줄부터의 글
+export function plusFence(line,rest){
+    const m=String(line).match(/^\s*(`{3,}|~{3,})(.*)$/);if(!m)return false;
+    if(legacy)return true;
+    if(m[1][0]==='`'&&m[2].includes('`'))return false;
+    return new RegExp(`(?:^|\\n)[ \\t]*${m[1][0]}{${m[1].length},}`).test(rest);
+}
+
+// 51차 전에는 한 줄 상태창 뒤의 글을 세지 못해, 그런 답변의 그림 자리는 '답변 전체'이거나 번호가 어긋나 있습니다.
+// 글이 같은 문단을 찾아 번호를 고치고, 답변 전체를 가리키던 것은 예전처럼 답변 아래에 둡니다. 상태창이 없는 답변은 그대로입니다.
+// blocks: 지금 방식의 문단들(또는 돌려주는 함수)
+export function plusOldAnchor(anchor,source,blocks){
+    if(!anchor?.quote||!/^\s*(?:`{3}|~{3})/m.test(source))return anchor;
+    const list=typeof blocks==='function'?blocks():blocks;
+    if(list.find(b=>b.index===anchor.index)?.content===anchor.quote)return anchor;
+    const same=plusNearest(list,anchor);if(same)return{...anchor,index:same.index};
+    const flat=t=>String(t).replace(/\r\n?/g,'\n').trim();
+    return flat(anchor.quote)===flat(source)&&list.length>1?{index:0,quote:''}:anchor;
+}
