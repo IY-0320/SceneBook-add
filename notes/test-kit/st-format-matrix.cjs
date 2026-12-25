@@ -1,14 +1,14 @@
 // 49차: 연필에서 삽화를 만화 · 웹툰으로 바꿀 때 '조용히 삽화로' 그려지는 길이 없는지, 경우의 수를 전부 돌려 봅니다.
 // 예전 테스트의 가짜 AI는 늘 칸을 제대로 써 줬음 → 실제 AI처럼 칸을 빠뜨리거나, 다른 모양으로 쓰거나, 값이 틀리는 답을 넣음.
 // 인자: 형식(manga|webtoon|comic|cuts) [경우 이름,…]  · 환경변수 PORT(기본 8000)
+// AI 요청은 누를 때마다 1번을 넘으면 안 됨(횟수제 사용자).
 // 결과 줄: 경우 | 그려진 형식 | AI 요청 수 | 알림.  '삽화로 그려짐' = 문제
 const {chromium}=require('playwright');
 const fmt=process.argv[2]||'manga',only=(process.argv[3]||'').split(',').filter(Boolean),port=process.env.PORT||8000;
 // ai: 답을 차례로 고름(마지막 것을 되풀이). path: redraw=다시 그리기, rewrite=AI로 고쳐 쓰기 → 다시 그리기, detail=인물 배치 · 설정 → 생성
 const CASES=[
  {name:'정상',ai:['good']},
- {name:'칸 빠뜨림 1번',ai:['plain','good']},
- {name:'칸 계속 빠뜨림',ai:['plain'],mustFail:true},
+ {name:'칸 빠뜨림(알리기만)',ai:['plain','good'],mustFail:true,asks:1},
  {name:'칸 글이 다른 이름',ai:['alias']},
  {name:'칸이 page 안에',ai:['nested']},
  {name:'칸이 객체 묶음',ai:['object']},
@@ -16,7 +16,7 @@ const CASES=[
  {name:'장면 쪽 인물 너무 많음',ai:['crowd']},
  {name:'직접 고친 출력 규칙',ai:['good'],rules:true},
  {name:'고쳐 쓰기 뒤',ai:['good'],path:'rewrite'},
- {name:'고쳐 쓰기에서 칸 빠뜨림',ai:['plain','plain','good'],path:'rewrite'},
+ {name:'고쳐 쓰기에서 칸 빠뜨림',ai:['plain','good'],path:'rewrite',asks:2},
  {name:'인물 배치 · 설정',ai:['good'],path:'detail'},
 ].filter(c=>!only.length||only.includes(c.name));
 (async()=>{
@@ -31,7 +31,7 @@ const CASES=[
    const orig=SillyTavern.getContext.bind(SillyTavern);window.asked=[];window.aiPlan=['good'];
    SillyTavern.getContext=()=>{const c=orig();c.generateRaw=async({prompt})=>{const t=JSON.stringify(prompt);
      const kind=window.aiPlan[Math.min(window.asked.length,window.aiPlan.length-1)],told=/PAGE MODE/.test(t);
-     window.asked.push({kind,told,again:/PANELS ARE REQUIRED/.test(t)});
+     window.asked.push({kind,told});
      const who=(extra={})=>({name:'Alice',action:'girl, pouring tea',x:.5,y:.5,...extra});
      const panels=[{text:'medium shot, Alice pours tea',characters:[who()]},{text:'close-up of a cup',characters:[]}];
      const base={camera:'from side',size:'portrait',prompt:'kitchen, morning light',after:2,evidence:'she pours the tea',characters:[]};
@@ -70,7 +70,7 @@ const CASES=[
   }catch(e){line=' 멈춤: '+e.message.split('\n')[0];}
   const r=await p.evaluate(()=>{const s=Object.values(SillyTavern.getContext().chat[0].extra.autopic2.views)[0].slots[0],j=s.versions.at(-1);
    return{n:s.versions.length,format:j.cut?'cuts':j.pageScene?.pageFormat??'single',asked:window.asked,toast:[...document.querySelectorAll('.toast')].map(t=>t.textContent.trim().replace(/\s+/g,' ')).filter(t=>/씬북|칸|형식|분석/.test(t))};});
-  const drawn=r.n>1?r.format:'안 그림',ok=c.mustFail?drawn==='안 그림':drawn===fmt;if(!ok)bad++;
+  const drawn=r.n>1?r.format:'안 그림',ok=(c.mustFail?drawn==='안 그림'&&/그리지 않았습니다/.test(r.toast.join()):drawn===fmt)&&r.asked.length<=(c.asks??1);if(!ok)bad++;
   console.log(`${ok?'OK ':'✗  '} ${c.name} | ${LABEL[drawn]??drawn} | AI ${r.asked.length}번 ${r.asked.map(a=>`${a.kind}${a.told?'':'(칸 규칙 못 받음)'}`).join('→')} | 그림 ${sent.length}${sent.length?` "${sent.at(-1).scene.prompt.slice(0,40)}"`:''} | ${r.toast.slice(0,2).join(' / ').slice(0,170)}${line}`);
  }
  await reset(false);
