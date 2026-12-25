@@ -18,7 +18,8 @@ import { charactersPage } from './characters-ui.mjs';
 import { referencesPage } from './reference-ui.mjs';
 import { galleryPage } from './gallery-ui.mjs';
 import { promptSetSection } from './addon/prompt-presets.mjs'; // [add] 씬북+ 지시문 세트
-import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { presetChooser, openPresetPicker, renamePresetFavorite, dropPresetFavorites, backupPresetList, tidyBackupBox, presetSignature, keepPresetRecords } from './addon/preset-picker.mjs'; // [add] 씬북+ 프리셋 고르기 팝업 · 즐겨찾기
+import { addonBackup, askAddonRestore, restoreAddon } from './addon/backup.mjs'; // [add] 씬북+ 내보내기/가져오기에 씬북+ 자료
 import { presetDetailFold } from './addon/preset-picker.mjs'; // [add] 씬북+ 적용 중 설명 접기
 import { plusSelectionDrawToggle } from './addon/selection-draw.mjs'; // [add] 씬북+ 드래그 버튼 끄기
 import { plusSaveMetadataToggle } from './addon/save-metadata.mjs'; // [add] 씬북+ 저장 메타데이터
@@ -176,7 +177,7 @@ let promptSetsOpen=false;
 function askName(title,value=''){
     return new Promise(resolve=>{
         const {dialog,body}=modal(title);dialog.classList.add('ap2-compact');
-        const name=field('프리셋 이름',value);body.append(name.wrap);
+        const name=field('프리셋 이름',value);name.input.maxLength=100;/* [add] 씬북+ */body.append(name.wrap);
         const footer=el('footer','ap2-footer');let done='';
         const finish=()=>{const text=name.read().trim();if(!text)throw new Error('프리셋 이름을 입력하세요.');done=text;dialog.close();};
         footer.append(button('취소',()=>dialog.close()),button('저장',finish,true,'fa-check'));dialog.append(footer);
@@ -215,20 +216,20 @@ function presetManager(page,{api,open},tab,pending=()=>({})){
         const name=await askName('새 프리셋');if(!name)return;
         const latest=now(),all=[...(latest.presets??[])];
         if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
-        all.push({name,config:{...latest,presets:undefined}});api.setActiveStyle?.(name);/* [add] 새로 저장한 것이 적용 중 */notice(`프리셋 “${name}”을 저장했습니다.`);return save(all);
+        all.push({name,config:{...latest,presets:undefined}});/* [add] 씬북+ 저장에 실패하면 기록도 되돌림 */const made=keepPresetRecords(()=>{api.setActiveStyle?.(name);/* [add] 새로 저장한 것이 적용 중 */return save(all);});notice(`프리셋 “${name}”을 저장했습니다.`);return made;
     },false,'fa-plus'));
     if(applied){
         actions.append(button('이름 바꾸기',async()=>{
             const name=await askName('프리셋 이름 바꾸기',applied.name);if(!name||name===applied.name)return;
             const all=api.settings().presets??[];
             if(all.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');
-            api.setActiveStyle?.(name);renamePresetFavorite(applied.name,name);/* [add] 고른 프리셋 기록 · 즐겨찾기도 새 이름으로 */return save(all.map(p=>p.name===applied.name?{...p,name}:p));
+            return keepPresetRecords(()=>{api.setActiveStyle?.(name);renamePresetFavorite(applied.name,name);/* [add] 고른 프리셋 기록 · 즐겨찾기도 새 이름으로 */return save(all.map(p=>p.name===applied.name?{...p,name}:p));});
         },false,'fa-pen'));
     }else if(list.length){
         actions.append(button('기존 프리셋에 덮어쓰기',()=>{
             /* [add] 씬북+: 프리셋이 많아도 찾기 쉽게 검색 팝업으로 */openPresetPicker({title:'덮어쓸 프리셋 (이름은 그대로)',presets:api.settings().presets??[],onPick:index=>{
-                const latest=now(),p=(latest.presets??[])[index];if(!p)return;api.setActiveStyle?.(p.name);notice(`프리셋 “${p.name}”을 지금 설정으로 바꿨습니다.`);
-                return save((latest.presets??[]).map(item=>item.name===p.name?{name:p.name,config:{...latest,presets:undefined}}:item));
+                const latest=now(),p=(latest.presets??[])[index];if(!p)return;
+                const made=keepPresetRecords(()=>{api.setActiveStyle?.(p.name);return save((latest.presets??[]).map(item=>item.name===p.name?{name:p.name,config:{...latest,presets:undefined}}:item));});notice(`프리셋 “${p.name}”을 지금 설정으로 바꿨습니다.`);return made;
             }});
         },false,'fa-floppy-disk'));
     }
@@ -358,15 +359,15 @@ function imagePage(page,{api,open}){
     // [add] 적용·삭제로 탭을 다시 그려도 펼친 상태를 유지합니다.
     presets.parentElement.addEventListener('toggle',event=>{presetsOpen=event.target.open;});
     presets.append(el('p','ap2-muted','프리셋은 모델·크기·프롬프트·참조를 묶어 저장합니다.'));
-    const presetName=field('새 프리셋 이름','');presetName.input.addEventListener('input',event=>event.stopPropagation());presets.append(presetName.wrap);
-    presets.append(button('프리셋 저장',()=>{const name=presetName.read().trim();if(!name)throw new Error('프리셋 이름을 입력하세요.');const latest={...api.settings(),...readFields(fields)},list=[...(latest.presets??[])];if(list.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');list.push({name,config:latest});api.setActiveStyle?.(name);/* [add] */api.saveSettings({...latest,presets:list});return open('image',true);},false,'fa-plus'));
+    const presetName=field('새 프리셋 이름','');presetName.input.maxLength=100;/* [add] 씬북+ */presetName.input.addEventListener('input',event=>event.stopPropagation());presets.append(presetName.wrap);
+    presets.append(button('프리셋 저장',()=>{const name=presetName.read().trim();if(!name)throw new Error('프리셋 이름을 입력하세요.');const latest={...api.settings(),...readFields(fields)},list=[...(latest.presets??[])];if(list.some(p=>p.name===name))throw new Error('같은 이름의 프리셋이 있습니다.');list.push({name,config:latest});keepPresetRecords(()=>{api.setActiveStyle?.(name);/* [add] */api.saveSettings({...latest,presets:list});});return open('image',true);},false,'fa-plus'));
     /* [add] 씬북+: ★ 즐겨찾기만 보이기 · 검색 · 전체 보기 */backupPresetList({box:presets,presets:c.presets??[],active:styleActive,showAll:presetsAll,setShowAll:v=>{presetsAll=v;},actions:p=>[button('적용',()=>{{const now=api.settings(),next={...now,...(now.presets?.find(x=>x.name===p.name)??p).config/* 방금 덮어쓴 내용으로 */,automatic:'off'};if(MODELS[next.model]?.family!==5)next.transparent=false;/* [add] 투명 배경은 V5에서만 */api.saveSettings(next);}api.setActiveStyle?.(p.name);notice('프리셋을 적용했습니다. 자동 삽화는 꺼 두었습니다.');return open('image',true);}),button('삭제',async()=>{if(!await confirmAction('프리셋 삭제',`“${p.name}”을 삭제할까요?`))return;const latest=api.settings();dropPresetFavorites([p.name]);/* [add] */api.saveSettings({...latest,presets:latest.presets.filter(item=>item.name!==p.name)});return open('image',true);})]});
     const transfer=el('div','ap2-actions');presets.append(transfer);
     transfer.append(button('이전 설정',()=>{const entries=api.settingsHistory(),{dialog,body}=modal('이전 설정');if(!entries.length){body.append(el('p','','저장된 이전 설정이 없습니다. 다음 변경부터 자동 보관합니다.'));return;}for(const entry of entries){const row=el('div','ap2-card');row.append(el('strong','',`${new Date(entry.time).toLocaleString()} · ${entry.reason}`),el('p','ap2-muted',`${MODELS[entry.settings.model]?.label??entry.settings.model??'기존 설정'} · ${entry.settings.width??'?'} × ${entry.settings.height??'?'}`),...(entry.presetsKept===false?[el('p','ap2-muted','프리셋은 바꾸지 않고 지금 목록을 그대로 씁니다.')]:[])/* [add] */,button('복구',()=>{api.restoreSettings(entry.settings);dialog.close();return open('image',true);}));body.append(row);}},false,'fa-clock-rotate-left'));
-    transfer.append(button('내보내기',()=>downloadJson({schema:1,settings:api.settings()},'scenebook-settings.json'),false,'fa-file-export'));
+    transfer.append(button('내보내기',()=>downloadJson({schema:1,settings:api.settings(),addon:addonBackup()/* [add] 씬북+ 폴더 · ★ · 지시문 · 출력 규칙도 */},'scenebook-settings.json'),false,'fa-file-export'));
     const upload=el('input');upload.type='file';upload.accept='.json';upload.hidden=true;
     transfer.append(upload,button('가져오기',()=>upload.click(),false,'fa-file-import'));
-    upload.addEventListener('change',async event=>{event.stopPropagation();try{const file=upload.files[0];if(!file)return;if(file.size>20000000)throw new Error('20MB 이하 설정 파일을 선택하세요.');/* [add] 프리셋이 많으면 1MB를 넘음 */api.importSettings(JSON.parse(await file.text()));await open('image',true);notice('설정을 가져왔습니다. 자동 삽화는 꺼져 있습니다.');}catch(e){notice(e.message,true);}});
+    upload.addEventListener('change',async event=>{event.stopPropagation();try{const file=upload.files[0];if(!file)return;if(file.size>20000000)throw new Error('20MB 이하 설정 파일을 선택하세요.');/* [add] 프리셋이 많으면 1MB를 넘음 */const data=JSON.parse(await file.text()),extra=await askAddonRestore(data);if(!extra)return;/* [add] 씬북+ 자료도 */api.importSettings(data);if(restoreAddon(extra))document.dispatchEvent(new Event('scenebook-plus-imported'));await open('image',true);notice('설정을 가져왔습니다. 자동 삽화는 꺼져 있습니다.');}catch(e){notice(e.message,true);}finally{upload.value='';/* [add] 씬북+ 같은 파일을 다시 고를 수 있게 */}});
     tidyBackupBox(presets); // [add] 씬북+ 이전 설정·내보내기·가져오기를 ⋯ 메뉴로
 }
 function displayPage(page,{api}){
@@ -452,17 +453,21 @@ export function studio(api,{page:first='home',host=null}={}){
         if(id==='queue')return JSON.stringify([api.queue().map(item=>[item.state,item.label,item.error]),api.queuePaused(),api.usage(),api.pendingDrafts().length]);
         return '';
     };
+    // [add] 씬북+ 이 탭이 직접 저장하는 값만. 저장 안 된 입력이 있는 탭은 이 값이 다른 곳에서 바뀌었을 때만 버립니다.
+    const plusShown={image:['style','negative','look','quality','references'],prompt:['model'],references:['model']};
+    const plusOwn=id=>{const s=api.settings();return JSON.stringify((DEPENDS[id]??[]).filter(key=>!plusShown[id]?.includes(key)).map(key=>s[key]));};
     const outdated=(id,page)=>!!page.dataset.failed||page.dataset.stale==='true'||(page.dataset.dirty!=='true'&&page.dataset.signature!==signature(id));
     // Builds a page off screen and puts it in place in one step.
     const build=async(id,forced=false)=>{
         const page=el('section','ap2-page'),events=new AbortController();building.set(id,page);
-        page.id=`${instance}-page-${id}`;page.dataset.page=id;page.dataset.signature=signature(id);page.setAttribute('role','tabpanel');page.setAttribute('aria-labelledby',`${instance}-tab-${id}`);
+        page.id=`${instance}-page-${id}`;page.dataset.page=id;page.dataset.signature=signature(id);page.plusOwn=plusOwn(id);/* [add] 씬북+ */page.setAttribute('role','tabpanel');page.setAttribute('aria-labelledby',`${instance}-tab-${id}`);
         const listen=(names,handler)=>{for(const name of names)document.addEventListener(name,handler,{signal:events.signal});};
         try{await BUILDERS[id](page,{api,open,state,listen,forced,close:()=>dialog?.close(),isCurrent:candidate=>building.get(id)===candidate||cached.get(id)===candidate});}
         catch(e){page.dataset.failed='true';page.append(el('p','ap2-empty',e.message));}
         if(building.get(id)!==page){events.abort();return;}
         building.delete(id);pageEvents.get(id)?.abort();pageEvents.set(id,events);
         const previous=cached.get(id);cached.set(id,page);page.hidden=activeId!==id;
+        if(previous)previous.dataset.replaced='true';/* [add] 씬북+ */
         if(previous)previous.replaceWith(page);else pages.append(page);
         if(activeId===id)display(id);
     };
@@ -476,6 +481,7 @@ export function studio(api,{page:first='home',host=null}={}){
         display(id);
         if(kept&&!refresh&&!outdated(id,kept)){await frame();/* [add] 그려진 뒤 새로고침 */if(activeId===id)kept.refresh?.();return;}
         if(building.has(id)&&!refresh)return;
+        if(kept?.dataset.plusUnsaved&&kept.dataset.stale==='true')notice('저장되지 않았던 입력은 버리고, 지금 설정으로 다시 보여 줍니다.'); /* [add] 씬북+ */
         // The tab highlight is painted before the heavier work of building a page.
         await frame();
         await build(id,refresh);
@@ -493,10 +499,11 @@ export function studio(api,{page:first='home',host=null}={}){
         for(const id of SETTINGS){
             const page=cached.get(id);if(!page)continue;
             // The page being edited already shows what it has just saved.
-            if(page.dataset.dirty==='true')page.dataset.signature=signature(id);else revisit(id);
+            if(page.dataset.dirty==='true'){if(page.dataset.plusUnsaved&&!page.dataset.plusSaving){if(page.plusOwn!==plusOwn(id)&&!page.contains(document.activeElement)){page.dataset.stale='true';revisit(id);}}/* [add] 씬북+ 저장 안 된 값이 남은 탭은, 그 탭의 설정이 다른 곳에서 바뀌었을 때만 다시 그림 (옛 값으로 되돌려 저장하지 않게) */else{page.plusOwn=plusOwn(id);if(!page.dataset.plusUnsaved)page.dataset.signature=signature(id);}}else revisit(id);
         }
         revisit('home'); /* [add] 씬북+ 시작 탭 프리셋 빠른 선택 */
     });
+    watchers.set('scenebook-plus-imported',()=>{for(const page of cached.values())page.dataset.stale='true';revisit(activeId);}); /* [add] 씬북+ 가져온 지시문 · 폴더가 모든 탭에 보이게 */
     const charactersChanged=()=>{
         const page=cached.get('characters');if(!page)return;
         page.dispatchEvent(new Event('scenebook-visual-status'));

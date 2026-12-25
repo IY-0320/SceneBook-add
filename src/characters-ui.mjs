@@ -1,4 +1,5 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
+import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
 
 // The people the AI may draw, with the look each one keeps between pictures.
@@ -18,7 +19,7 @@ export function charactersPage(page,{api,open,state}){
             if(drafts.some(x=>x.name===card.name))throw new Error(`“${card.name}”은 이미 있습니다.`);
             let looks=null;notice(`AI가 ${card.name}의 카드에서 외형 태그를 뽑는 중입니다 (AI 요청 1회).`);
             try{looks=await api.extractLooks(card);}catch(error){notice(`외형 태그를 뽑지 못해 카드 설명을 그대로 가져왔습니다 · ${error.message}`,true);}
-            remember();drafts.push({id:crypto.randomUUID(),name:card.name,appearance:looks?.appearance??card.text,outfit:looks?.outfit??'',negative:'',player:card.player});render(true);
+            /* [add] 씬북+ 기다리는 사이 탭이 새로 그려졌으면 지금 목록에 더함 */if(!await plusAddPerson({page,add:page._plusAdd,api,scope:editingScope,contextKey,person:{id:crypto.randomUUID(),name:card.name,appearance:looks?.appearance??card.text,outfit:looks?.outfit??'',negative:'',player:card.player}}))return;
             if(looks)notice(`${card.name}의 외형 태그를 채웠습니다. 확인하고 고쳐 주세요.`);
         }})),'캐릭터 카드에서 가져오기');
     }
@@ -53,6 +54,7 @@ export function charactersPage(page,{api,open,state}){
         variants.append(button('외형 추가',()=>{if(item.profiles.length>=10)throw new Error('외형 프로필은 최대 10개입니다.');remember();item.profiles.push({id:crypto.randomUUID(),name:'새 외형',condition:'',appearance:'',outfit:''});render(true);}));card.append(variants);
         const actions=el('div','ap2-actions');const up=iconButton('위로','fa-arrow-up',()=>{if(!i)return;remember();[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];render(true);}),down=iconButton('아래로','fa-arrow-down',()=>{if(i>=drafts.length-1)return;remember();[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];render(true);});up.disabled=i===0;down.disabled=i===drafts.length-1;actions.classList.add('ap2-card-actions');actions.append(up,down,iconButton('인물 삭제','fa-trash-can',async()=>{if(!await confirmAction('인물 삭제',`“${item.name||'이 인물'}”을 라이브러리에서 삭제할까요? 인물 탭을 떠나기 전 되돌리기로 복구할 수 있습니다.`))return;remember();drafts.splice(i,1);render(true);}));card.append(actions);list.append(card);
     }if(save)page.dispatchEvent(new Event('input'));};render();
+    page._plusAdd=person=>{if(drafts.some(x=>x.name===person.name))return false;remember();drafts.push(person);render(true);return true;};page.dataset.plusScope=editingScope; // [add] 씬북+ 카드에서 가져온 인물 더하기(addon/late-person.mjs)
     list._plusMove=(from,to)=>{remember();drafts.splice(to,0,...drafts.splice(from,1));render(true);}; // [add] 씬북+ 꾹 눌러 드래그로 인물 순서 바꾸기(addon/reorder.mjs)
     characterTools(page,list,{get:()=>drafts,set:(next,undo=true)=>{if(undo)remember();drafts=next;render(true);},api,scope:editingScope,choices,contextKey,toolbar}); // [add] 씬북+ 고르기 · 폴더 · 다른 범위로 보내기(addon/character-folders.mjs)
     const world=foldout(page,'세계관 · 연출 · 플레이어 시점');

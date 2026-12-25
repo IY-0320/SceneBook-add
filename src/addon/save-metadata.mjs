@@ -35,12 +35,13 @@ export async function stripMetadata(blob){
 export function plusSaveLink(link,name){
     /* 끄면 링크에서 파일 주소(href · download)를 아예 떼어 둡니다. 실리를 감싼 웹뷰 앱은 다운로드 링크 클릭을
        페이지보다 먼저 가로채 원본 파일을 받아 버려서(preventDefault로 못 막음), 메타데이터 있는 그림과 없는 그림 2장이 받아졌습니다. */
-    const href=link.getAttribute('href'),file=link.getAttribute('download');
+    let href=link.getAttribute('href');const file=link.getAttribute('download');
     const sync=()=>{
         if(saveMetadataOn()){link.setAttribute('href',href);link.setAttribute('download',file);link.removeAttribute('role');}
         else{link.removeAttribute('href');link.removeAttribute('download');link.setAttribute('role','button');link.tabIndex=0;link.style.cursor='pointer';}
     };
     sync();
+    link.addEventListener('ap2-plus-href',event=>{if(href===event.detail.from){href=event.detail.to;sync();}}); /* 말풍선 그림 파일이 없으면 원본(lettered-fallback.mjs) */
     for(const type of ['pointerdown','touchstart','mouseenter','focus'])link.addEventListener(type,sync,{passive:true});
     link.addEventListener('keydown',event=>{if(!saveMetadataOn()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();link.click();}});
     link.addEventListener('click',async event=>{

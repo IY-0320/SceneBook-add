@@ -11,6 +11,7 @@ import { sceneLabel } from '../scene-label.mjs';
 import { enableSequence } from './viewer-swipe.mjs';
 import { enableZoom } from './zoom.mjs';
 import { styleName } from './style-presets.mjs';
+import { plusPlainOf } from './lettered-fallback.mjs';
 import { shownUrl } from '../lettering.mjs'; // 말풍선 글자를 얹은 그림이 있으면 그것을 보여 줍니다 (원본 0.6.14)
 
 // 원본 style.css가 큰 그림 화면을 자기 구조에 맞게 바꿔서, 씬북+ 화면에 필요한 모양만 다시 정합니다.
@@ -34,7 +35,7 @@ export function openViewer({items,index=0,describe=()=>({}),onShow=()=>{}}){
     // 제목: 삽화 · 그림체 프리셋 이름
     const heading=target=>[sceneLabel(target.scene)||'삽화',target.preset||styleName(target.config)].filter(Boolean).join(' · ');
     const label=sceneLabel(job.scene)||'삽화',{dialog,body}=modal(heading(job),info(job,start));dialog.classList.add('ap2-viewer','ap2-plus-viewer');
-    const img=el('img','ap2-full');img.src=shownUrl(job);img.alt=label;body.append(img);
+    const img=el('img','ap2-full');plusPlainOf(img,job).src=shownUrl(job);img.alt=label;body.append(img);
     const zoom=enableZoom(body,img,iconButton,()=>dialog.classList.toggle('ap2-plus-bare'));
     const footer=el('footer','ap2-footer ap2-viewer-footer');
     const run=item=>{if(item.close)dialog.close();return item.run();};
@@ -50,7 +51,7 @@ export function openViewer({items,index=0,describe=()=>({}),onShow=()=>{}}){
         zoom.reset();
         dialog.querySelector('.ap2-header-title h2').textContent=heading(target);
         const sub=dialog.querySelector('.ap2-header-title p');if(sub)sub.textContent=info(target,at);
-        img.src=shownUrl(target);img.alt=sceneLabel(target.scene)||'삽화';
+        plusPlainOf(img,target).src=shownUrl(target);img.alt=sceneLabel(target.scene)||'삽화';
         img.animate?.([{opacity:0,transform:`translateX(${step*48}px)`},{opacity:1,transform:'none'}],{duration:220,easing:'ease-out'});
         const view=sequence.build(target);fill(target,view.actions??[],view.more??[]);
     };

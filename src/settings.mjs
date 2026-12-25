@@ -4,7 +4,7 @@ import { openHistory, packHistory } from './addon/settings-history.mjs'; // [add
 const KEY='autopic2',HISTORY='scenebookSettingsHistory';
 export const CLIENT_DEFAULTS={...DEFAULTS,placement:'end',leanPrompt:false,autoSize:true,frame:'soft',frameWide:'',customFrames:[],look:'',frameInk:'',analysisLength:0,imageTools:'tap',galleryHidden:[],pageFormat:'single',panelCount:0,cutLayout:'story',planSource:'reply',separateProfileId:'',separateLength:16000,speechBubbles:false,bubbleLettering:true,bubbleFont:'plex',bubbleFontName:'',photos:'off',captions:false,galleryFavorites:[]};
 CLIENT_DEFAULTS.bubbleTranslate=false; // [add] 씬북+ 한국어 번역본 생성하기
-export function settingsSnapshot(value){return {...Object.fromEntries(Object.keys(DEFAULTS).filter(k=>value?.[k]!==undefined).map(k=>[k,structuredClone(value[k])])),characterVisuals:structuredClone(value?.characterVisuals??{})};}
+export function settingsSnapshot(value){return {...Object.fromEntries(Object.keys(DEFAULTS).filter(k=>value?.[k]!==undefined).map(k=>[k,structuredClone(value[k])])),...(value?.look!==undefined?{look:value.look}:{})/* [add] 씬북+ 그림체도 되돌림 */,characterVisuals:structuredClone(value?.characterVisuals??{})};}
 export function preserveSettings(store,value,{now=Date.now(),reason='변경 전',force=false}={}){
     const previous=store[KEY];
     if(previous&&JSON.stringify(settingsSnapshot(previous))!==JSON.stringify(settingsSnapshot(value))){

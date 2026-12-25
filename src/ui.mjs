@@ -3,6 +3,7 @@ import { HELP } from './guide.mjs';
 import { notice,placeNotices } from './notifications.mjs';
 import { sceneLabel } from './scene-label.mjs';
 import { shownUrl } from './lettering.mjs';
+import { plusPlainOf } from './addon/lettered-fallback.mjs'; // [add] 씬북+
 export { notice } from './notifications.mjs';
 export { composer } from './editor.mjs';
 
@@ -190,16 +191,17 @@ export function saveBar(page,save){
     const commit=async()=>{
         clearTimeout(timer);timer=0;waiting.delete(commit);last=performance.now();
         const version=++revision;setFlag(page,'data-dirty','true');
-        try{await save();if(version===revision){setFlag(page,'data-dirty','false');setText(state,'저장됨');setFlag(row,'data-state','saved');}}
-        catch(e){if(version===revision){setText(state,`저장 안 됨 · ${e.message}`);setFlag(row,'data-state','error');}}
+        try{let job;page.dataset.plusSaving='1';try{job=save();}finally{delete page.dataset.plusSaving;}/* [add] 씬북+ 이 탭이 직접 저장하는 중 */await job;if(version===revision){setFlag(page,'data-dirty','false');setText(state,'저장됨');setFlag(row,'data-state','saved');delete page.dataset.plusUnsaved;/* [add] 씬북+ */}}
+        catch(e){if(version===revision){setText(state,`저장 안 됨 · ${e.message}`);setFlag(row,'data-state','error');page.dataset.plusUnsaved='true';/* [add] 씬북+ 저장 안 된 값이 있는 탭 */}}
     };
     page.addEventListener('input',event=>{
+        if(page.dataset.replaced)return; /* [add] 씬북+ 새로 그려진 탭의 옛 화면은 저장하지 않음 */
         if(!typed(event.target)){void commit();return;}
         // Marked at the first key, so nothing rebuilds this page under the cursor.
         setFlag(page,'data-dirty','true');clearTimeout(timer);timer=setTimeout(commit,350);waiting.add(commit);
     });
     // A choice fires both events; the second one has nothing left to save.
-    page.addEventListener('change',()=>{if(timer||performance.now()-last>60)void commit();});
+    page.addEventListener('change',()=>{if(page.dataset.replaced)return;/* [add] 씬북+ */if(timer||performance.now()-last>60)void commit();});
     page.flush=()=>{if(timer)void commit();};
     state.textContent='바꾸면 바로 저장됩니다';state.setAttribute('role','status');row.append(state);page.append(row);
 }
@@ -226,7 +228,7 @@ export function compareVersions(versions,currentIndex){
     const grid=el('div','ap2-compare');body.append(grid);
     for(const [label,start]of [['이전 결과',currentIndex===0?1:currentIndex-1],['현재 결과',currentIndex]]){
         const pane=el('section'),select=field(label,String(start),{choices}),image=el('img','ap2-compare-image'),info=el('p','ap2-muted');
-        const show=()=>{const job=versions[Number(select.read())];if(!safeImagePath(job.url)){image.removeAttribute('src');info.textContent='이미지 경로를 확인할 수 없습니다.';return;}image.src=shownUrl(job);image.alt=sceneLabel(job.scene)||'삽화';info.textContent=`${MODELS[job.config.model]?.label??job.config.model} · ${job.config.width} × ${job.config.height} · ${job.config.steps} Steps`;};
+        const show=()=>{const job=versions[Number(select.read())];if(!safeImagePath(job.url)){image.removeAttribute('src');info.textContent='이미지 경로를 확인할 수 없습니다.';return;}plusPlainOf(image,job)/* [add] 씬북+ */.src=shownUrl(job);image.alt=sceneLabel(job.scene)||'삽화';info.textContent=`${MODELS[job.config.model]?.label??job.config.model} · ${job.config.width} × ${job.config.height} · ${job.config.steps} Steps`;};
         select.input.addEventListener('change',show);show();pane.append(select.wrap,image,info);grid.append(pane);
     }
 }

@@ -13,6 +13,12 @@ const stContext=()=>{try{return SillyTavern.getContext();}catch{return null;}};
 export function presetFavorites(){const value=stContext()?.extensionSettings?.[FAV_KEY];return new Set(Array.isArray(value)?value.filter(x=>typeof x==='string'):[]);}
 function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return;c.extensionSettings[FAV_KEY]=[...set];c.saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}
 export function setPresetFavorite(name,on){const set=presetFavorites();if(on)set.add(name);else set.delete(name);writeFavorites(set);}
+// run(프리셋 저장)이 실패하면 ★ · 폴더 · 적용 중 기록을 되돌립니다. (전에는 이름이 거절돼도 기록만 새 이름으로 옮겨졌음 · 50차)
+export function keepPresetRecords(run){
+    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style'],before=keys.map(key=>structuredClone(store?.[key]));
+    try{return run();}
+    catch(e){if(store){keys.forEach((key,i)=>{if(before[i]===undefined)delete store[key];else store[key]=before[i];});stContext().saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}throw e;}
+}
 // 이름을 바꾸거나 지우면 ★ · 폴더 기록도 같이 고칩니다.
 export function renamePresetFavorite(from,to){
     const set=presetFavorites();if(set.has(from)){set.delete(from);set.add(to);writeFavorites(set);}
@@ -250,7 +256,7 @@ const BACKUP_CSS=`
 function askName(onSave){
     const {dialog,body}=modal('새 프리셋 저장');dialog.classList.add('ap2-plus-center');
     body.append(el('p','ap2-muted','지금 설정(모델·크기·프롬프트·참조)을 이 이름으로 저장합니다.'));
-    const input=el('input','ap2-plus-picker-search');input.placeholder='새 프리셋 이름';input.setAttribute('aria-label','새 프리셋 이름');body.append(input);
+    const input=el('input','ap2-plus-picker-search');input.placeholder='새 프리셋 이름';input.maxLength=100;input.setAttribute('aria-label','새 프리셋 이름');body.append(input);
     const footer=el('footer','ap2-footer');
     const save=async()=>{const name=input.value.trim();if(!name){notice('프리셋 이름을 입력하세요.',true);input.focus();return;}if(await onSave(name)!==false)dialog.close();};
     footer.append(button('취소',()=>dialog.close()),button('저장',save,true,'fa-plus'));dialog.append(footer);

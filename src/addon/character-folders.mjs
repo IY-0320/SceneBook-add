@@ -75,8 +75,22 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
         }
         if(target.length>100)throw new Error(`${name}의 인물이 100명을 넘습니다(${target.length}명). 몇 명을 지우고 다시 해 주세요.`);
         if(!sent.length){notice('보낸 인물이 없습니다(모두 건너뜀).');return;}
+        // 모두 옮기면 이 범위에 빈 목록이 남아 위 목록을 가립니다(등록한 인물 없이 그려짐) → 이 범위 설정을 해제합니다. (50차)
+        const empties=move&&scope!=='account'&&get().every(x=>sent.includes(x.id));let release=empties;
+        if(empties){
+            const upper=scope==='chat'&&(where==='character'||api.hasVisualOverride('character'))?'character':'account',mine=api.visualSettings(scope),above=api.visualSettings(upper);
+            if(['world','direction','playerMode'].some(key=>(mine[key]??'')!==(above[key]??''))){
+                const how=await chooseAction('이 범위의 세계관 · 연출',`모두 옮기면 ${label(scope)}에는 인물이 남지 않습니다. 여기에 따로 적은 세계관 · 연출 · 플레이어 설정은 어떻게 할까요?`,[['keep',`남기기 (${label(scope)}은 인물 없이 그림)`],['release','함께 해제',true]]);
+                if(!how)return;release=how==='release';
+            }
+        }
         if(move)page.dataset.dirty='true'; /* 받는 범위 저장 신호로 이 탭이 다시 그려지기 전에 지금 목록에서 뺍니다 */
         await api.saveVisual({...base,library:target},where,contextKey);
+        if(release&&get().every(x=>sent.includes(x.id))){ /* 묻는 사이 더해진 인물이 있으면 해제하지 않음 */
+            for(const id of sent)picked.delete(id);page.dataset.dirty='false';
+            await api.resetVisual(scope,contextKey);
+            notice(`${sent.length}명을 ${name}${ro(name)} 옮겼습니다. ${label(scope)}의 빈 목록은 해제해, 이제 ${label(api.visualScope())}의 인물을 씁니다.`);return;
+        }
         if(move){for(const id of sent)picked.delete(id);set(get().filter(x=>!sent.includes(x.id)));}
         notice(`${sent.length}명을 ${name}${ro(name)} ${move?'옮겼습니다':'복사했습니다'}.${sent.length<items.length?` (${items.length-sent.length}명은 건너뜀)`:''}`);
     }

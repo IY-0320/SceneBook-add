@@ -1,6 +1,7 @@
 import { safeImagePath,sourceKey } from '../plugin/core.mjs';
 import { narrativeBlocks } from './context.mjs';
 import { sceneLabel } from './scene-label.mjs';
+import { plusNearest } from './addon/paragraphs.mjs'; // [add] 씬북+
 import { shownUrl } from './lettering.mjs';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +20,7 @@ export function exportHtml(messages,assets,title='삽화 채팅'){
     };
     const content=messages.map(m=>{
         const blocks=narrativeBlocks(m.source),insertions=new Map(),tail=[];
-        for(const item of m.images){const block=blocks.find(b=>b.content===item.anchor?.quote);if(block){const items=insertions.get(block.end)??[];items.push(item);insertions.set(block.end,items);}else tail.push(item);}
+        for(const item of m.images){const block=plusNearest(blocks,item.anchor);/* [add] 씬북+ */if(block){const items=insertions.get(block.end)??[];items.push(item);insertions.set(block.end,items);}else tail.push(item);}
         let cursor=0,body='';for(const [end,items]of [...insertions].sort((a,b)=>a[0]-b[0])){body+=`<div class="text">${escape(m.source.slice(cursor,end))}</div>`+items.map(figure).join('');cursor=end;}
         body+=`<div class="text">${escape(m.source.slice(cursor))}</div>`+tail.map(figure).join('');
         return `<article><h2>${escape(m.name)}</h2>${body}</article>`;
@@ -28,11 +29,11 @@ export function exportHtml(messages,assets,title='삽화 채팅'){
 }
 export async function downloadChat(chat,title,placement='end'){
     const messages=exportMessages(structuredClone(chat),placement),assets=new Map();
-    const urls=[...new Set(messages.flatMap(m=>m.images.map(i=>shownUrl(i.job))))];
+    const urls=[...new Set(messages.flatMap(m=>m.images.map(i=>shownUrl(i.job))))],plusPlain=new Map(messages.flatMap(m=>m.images.map(i=>[shownUrl(i.job),i.job.url])));/* [add] 씬북+ 말풍선 그림 파일이 없으면 원본 */
     if(urls.length>200)throw new Error('한 번에 최대 200개의 삽화를 내보낼 수 있습니다.');
     let total=0;
     for(const url of urls){
-        const response=await fetch(url);if(!response.ok)throw new Error('일부 원본 이미지를 읽지 못했습니다. 내보내기를 중단했습니다.');
+        let response=await fetch(url);if(!response.ok&&plusPlain.get(url)!==url)response=await fetch(plusPlain.get(url));/* [add] 씬북+ */if(!response.ok)throw new Error('일부 원본 이미지를 읽지 못했습니다. 내보내기를 중단했습니다.');
         const blob=await response.blob();total+=blob.size;if(total>50*1024*1024)throw new Error('삽화 합계가 50MB를 넘습니다. 내보내기를 중단했습니다.');
         const image=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(new Blob([blob],{type:'image/png'}));});assets.set(url,image);
     }

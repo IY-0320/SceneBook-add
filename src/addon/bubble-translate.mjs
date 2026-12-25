@@ -4,7 +4,9 @@
 // '원문 / 한국어'를 눌러 대사 칸에 바로 넣을 수 있게 합니다. 추가 AI 호출은 없습니다.
 import { el, button } from '../ui.mjs';
 
-const KO=/\s*\[\s*ko\s*:\s*([^\]]*)\]/i;
+// AI가 조금 다르게 적어도 찾습니다: [ko: …] · [ko：…] · (ko: …) · 【한국어: …】 · [kr: …] · 닫는 괄호를 빠뜨린 것(그 줄의 마지막 한글까지). (50차)
+const LABEL='(?:ko|kr|kor|korean|한국어)\\s*[:：]\\s*';
+const KO=new RegExp(`\\s*(?:[\\[［【]\\s*${LABEL}([^\\]］】\\[［【]*)[\\]］】]|[(（]\\s*${LABEL}([^)）\\[［【]*)[)）]|[\\[［【(（]\\s*${LABEL}([^\\n\\[［【]*[가-힣][.!?…~]*)["”'’」』]*)`,'i');
 const unquote=text=>String(text??'').replace(/^["“”'‘’「」『』\s]+|["“”'‘’「」『』\s]+$/g,'').trim();
 const HANGUL=/[가-힣]/;
 
@@ -18,7 +20,7 @@ export const plusNoKo=prompt=>typeof prompt==='string'?prompt.replace(new RegExp
 // pageLines의 한 줄: 대사와 번역을 나눕니다. 대사가 이미 한국어면 번역은 비웁니다.
 export function plusKoLine(line){
     const raw=String(line.text??''),match=raw.match(KO);
-    const text=unquote(match?raw.replace(match[0],''):raw),ko=match&&!HANGUL.test(text)?unquote(match[1]):'';
+    const text=unquote(match?raw.replace(match[0],''):raw),ko=match&&!HANGUL.test(text)?unquote(match[1]??match[2]??match[3]):'';
     return{...line,text,ko};
 }
 

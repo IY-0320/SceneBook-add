@@ -169,13 +169,14 @@ export function pageLines(page){
 export function compilePage(scene,config,{look=''}={}){
     const page=scene.page,format=pageFormat({...config,pageFormat:scene.pageFormat??config.pageFormat});
     if(!page?.panels?.length||format==='single')return{scene,config};
+    scene={...scene,prompt:plusNoKo(scene.prompt),characters:(scene.characters??[]).map(c=>({...c,prompt:plusNoKo(c.prompt)}))};/* [add] 씬북+ 번역은 그림에 안 보냄 */
     const count=page.panels.length,limit=MODELS[config.model].characters,cells=pageCells(page,format);
     const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i]),prompt:blushEars(plusNoKo(c.prompt))}:{...c,prompt:blushEars(plusNoKo(c.prompt))}/* [add] 씬북+ 번역은 그림에 안 보냄 */));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
     const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
-    const everyone=[scene.prompt,...page.panels.map(panel=>panel.text),...occurrences.map(c=>c.prompt),...(scene.characters??[]).map(c=>c.prompt)].join(', ');
-    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${blushEars(panel.text,everyone).replace(/[.,\s]+$/,'')}`).join('. ');
+    const everyone=[scene.prompt,...page.panels.map(panel=>plusNoKo(panel.text)),...occurrences.map(c=>c.prompt),...(scene.characters??[]).map(c=>c.prompt)].join(', ');
+    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${blushEars(plusNoKo(panel.text)/* [add] 씬북+ */,everyone).replace(/[.,\s]+$/,'')}`).join('. ');
     const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
     const prompt=[header(format,count),withoutRefusals(config.style,format,config.speechBubbles),withoutRefusals(blushEars(scene.prompt,everyone),format,config.speechBubbles),layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{

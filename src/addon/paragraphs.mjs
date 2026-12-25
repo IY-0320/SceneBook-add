@@ -17,3 +17,11 @@ export function quoteContinues(rest,close){
 // 1.3.0 방식(이 보정 없이)으로 센 값. 1.3.0 때 만든 그림 자리는 그때 방식의 문단 번호를 기억하므로,
 // 화면에 붙일 때 문단 순서로 찾는 마지막 단계에서 이 값도 함께 봅니다.
 export function legacyCount(count){legacy=true;try{return count();}finally{legacy=false;}}
+
+// 그림 자리(anchor)와 글이 똑같은 문단. 「……」처럼 여럿이면 원래 번호에 가장 가까운 것 (50차)
+// before: 고치기 전 문단들. 문단 수가 그대로면, 원래부터 그 글이던 다른 문단은 빼고 봅니다(고친 문단이 바로 그림 자리인 경우).
+export function plusNearest(blocks,anchor,before=null){
+    let hits=anchor?.quote?blocks.filter(b=>b.content===anchor.quote):[];
+    if(before?.length===blocks.length&&before.find(b=>b.index===anchor?.index)?.content===anchor?.quote/* 1.3.0 그림은 번호가 다르므로 글로만 */&&!hits.some(b=>b.index===anchor?.index))hits=hits.filter(b=>before.find(x=>x.index===b.index)?.content!==b.content);
+    return hits.length?hits.reduce((a,b)=>Math.abs(b.index-anchor.index)<Math.abs(a.index-anchor.index)?b:a):undefined;
+}

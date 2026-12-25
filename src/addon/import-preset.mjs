@@ -27,7 +27,7 @@ export function importPresetButton(api){
 function askAndSave(api,{fileName,config}){
     const {dialog,body}=modal('프리셋 빠른 저장');dialog.classList.add('ap2-compact');
     const title=fileTitle(fileName);
-    body.append(el('p','','불러온 그림의 메인·UC 프롬프트와 생성 설정을 프리셋으로 저장할까요?'));
+    body.append(el('p','','불러온 그림의 메인·UC 프롬프트와 생성 설정을 프리셋으로 저장할까요? 지금 고른 그림체와 참조 이미지는 넣지 않습니다.'));
     const useFile=field('PNG 파일 이름 그대로 사용',!!title,{type:'checkbox',help:title?`프리셋 이름: ${title}`:'파일 이름이 없는 그림입니다.'});
     const name=field('프리셋 이름',title);name.input.maxLength=100;
     const warn=el('p','ap2-muted');warn.setAttribute('role','status');
@@ -41,7 +41,7 @@ function askAndSave(api,{fileName,config}){
         const presetName=chosen();
         if(!presetName)throw new Error('프리셋 이름을 입력하세요.');
         const latest=api.settings(),list=[...(latest.presets??[])],at=list.findIndex(p=>p.name===presetName);
-        const preset={name:presetName,config:config()};
+        const preset={name:presetName,config:{...config(),look:'',references:[]}}; /* 지금 고른 그림체 · 참조 이미지는 이 그림의 것이 아니므로 넣지 않음 (50차) */
         if(at>=0)list[at]=preset;else list.push(preset);
         api.saveSettings({...latest,presets:list});
         dialog.close();

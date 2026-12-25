@@ -18,8 +18,8 @@ export function restoreHidden(ids){const c=context(),back=new Set(ids);c.extensi
 async function removeFromCurrentChat(ids){
     const set=new Set(ids),ctx=context();let removed=0,dirty=false;
     for(const message of ctx.chat){
-        const views=message.extra?.[host.KEY]?.views;if(!views)continue;let changed=false;
-        for(const view of Object.values(views))for(const slot of view.slots??[]){
+        const views=message.extra?.[host.KEY]?.views;let changed=false; /* 지금 스와이프에 기록이 없어도 아래 다른 스와이프는 봅니다(50차) */
+        for(const view of Object.values(views??{}))for(const slot of view.slots??[]){
             const before=slot.versions?.length??0;if(!before)continue;
             const selectedId=slot.versions[slot.selected]?.id;
             slot.versions=slot.versions.filter(version=>!set.has(version.id));

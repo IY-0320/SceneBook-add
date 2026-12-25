@@ -176,7 +176,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     }
     fill();
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');
-    left.append(button('인물 배치 · 설정',async()=>{const value=read(),want=plusFormat?.changed()?plusFormat.read():'';if(want&&plusConvert)value.scene=await plusConvert(value.scene,value.edits,want);/* [add] 고른 그림 형식으로 바꾼 뒤 엶 */dialog.close();return onDetail(value.scene,value.edits,want);},false,'fa-sliders'));
+    left.append(button('인물 배치 · 설정',async()=>{const value=read(),want=plusFormat?.changed()?plusFormat.read():'';if(want&&plusConvert){const made=await plusConvert(value.scene,value.edits,want);value.scene=made.scenes[0];Object.assign(value.edits,made.config);}/* [add] 고른 그림 형식으로 바꾼 뒤 엶 */dialog.close();return onDetail(value.scene,value.edits,want);},false,'fa-sliders'));
     right.append(button('다시 그리기',async()=>{const value=read();await onGenerate(value.scene,{...value.edits,size,keepSeed:seedChoice.read()==='same',saveDefault:!keep.wrap.hidden&&keep.read(),plusFormat:plusFormat?.changed()?plusFormat.read():undefined,/* [add] 그림 형식 (바꿨을 때만) */pin:{preset:presetPick.pinned(),look:styleBox.hidden?startLook:look.read(),startLook}});/* [add] 씬북+ 고른 그림체 고정 */dialog.close();},true,'fa-rotate-right'));
     footer.append(left,right);dialog.append(footer);return dialog;
 }
