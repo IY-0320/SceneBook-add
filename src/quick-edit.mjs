@@ -33,7 +33,7 @@ export function cameraChips(camera){
 // wrong and generate again into the same place. `config` is that picture's
 // own main prompt, exclusions and look; they are not the saved defaults.
 // `page` is the scene a comic page was drawn from, edited panel by panel.
-export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGenerate,onDetail,plusPresets=[],plusJob=null,plusFormatPick=null}){ /* [add] plusPresets · plusJob(그림 형식 칸) · plusFormatPick(예전 지시 불러오기) */
+export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGenerate,onDetail,plusConvert=null,plusPresets=[],plusJob=null,plusFormatPick=null}){ /* [add] plusPresets · plusJob(그림 형식 칸) · plusFormatPick(예전 지시 불러오기) */
     const {dialog,body}=modal('그림 고치기','고친 뒤 다시 그리면 새 그림이 같은 자리에 추가됩니다. 이전 그림은 버전으로 남습니다.');dialog.classList.add('ap2-quick-edit');
     let draft=structuredClone(page?.page?.panels?.length?page:scene),size='',cast=[],panelFields=[],wasFinal=false;
     const layout=el('div','ap2-edit-layout'),main=el('div','ap2-edit-main');
@@ -50,7 +50,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     const rewrite=button('AI로 고쳐 쓰기',async()=>{
         const request=ask.read().trim();if(!request)throw new Error('바꾸고 싶은 점을 먼저 적어 주세요.');
         status.textContent='AI가 장면을 고쳐 쓰는 중…';
-        try{draft={...await onRewrite(read().scene,request,plusFormat?.read()/* [add] 지금 고른 그림 형식 */)};fill();status.textContent='고쳐 썼습니다. 아래 내용을 확인하고 다시 그리기를 누르세요.';}
+        try{draft={...await onRewrite(read().scene,request,plusFormat?.read(),presetPick.extra().model/* [add] 지금 고른 그림 형식 · 프리셋 모델 */)};fill();status.textContent='고쳐 썼습니다. 아래 내용을 확인하고 다시 그리기를 누르세요.';}
         catch(e){status.textContent='고쳐 쓰지 못했습니다. 아래 내용을 직접 고칠 수 있습니다.';throw e;}
     },false,'fa-wand-magic-sparkles');rewrite.title='적은 내용대로 AI가 장면·구도·인물 프롬프트를 고쳐 씁니다. AI 요청이 한 번 발생합니다.';
     const assist=el('section','ap2-quick-assist'),askRow=el('div','ap2-quick-ask');askRow.append(ask.wrap,rewrite);assist.append(askRow,status);main.append(assist);
@@ -176,7 +176,7 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     }
     fill();
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');
-    left.append(button('인물 배치 · 설정',()=>{const value=read();dialog.close();return onDetail(value.scene,value.edits);},false,'fa-sliders'));
+    left.append(button('인물 배치 · 설정',async()=>{const value=read(),want=plusFormat?.changed()?plusFormat.read():'';if(want&&plusConvert)value.scene=await plusConvert(value.scene,value.edits,want);/* [add] 고른 그림 형식으로 바꾼 뒤 엶 */dialog.close();return onDetail(value.scene,value.edits,want);},false,'fa-sliders'));
     right.append(button('다시 그리기',async()=>{const value=read();await onGenerate(value.scene,{...value.edits,size,keepSeed:seedChoice.read()==='same',saveDefault:!keep.wrap.hidden&&keep.read(),plusFormat:plusFormat?.changed()?plusFormat.read():undefined,/* [add] 그림 형식 (바꿨을 때만) */pin:{preset:presetPick.pinned(),look:styleBox.hidden?startLook:look.read(),startLook}});/* [add] 씬북+ 고른 그림체 고정 */dialog.close();},true,'fa-rotate-right'));
     footer.append(left,right);dialog.append(footer);return dialog;
 }

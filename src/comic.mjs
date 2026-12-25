@@ -1,6 +1,7 @@
 import { MODELS } from '../plugin/core.mjs';
 import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
 import { plusKoRule, plusNoKo, plusKoLine } from './addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
+import { plusPageShape } from './addon/page-shape.mjs'; // [add] 씬북+ 다른 모양으로 쓴 칸도 읽기
 
 // Multi-panel pages: one NovelAI picture laid out as a manga or comic page.
 // Only V5 reads the sentences that describe a page and its panels well enough,
@@ -145,6 +146,7 @@ ${bubbles}`;
 // A page as the plan wrote it, in one shape: {grid, layout, local, panels:[{text, height, characters}]}.
 // Pages read here are new plans, whose people are placed inside their panel (local).
 export function readPage(raw,compile=character=>character){
+    raw=plusPageShape(raw); /* [add] 씬북+ */
     const panels=(Array.isArray(raw?.panels)?raw.panels:[]).map(panel=>typeof panel==='string'?{text:panel,characters:[]}:panel)
         .filter(panel=>panel&&typeof panel.text==='string'&&panel.text.trim())
         .slice(0,6).map(panel=>({text:panel.text.trim().slice(0,1500),...(STRIP[String(panel.height??'').toLowerCase()]?{height:String(panel.height).toLowerCase()}:{}),

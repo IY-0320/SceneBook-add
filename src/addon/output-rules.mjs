@@ -19,7 +19,7 @@ export function rulesEditor({kind,defaultText,field,button,el}){
     const custom=customRules(kind);
     const box=field('출력 규칙',custom||defaultText,{multiline:true,rows:14});
     const state=el('p','ap2-muted');state.setAttribute('role','status');
-    const sync=()=>{state.textContent=box.read().trim()===defaultText.trim()?'지금은 기본 규칙입니다. 장면 수·그림 위치·그림 형식 설정에 맞춰 자동으로 바뀝니다.':'직접 고친 규칙입니다. 적용하면 이 글이 그대로 전달되고, 장면 수·그림 위치·그림 형식을 바꿔도 자동으로 바뀌지 않습니다.';};
+    const sync=()=>{state.textContent=box.read().trim()===defaultText.trim()?'지금은 기본 규칙입니다. 장면 수·그림 위치·그림 형식 설정에 맞춰 자동으로 바뀝니다.':'직접 고친 규칙입니다. 적용하면 이 글이 그대로 전달되고, 장면 수·그림 위치·그림 형식을 바꿔도 자동으로 바뀌지 않습니다.'+(kind==='analysis'?' 만화·웹툰으로 그릴 때는 칸 쓰는 규칙만 뒤에 덧붙입니다.':'');};
     box.input.addEventListener('input',sync);sync();
     const reset=button('기본 규칙으로',()=>{box.input.value=defaultText;box.input.dispatchEvent(new Event('input'));},false,'fa-rotate-left');
     const wrap=el('div');wrap.append(box.wrap,state,reset);
