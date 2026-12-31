@@ -9,7 +9,7 @@ import { plusGotoPicture, plusMarkImported, plusGotoLabel } from './addon/goto-p
 // or after a couple of minutes. New pictures of this chat come from the chat itself.
 let serverJobs=null;
 const VIEWS=[['done','전체 삽화'],['fav','♥ 즐겨찾기'],['chat','이 채팅'],['hidden','숨긴 그림'],['failed','미완료']];
-export async function galleryPage(page,{api,open,isCurrent,forced}) {
+export async function galleryPage(page,{api,open,isCurrent,forced,previous:oldPage}/* [add] */) {
     const refresh=()=>open('gallery',true);
     const bar=el('div','ap2-gallery-toolbar'),search=el('input'),filter=el('select');
     search.type='search';search.placeholder='프롬프트 검색';search.setAttribute('aria-label','갤러리 검색');
@@ -40,10 +40,15 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
     const namesOf=job=>[...new Set([...(job.scene?.characters??[]),...(job.plainScene?.characters??[]),...(job.pageScene?.page?.panels??[]).flatMap(p=>p.characters??[])].map(c=>String(c?.name??'').trim()).filter(Boolean))];
     const tally=new Map();for(const job of jobs)if(job.status==='done')for(const name of namesOf(job))tally.set(name,(tally.get(name)??0)+1);
     const names=[...tally.entries()].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([name])=>name);
-    if(names.length>1){const chips=choiceChips('인물별로 보기',[['','모든 인물'],...names.map(name=>[name,name])],'',value=>{person=value;pageIndex=0;chosen.clear();render();});peopleRow.append(chips.wrap);peopleRow.hidden=false;}
+    // [add] 씬북+ 서버 응답을 기다리는 동안 바뀐 선택까지 같은 채팅에서만 이어받습니다.
+    const kept=oldPage?.plusGalleryState?.(scope);
+    if(kept){search.value=kept.query;filter.value=kept.filter;plusFormat.select.value=kept.format;person=kept.person;}
+    if(person&&!names.includes(person))names.push(person);
+    if(names.length>1||person){const chips=choiceChips('인물별로 보기',[['','모든 인물'],...names.map(name=>[name,name])],person,value=>{person=value;pageIndex=0;chosen.clear();render();});peopleRow.append(chips.wrap);peopleRow.hidden=false;}
     const favorites=()=>api.favorites?.()??new Set();
     const favorite=async(job,value)=>{await api.setFavorite([job.id],value);render();};
-    let pageIndex=0,selecting=false,matches=[];const size=24,chosen=new Set();
+    let pageIndex=kept?.pageIndex??0,selecting=false,matches=[];const size=24,chosen=new Set(); // [add]
+    page.plusGalleryState=key=>key===scope?{query:search.value,filter:filter.value,format:plusFormat.select.value,person,pageIndex,selecting,chosen}:null; // [add]
     const previous=iconButton('이전 페이지','fa-chevron-left',()=>{pageIndex--;render();}),next=iconButton('다음 페이지','fa-chevron-right',()=>{pageIndex++;render();}),pageNumber=el('span','ap2-muted');pager.append(previous,pageNumber,next);
     const ready=job=>job.status==='done'&&api.isImage(job.url);
     const hidden=()=>new Set([...(api.settings().galleryHidden??[]),...(api.deletedJobs?.()??[])]),removed=()=>new Set(api.removedFiles?.()??[]); // [add] 씬북+ 예전 숨김 기록도 함께, 파일까지 지운 그림은 빼고
@@ -67,7 +72,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
         const done=await api.hideEverywhere(items);chosen.clear();render();
         notice(`${done.hidden}장을 삭제했습니다.${done.removed?` 채팅에서 ${done.removed}장을 뺐습니다.`:''}`);return true;
     }
-    function setSelecting(value){selecting=value;chosen.clear();setFlag(selectButton,'aria-pressed',value);setText(selectButton.querySelector('span'),value?'고르기 끝':'고르기');render();}
+    function setSelecting(value,ids=[]){selecting=value;chosen.clear();for(const id of ids)chosen.add(id);/* [add] */setFlag(selectButton,'aria-pressed',value);setText(selectButton.querySelector('span'),value?'고르기 끝':'고르기');render();}
     function renderTray(){
         tray.hidden=!selecting;if(!selecting)return;
         setText(trayCount,chosen.size?`${chosen.size}장 고름`:'그림을 눌러 고르세요');
@@ -96,6 +101,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
             if(!plusFormat.matches(job))return false; // [add] 그림 형식
             return !query||[job.scene?.title,job.scene?.prompt,...(job.scene?.characters??[]).map(c=>c.name)].join(' ').toLocaleLowerCase().includes(query);
         });
+        if(chosen.size){const visible=new Set(matches.map(job=>job.id));for(const id of chosen)if(!visible.has(id))chosen.delete(id);} /* [add] */
         const pages=Math.max(1,Math.ceil(matches.length/size));pageIndex=Math.max(0,Math.min(pageIndex,pages-1));list.replaceChildren();
         count.textContent=`${matches.length}개 · ${plusFormat.label()?`${plusFormat.label()} · `:''/* [add] */}${view==='chat'?'현재 채팅':view==='hidden'?'갤러리에서 뺀 그림':view==='fav'?'즐겨찾기':`최근 서버 기록${recent.length>=100?' 100개':''} + 현재 채팅`}${person?` · ${person}`:''}${failure?' · 서버 기록을 불러오지 못했습니다':''}`;count.title=failure;
         if(!matches.length)list.append(el('p','ap2-empty',query?'검색 결과가 없습니다.':view==='hidden'?'갤러리에서 뺀 그림이 없습니다.':view==='fav'?'즐겨찾기한 그림이 없습니다. 그림의 하트를 눌러 모아 보세요.':'표시할 그림이 없습니다.'));
@@ -144,5 +150,6 @@ export async function galleryPage(page,{api,open,isCurrent,forced}) {
             {label:'완전히 삭제',icon:'fa-trash-can',danger:true,run:async()=>{if(await remove([item]))view.dialog.close();}},
         ]})});
     }
-    for(const control of [search,filter,plusFormat.select]/* [add] */)control.addEventListener('input',()=>{pageIndex=0;chosen.clear();render();});render();
+    for(const control of [search,filter,plusFormat.select]/* [add] */)control.addEventListener('input',()=>{pageIndex=0;chosen.clear();render();});
+    if(kept?.selecting)setSelecting(true,kept.chosen);else render(); // [add] 씬북+ 선택 중이던 그림
 }

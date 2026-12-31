@@ -59,7 +59,7 @@ import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, 
 import { bubbleEditor } from './src/lettering-ui.mjs';
 import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
 import { plusWatchRerender } from './src/addon/rerender-watch.mjs'; // [add] 씬북+ 답변 글이 새로 그려지면 그림 다시 넣기
-import { plusRelink, plusKeep, plusReturn } from './src/addon/relink.mjs'; // [add] 씬북+ 다른 채팅에 다녀와도 그림을 제자리에
+import { plusRelink, plusKeep, plusReturn, plusCheckAnalysis, plusDraftStamp, plusReturnDrafts } from './src/addon/relink.mjs'; // [add] 씬북+ 다른 채팅에 다녀와도 그림을 제자리에
 import { plusGenerate } from './src/addon/lost-answer.mjs'; // [add] 씬북+ 연결이 끊겨도 완성된 그림 찾기
 import { plusRememberRetouch, plusRetouchLetters } from './src/addon/retouch-letters.mjs'; // [add] 씬북+ 손본 그림에도 대사
 import { unfeminize, unfeminizeScene, cardSaysFeminine } from './src/gender.mjs';
@@ -311,6 +311,8 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
         }
         if(errors.length)notice(`분석 일부 제외: ${errors.join(' / ')}`,true);
         if(value.scenes.length&&!accepted.length)throw new Error('유효한 장면이 없습니다. 원문과 인물 설정을 확인하세요.');
+        // [add] 씬북+ 채팅에 돌아왔다면 같은 답변에 연결하고, 아직 밖이면 초안만 보관합니다.
+        if(target.plusManual&&!current(target)&&plusCheckAnalysis(target,{scope:scope(),chat:context().chat,KEY,viewState,accepted,persist,timeline,draftConfig,notice}))return accepted;
         if(!current(target))throw new Error('분석 중 답변이 변경되었습니다. 새 답변에서 다시 시작하세요.');
         if(!persist)return accepted;
         if(typeof persist==='function')accepted.splice(0,accepted.length,...persist([...accepted])); /* [add] 씬북+ 형식 확인을 통과한 장면만 저장 */
@@ -481,14 +483,17 @@ async function manualGenerate(target,mode,text='',size='',format=''){
     }else{
         // A format picked here applies to this reply only.
         if(format&&(pagesAllowed(target.config)||format==='single'))config=target.config=withCuts({...target.config,pageFormat:format});{const usual=settings();if(format&&(pagesAllowed(target.config)||format==='single')&&format!==(cutMode(usual)?'cuts':pageFormat(usual)))target.plusPicked=format;}/* [add] 씬북+ 여기서 고른 형식은 그 그림 자리의 재생성에도 (연필과 같게) */ /* [add] 씬북+ 고른 형식을 그릴 때까지 유지 (전에는 그리기 직전 설정값으로 돌아가 웹툰 컷 배치=답변 아래로 감) */
+        target.plusManual={before:plusDraftStamp(viewState(target,false))}; /* [add] 씬북+ 채팅 이동 중에도 수동 분석 결과 보존 */
         const plusWant=cutMode(target.config)?'cuts':pageFormat(target.config);scenes=plusWant!=='single'?await writeInFormat({target,config:target.config,want:plusWant,direction:text,analyze,notice,persist:!target.config.plusSelection}):/* [add] 씬북+ 만화 · 웹툰은 칸이 있는지 확인 */await analyze(target,[],text,'all',!target.config.plusSelection/* [add] 씬북+ 드래그 그리기는 저장된 장면을 덮지 않음 */);
+        if(target.plusManual.held)return; /* [add] 씬북+ 돌아올 때 초안만 저장 */
         if(!scenes.length)throw new Error('AI가 이 답변에서 그릴 장면을 찾지 못했습니다. 요청 사항을 적거나 직접 쓰기로 만들어 보세요.');
     }
     if(target.config.plusSelection)({scenes,config}=selectionPlace(scenes,target,config,target.snapshot.blocks)); /* [add] 씬북+ 고른 부분이 끝나는 문단 뒤 */
     // A shape chosen here wins over the plan's own and over the automatic choice.
     if(size){scenes=scenes.map(({size:planned,...scene})=>scene);config={...config,...sizeFor(config,size)};}
     target.config=config;
-    await enqueue(target,scenes);
+    // [add] 씬북+ 수동 요청마다 새 자리. 저장된 초안은 바꾸지 않고 재시도에는 같은 이름을 씁니다.
+    await enqueue(target,scenes.map(scene=>({...scene,plusKey:'manual-'+crypto.randomUUID()})));
 }
 function openManual(index=lastIndex(),selection=null){
     const target=capture(index);
@@ -1158,6 +1163,7 @@ function initialize() {
         }
         wand.append(holder);
     }
+    document.addEventListener('scenebook-context-changed',()=>plusReturnDrafts({scope:scope(),chat:context().chat,KEY,viewState,saveMessage,notice})); /* [add] 씬북+ */
     for(const name of ['CHARACTER_MESSAGE_RENDERED','MESSAGE_EDITED','MESSAGE_UPDATED','MESSAGE_SWIPED','MESSAGE_DELETED','CHAT_CHANGED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>{if(name==='CHAT_CHANGED'){automatic.reset();receivedCount=0;clearInjection();{const lost=queue.items.filter(x=>x.state==='waiting').length;if(lost)notice(`채팅이 바뀌거나 다시 열려, 기다리던 그림 ${lost}장은 그리지 않았습니다. 답변의 수동 생성에서 다시 그릴 수 있습니다.`,true);}/* [add] 씬북+ 말없이 취소하지 않음 */queue.cancelWaiting();for(const x of queue.items)if(['running','failed'].includes(x.state)&&x.plusTarget?.scope===scope()&&(plusRelink(x.plusTarget,context().chat,KEY)||context().chat.includes(x.plusTarget.message)))x.message=x.plusTarget.message;/* [add] 씬북+ 돌아온 채팅에 그리는 중 자리 다시 보이기 */void plusReturn({scope:scope(),chat:context().chat,attach,notice,gone:[...deletedJobIds(),...removedFileIds()]}).catch(e=>notice(e.message,true));/* [add] 씬북+ 그사이 완성된 그림 붙이기 */setWorkflowStatus('');document.dispatchEvent(new Event('scenebook-context-changed'));}scheduleRender();});
     if(c.eventTypes.MORE_MESSAGES_LOADED)c.eventSource.on(c.eventTypes.MORE_MESSAGES_LOADED,scheduleRender); // [add] 씬북+ '더 보기'로 불러온 예전 답변에도 그림
     if(c.eventTypes.MESSAGE_SWIPE_DELETED)c.eventSource.on(c.eventTypes.MESSAGE_SWIPE_DELETED,e=>{if(plusSwipeDeleted(context().chat[e?.messageId],Number(e?.swipeId),KEY))scheduleRender();}); // [add] 씬북+ 스와이프를 지우면 그림 기록 번호도 당김

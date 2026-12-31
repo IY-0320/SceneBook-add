@@ -462,7 +462,7 @@ export function studio(api,{page:first='home',host=null}={}){
         const page=el('section','ap2-page'),events=new AbortController();building.set(id,page);
         page.id=`${instance}-page-${id}`;page.dataset.page=id;page.dataset.signature=signature(id);page.plusOwn=plusOwn(id);/* [add] 씬북+ */page.setAttribute('role','tabpanel');page.setAttribute('aria-labelledby',`${instance}-tab-${id}`);
         const listen=(names,handler)=>{for(const name of names)document.addEventListener(name,handler,{signal:events.signal});};
-        try{await BUILDERS[id](page,{api,open,state,listen,forced,close:()=>dialog?.close(),isCurrent:candidate=>building.get(id)===candidate||cached.get(id)===candidate});}
+        try{await BUILDERS[id](page,{api,open,state,listen,forced,previous:cached.get(id)/* [add] 갤러리 선택 유지 */,close:()=>dialog?.close(),isCurrent:candidate=>building.get(id)===candidate||cached.get(id)===candidate});}
         catch(e){page.dataset.failed='true';page.append(el('p','ap2-empty',e.message));}
         if(building.get(id)!==page){events.abort();return;}
         building.delete(id);pageEvents.get(id)?.abort();pageEvents.set(id,events);
