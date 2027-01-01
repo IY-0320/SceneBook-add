@@ -87,7 +87,7 @@ const FULL=plan([[[1],[2],[3]],[[4],[5],[6]],[[7],[8]]]);
  if(part==='away'){
   await p.evaluate(f=>{window.aiReply=async()=>{await w(1500);return f;};},FULL);await openIt();await btn('AI로 컷 나누기').click();await wait(400);
   const file=await p.evaluate(async()=>{const c=SillyTavern.getContext(),f=c.chatId;document.querySelectorAll('dialog[open]').forEach(d=>d.close());await c.executeSlashCommandsWithOptions('/newchat');await w(2500);return f;});ok('다른 채팅으로 감',await p.evaluate(f=>SillyTavern.getContext().chatId!==f,file));
-  await p.evaluate(async f=>{const c=SillyTavern.getContext();await c.openCharacterChat(f);await w(1500);},file);await openIt();ok('돌아오면 받은 콘티가 열림',await pages()===3&&await asks()===1,await p.evaluate(()=>window.toasts.slice(-3)));
+  await p.evaluate(async f=>{const c=SillyTavern.getContext();await c.openCharacterChat(f);await w(1500);window.seen=[...window.toasts];toastr.clear();await w(500);},file);await openIt();ok('돌아오면 받은 콘티가 열림',await pages()===3&&await asks()===1,await p.evaluate(()=>window.toasts.slice(-3)));
   // 콘티가 있어도 새로 부탁한 것을 받음
   {const id=(await view()).plan.id;await btn('구성 변경').click();await wait(300);await btn('AI로 컷 나누기').click();await wait(300);await btn('새로 만들기').click();await wait(400);await p.evaluate(async f=>{const c=SillyTavern.getContext();document.querySelectorAll('dialog[open]').forEach(d=>d.close());await c.executeSlashCommandsWithOptions('/newchat');await w(2500);await c.openCharacterChat(f);await w(1500);toastr.clear();},file);await openIt();ok('다시 부탁한 콘티도 받음',(await view()).plan.id!==id&&await asks()===2);}
   // 그리는 사이 다녀오기
