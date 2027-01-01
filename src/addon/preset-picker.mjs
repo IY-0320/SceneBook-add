@@ -16,7 +16,7 @@ function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return
 export function setPresetFavorite(name,on){const set=presetFavorites();if(on)set.add(name);else set.delete(name);writeFavorites(set);}
 // run(프리셋 저장)이 실패하면 ★ · 폴더 · 적용 중 기록을 되돌립니다. (전에는 이름이 거절돼도 기록만 새 이름으로 옮겨졌음 · 50차)
 export function keepPresetRecords(run){
-    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style',THUMB_KEY],before=keys.map(key=>structuredClone(store?.[key]));
+    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style',THUMB_KEY,RENAME_KEY],before=keys.map(key=>structuredClone(store?.[key]));
     try{return run();}
     catch(e){if(store){keys.forEach((key,i)=>{if(before[i]===undefined)delete store[key];else store[key]=before[i];});stContext().saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}throw e;}
 }
@@ -25,6 +25,33 @@ export function renamePresetFavorite(from,to){
     const set=presetFavorites();if(set.has(from)){set.delete(from);set.add(to);writeFavorites(set);}
     const map=presetFolders();if(map[from]){map[to]=map[from];delete map[from];writeFolders(map);}
     renamePresetThumb(from,to);
+    logRename(from,to);
+}
+// 이름을 바꾼 차례 [[전, 후]…](최근 100번). 이전 설정을 복구하거나 설정 파일을 가져와 이름이 되돌아갔을 때 기록을 따라 옮기는 데 씁니다.
+const RENAME_KEY='autopic2_preset_renames';
+const renameLog=()=>{const value=stContext()?.extensionSettings?.[RENAME_KEY];return Array.isArray(value)?value.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'):[];};
+function logRename(from,to){const c=stContext();if(!c?.extensionSettings||from===to)return;c.extensionSettings[RENAME_KEY]=[...renameLog(),[from,to]].slice(-100);c.saveSettingsDebounced?.();}
+// 프리셋 목록이 통째로 바뀐 뒤에 부릅니다(이전 설정 복구 · 설정 가져오기). before · after: 바뀌기 전과 뒤의 프리셋 목록.
+// 사라진 이름과 새로 나타난 이름이 같은 프리셋이면 ★ · 폴더 · 대표 그림 · 적용 중 기록을 새 이름으로 옮깁니다.
+//  1) 이름을 바꾼 기록을 따라가고(여러 번 바꿨어도), 2) 기록이 없으면 내용이 똑같은 것이 딱 하나씩일 때만 같은 프리셋으로 봅니다.
+export function followPresetNames(before,after){
+    const was=new Map((before??[]).map(p=>[p.name,p])),is=new Map((after??[]).map(p=>[p.name,p])),log=renameLog();
+    const gone=new Set([...was.keys()].filter(name=>!is.has(name))),moves=[];if(!gone.size)return 0;
+    const fresh=[...is.keys()].filter(name=>!was.has(name)),left=[];
+    for(const name of fresh){
+        let found='';
+        for(let i=log.length-1;i>=0&&!found;i--){if(log[i][0]!==name)continue;let at=log[i][1];for(let k=i+1;k<log.length&&!gone.has(at);k++)if(log[k][0]===at)at=log[k][1];if(gone.has(at))found=at;}
+        if(found){gone.delete(found);moves.push([found,name]);}else left.push(name);
+    }
+    const same=(a,b)=>JSON.stringify(was.get(a)?.config)===JSON.stringify(is.get(b)?.config);
+    for(const name of left){
+        const olds=[...gone].filter(x=>same(x,name));
+        if(olds.length!==1||left.filter(x=>same(olds[0],x)).length!==1)continue;
+        gone.delete(olds[0]);moves.push([olds[0],name]);
+    }
+    const store=stContext()?.extensionSettings,active=store?.autopic2_active_style;
+    for(const [from,to]of moves){renamePresetFavorite(from,to);if(active===from)store.autopic2_active_style=to;}
+    return moves.length;
 }
 export function dropPresetFavorites(names){
     dropPresetThumbs(names);

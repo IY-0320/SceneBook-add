@@ -1,4 +1,4 @@
-// 1.7 1단계 프리셋 대표 그림(썸네일). 인자: [png|cover|manage|many|sync|edge] <생성 정보가 든 PNG> <스크린샷 폴더>
+// 1.7 1단계 프리셋 대표 그림(썸네일). 인자: [png|cover|manage|many|sync|edge|history] <생성 정보가 든 PNG> <스크린샷 폴더>
 // 대표 그림 파일은 테스트용 실리에 진짜로 저장하고 지웁니다. AI와 그림 서버는 st-lib가 대신합니다(AI 요청 · 안라스 0).
 const {open}=require('./st-lib.cjs');
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
@@ -112,6 +112,30 @@ const T={
   await p.setViewportSize({width:400,height:850});await t.studio('home');await p.locator('dialog.ap2-studio').getByRole('button',{name:'이미지에서 설정 읽기'}).click();const im=t.dlg('이미지 읽기'),long='a'.repeat(99)+' tail-1234.png';
   await im.locator('input[type=file]').setInputFiles({name:long,mimeType:'image/png',buffer:fs.readFileSync(src)});await im.getByRole('button',{name:'프리셋 빠른 저장'}).click();await p.waitForTimeout(400);await t.dlg('프리셋 빠른 저장').getByRole('button',{name:'예',exact:true}).click();await p.waitForTimeout(1500);
   check('긴 파일 이름도 썸네일이 붙음',await p.evaluate(()=>[!!thumbs()['a'.repeat(99)],toasts.filter(x=>/^error/.test(x))]),[true,[]]);await t.close();},
+ // 이름을 바꾼 뒤 이전 설정 복구 · 설정 가져오기: ★ · 폴더 · 대표 그림 · 적용 중이 이름을 따라오는지
+ async history(){const t=await start(),{p}=t;const snap=()=>p.evaluate(()=>({이름:S().autopic2.presets.map(x=>x.name),별:S().autopic2_preset_favorites,폴더:S().autopic2_preset_folders,그림:Object.keys(thumbs()),적용:S().autopic2_active_style}));
+  const state=(a,on=a)=>({이름:[a,'만화','밤'],별:[a],폴더:{[a]:'좋아함','만화':'다른 것'},그림:['만화',a].sort(),적용:on});const norm=x=>({...x,그림:[...x.그림].sort()});
+  await p.evaluate(async()=>{presets(['수채','만화','밤']);S().scenebookSettingsHistory=[];await seed('수채','#a66');await seed('만화','#66a');S().autopic2_preset_favorites=['수채'];S().autopic2_preset_folders={'수채':'좋아함','만화':'다른 것'};S().autopic2_active_style='수채';S().autopic2_preset_renames=[];Object.assign(S().autopic2,{style:S().autopic2.presets[0].config.style,look:''});window.first=thumbs()['수채'].path;});
+  const rename=async name=>{const g=await t.studio('prompt');await g.getByRole('button',{name:'이름 바꾸기'}).click();await p.waitForTimeout(300);const d=p.locator('dialog').last();await d.locator('input').first().fill(name);await d.locator('button.ap2-primary').last().click();await p.waitForTimeout(600);};
+  const old=()=>p.evaluate(()=>{for(const e of S().scenebookSettingsHistory)e.time-=120000;}); // 1분 안의 변경은 한 칸으로 묶이므로 시간을 당김
+  const back=async n=>{await p.evaluate(()=>document.querySelectorAll('.toast').forEach(x=>x.remove()));const g=await t.studio('image');await g.locator('details.ap2-group',{has:p.locator('.ap2-plus-backup-top')}).evaluate(n=>{n.open=true;});await p.waitForTimeout(200);await g.locator('.ap2-plus-backup-top .ap2-menu-trigger').click();await p.waitForTimeout(200);await g.getByRole('button',{name:'이전 설정'}).last().click();await p.waitForTimeout(400);await t.dlg('이전 설정').getByRole('button',{name:'복구'}).nth(n).click();await p.waitForTimeout(700);};
+  await rename('맑은 수채');check('이름 바꾸기',norm(await snap()),state('맑은 수채'));await old();await rename('투명 수채');check('두 번 바꾸기',norm(await snap()),state('투명 수채'));await old();
+  await back(1);check('두 번 전으로 복구: 모두 따라옴',norm(await snap()),state('수채'));
+  await back(0);check('복구 전으로 다시: 모두 따라옴',norm(await snap()),state('투명 수채'));
+  check('사진 파일 그대로',await p.evaluate(async()=>{await w(6500);return[thumbs()['투명 수채'].path===first,await alive(first)];}),[true,200]);
+  // 이름 기록이 없던 때에 바꾼 것 · 겹치는 경우
+  const r=await p.evaluate(async()=>{const m=await import(X+'src/addon/preset-picker.mjs'),out={},P=(name,style)=>({name,config:{style}});const set=(fav,th)=>{S().autopic2_preset_renames=[];S().autopic2_preset_favorites=fav;S().autopic2_preset_folders={};S().autopic2_preset_thumbs=Object.fromEntries(th.map(n=>[n,{path:first,from:''}]));};
+   set(['B'],['B']);m.followPresetNames([P('B','x'),P('C','y')],[P('A','x'),P('C','y')]);out.same=[S().autopic2_preset_favorites,Object.keys(thumbs())];
+   set(['B'],['B']);m.followPresetNames([P('B','x')],[P('A','z')]);out.other=[S().autopic2_preset_favorites,Object.keys(thumbs())];
+   set(['B'],['B']);m.followPresetNames([P('B','x')],[P('A','x'),P('D','x')]);out.twins=Object.keys(thumbs());
+   set(['A'],['A']);m.followPresetNames([P('A','x')],[P('A','z'),P('N','x')]);out.stay=Object.keys(thumbs());
+   set(['B'],[]);S().autopic2_preset_renames=[['A','B']];m.followPresetNames([P('A','q'),P('B','x')],[P('A','x')]);out.both=S().autopic2_preset_favorites;
+   m.followPresetNames(undefined,undefined);S().autopic2_preset_renames='깨짐';m.renamePresetFavorite('x','y');out.log=S().autopic2_preset_renames;return out;});
+  check('기록이 없을 때와 겹칠 때',r,{same:[['A'],['A']],other:[['B'],['B']],twins:['B'],stay:['A'],both:['B'],log:[['x','y']]});
+  // 설정 파일 가져오기(지금 것 유지)
+  await p.evaluate(async()=>{const {presets:_,...b}=S().autopic2;S().autopic2.presets=[{name:'새 이름',config:{style:'k'}},{name:'만화',config:{style:'m'}}];S().autopic2_preset_renames=[['옛 이름','새 이름']];S().autopic2_preset_favorites=['새 이름'];S().autopic2_preset_folders={'새 이름':'F'};S().autopic2_preset_thumbs={'새 이름':{path:first,from:''}};window.file=JSON.stringify({schema:1,settings:{...b,presets:[{name:'옛 이름',config:{style:'old'}},{name:'만화',config:{style:'m'}}]}});});
+  await p.locator('dialog.ap2-studio .ap2-page[data-page="image"] input[type=file][accept=".json"]').setInputFiles({name:'a.json',mimeType:'application/json',buffer:Buffer.from(await p.evaluate(()=>file))});await p.waitForTimeout(900);const im=await snap();
+  check('가져오기도 따라옴',[im.이름,im.별,im.폴더,im.그림],[['옛 이름','만화'],['옛 이름'],{'옛 이름':'F'},['옛 이름']]);check('오류 알림 없음',await p.evaluate(()=>toasts.filter(x=>/^error/.test(x))),[]);await t.close();},
  async sync(){const t=await start(),{p}=t;await p.evaluate(async()=>{presets(['같이 보기']);await seed('같이 보기','#5a8');await SillyTavern.getContext().saveSettingsDebounced();});await p.waitForTimeout(3000);
   const ctx=await p.context().browser().newContext({viewport:{width:1280,height:900}}),q=await ctx.newPage();await q.route('**/api/plugins/autopic2/**',r=>r.fulfill({json:{version:'0.5.3',models:{},hasKey:true,jobs:[]}}));await q.goto(p.url());await q.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await q.waitForTimeout(1500);
   await q.evaluate(()=>SillyTavern.getContext().executeSlashCommandsWithOptions('/scenebook'));await q.waitForTimeout(700);await q.locator('dialog.ap2-studio .ap2-page[data-page="home"] .ap2-plus-chooser .ap2-icon-button').click();await q.waitForTimeout(300);await q.getByRole('radio',{name:'사진'}).click();await q.waitForTimeout(900);

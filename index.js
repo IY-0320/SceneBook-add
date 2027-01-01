@@ -29,6 +29,7 @@ import { el, button, field, chevron, notice, composer, inspect, modal, compareVe
 import { openViewer } from './src/addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
 import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
+import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
 import { plusThumbNote } from './src/addon/preset-thumbs.mjs'; // [add] 씬북+ 삭제 안내
 import { migrateAddonSettings } from './src/addon/migrate.mjs';
@@ -1130,7 +1131,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),hideEverywhere:jobs=>hideEverywhere(jobs),
     activeStyle:()=>activeStyleIndex(),setActiveStyle:name=>writeActiveStyle(name),clearActiveStyle:()=>writeActiveStyle(STYLE_NONE),applyStyle:index=>applyStylePreset(index),
     showPlans,chatImages:()=>context().chat.flatMap(message=>Object.values(message.extra?.[KEY]?.views??{}).flatMap(view=>(view.slots??[]).flatMap(slot=>slot.versions??[]))),
-    settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,...value}),{reason:'복구 전',force:true});context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},
+    settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,...value}),{reason:'복구 전',force:true});plusFollowNames(currentValue.presets,settings().presets);/* [add] 씬북+ ★ · 폴더 · 대표 그림도 따라옴 */context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},
     isImage:safeImagePath,review:reviewImage,queue:()=>queue.items,queuePaused:()=>queue.paused,usage:()=>sessionRequests,toggleQueue:()=>{limitPause=0;queue.toggle();},cancelQueue:()=>queue.cancelWaiting(),
     profiles:()=>context().extensionSettings.connectionManager?.profiles??[],
     responseLength:()=>{const c=context(),s=c.chatCompletionSettings;return c.mainApi==='openai'&&s?{chat:true,value:Number(s.openai_max_tokens)||0,context:Number(s.openai_max_context)||0}:{chat:false};},
@@ -1145,7 +1146,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
         if(Number(s.openai_max_tokens)!==value){s.openai_max_tokens=value;c.saveSettingsDebounced();}
         return value;
     },character:()=>context().characters?.[context().characterId],
-    importSettings:value=>{if(value.schema!==1||!value.settings)throw new Error('씬북 설정 파일이 아닙니다.');saveSettings({...value.settings,automatic:'off'});},
+    importSettings:value=>{if(value.schema!==1||!value.settings)throw new Error('씬북 설정 파일이 아닙니다.');const plusBefore=settings().presets;/* [add] */saveSettings({...value.settings,automatic:'off'});plusFollowNames(plusBefore,settings().presets);/* [add] 씬북+ ★ · 폴더 · 대표 그림도 따라옴 */},
     recover:async job=>{const target=capture();const copy=structuredClone(job);copy.scene.after=target.snapshot.blocks.at(-1).index;copy.scene.evidence='';await attach(target,copy);notice('마지막 답변 아래에 삽입했습니다.');},
 };
 function initialize() {
