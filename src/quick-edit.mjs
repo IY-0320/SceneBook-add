@@ -6,6 +6,7 @@ import { PAGE_FORMATS, PAGE_GRIDS, STRIP_HEIGHTS, gridFor } from './comic.mjs';
 import { el, button, field, modal, segmented, notice as addonNotice } from './ui.mjs'; // [add] notice
 import { POSES, defaultLead, swapTags, posePlaces } from './romance.mjs';
 import { quickPresetPicker } from './addon/style-presets.mjs'; // [add] 씬북+ 그림체 프리셋
+import { plusAccountLine } from './addon/account-usage.mjs'; // [add] 씬북+ 잔액
 import { formatField, formOf } from './addon/regen-format.mjs'; // [add] 씬북+ 그림 형식 칸
 
 // Under a camera field: a viewpoint no camera can take, in one sentence, with its fix below.
@@ -178,5 +179,5 @@ export function quickEdit({scene,page=null,config,seed,imageUrl,onRewrite,onGene
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');
     left.append(button('인물 배치 · 설정',async()=>{const value=read(),want=plusFormat?.changed()?plusFormat.read():'';if(want&&plusConvert){status.textContent='AI가 새 형식으로 쓰는 중…';let made;try{made=await plusConvert(value.scene,value.edits,want);}finally{status.textContent='';}if(!dialog.open){addonNotice('창을 닫아 장면 편집을 열지 않았습니다. 연필에서 같은 형식으로 다시 열면 AI 요청 없이 이어집니다.');return;}value.scene=made.scenes[0];Object.assign(value.edits,made.config);}/* [add] 고른 그림 형식으로 바꾼 뒤 엶 */dialog.close();return onDetail(value.scene,value.edits,want);},false,'fa-sliders'));
     right.append(button('다시 그리기',async()=>{const value=read();await onGenerate(value.scene,{...value.edits,size,keepSeed:seedChoice.read()==='same',saveDefault:!keep.wrap.hidden&&keep.read(),plusFormat:plusFormat?.changed()?plusFormat.read():undefined,/* [add] 그림 형식 (바꿨을 때만) */pin:{preset:presetPick.pinned(),look:styleBox.hidden?startLook:look.read(),startLook}});/* [add] 씬북+ 고른 그림체 고정 */dialog.close();},true,'fa-rotate-right'));
-    footer.append(left,right);dialog.append(footer);return dialog;
+    footer.append(left,right);dialog.append(footer);plusAccountLine(footer,{model:()=>presetPick.extra().model??config.model});/* [add] 씬북+ 잔액 */return dialog;
 }

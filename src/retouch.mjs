@@ -1,4 +1,5 @@
 import { el, button, field, modal, segmented, slider } from './ui.mjs';
+import { plusAccountLine } from './addon/account-usage.mjs'; // [add] 씬북+ 잔액
 
 // Retouching a picture, after Marinara Engine's image editor. Paint over a part with the
 // brush and only that part is drawn again (inpainting); paint nothing and the whole picture
@@ -19,7 +20,7 @@ export function maskPng(canvas){
     }
     return painted?out.toDataURL('image/png').split(',')[1]:'';
 }
-export function retouchEditor({imageUrl,width,height,prompt,seed,onSubmit}){
+export function retouchEditor({imageUrl,width,height,prompt,seed,onSubmit,plusModel=null/* [add] 씬북+ 잔액 */}){
     const {dialog,body}=modal('그림 손보기','붓으로 칠한 곳만 다시 그립니다. 칠하지 않으면 그림 전체를 다듬습니다. 결과는 같은 자리에 새 버전으로 붙고 원본은 남습니다.');dialog.classList.add('ap2-retouch');
     // The picture with the mask over it, both at the picture's own pixel size.
     const stage=el('div','ap2-retouch-stage'),image=el('img'),mask=el('canvas','ap2-retouch-mask'),cursor=el('div','ap2-retouch-cursor');
@@ -76,6 +77,6 @@ export function retouchEditor({imageUrl,width,height,prompt,seed,onSubmit}){
         const data=maskPng(mask),edit={mode:data?'infill':'img2img',strength:Math.min(data?1:0.99,strength.read()),...(data?{mask:data}:{noise:noise.read()})};
         await onSubmit({edit,prompt:text.read().trim(),keepSeed:keepSeed.read()});dialog.close();
     },true,'fa-paintbrush'));
-    footer.append(el('div','ap2-actions'),right);dialog.append(footer);
+    footer.append(el('div','ap2-actions'),right);dialog.append(footer);plusAccountLine(footer,plusModel?{model:()=>plusModel}:{});/* [add] 씬북+ 잔액 */
     return dialog;
 }

@@ -1,6 +1,7 @@
 import { ORIENTATIONS } from './framing.mjs';
 import { PAGE_FORMATS } from './comic.mjs';
 import { el, button, field, modal, segmented } from './ui.mjs';
+import { plusAccountLine } from './addon/account-usage.mjs'; // [add] 씬북+ 잔액
 
 const MODES={
     plan:['저장된 장면','이 답변에 저장된 삽화 지시(초안)로 바로 그립니다. AI 요청은 없습니다.'],
@@ -30,7 +31,7 @@ export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null,headi
     text.input.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();generate.click();}});
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');
     if(onEdit)/* [add] 씬북+ 고른 부분 그리기는 장면 편집 없음 */left.append(button('장면 편집',()=>{dialog.close();return onEdit();},false,'fa-sliders'));right.append(generate);
-    footer.append(left,right);dialog.append(footer);
+    footer.append(left,right);dialog.append(footer);plusAccountLine(footer);/* [add] 씬북+ 잔액 */
     if(mode==='plan')generate.focus();else text.input.focus();
     return dialog;
 }

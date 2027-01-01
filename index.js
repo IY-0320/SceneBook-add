@@ -61,6 +61,7 @@ import { retouchEditor } from './src/retouch.mjs';
 import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
 import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
+import { plusAnlasSpent, plusWatchKey } from './src/addon/account-usage.mjs'; // [add] 씬북+ 안라스 · V5 잔여량
 import { plusWatchRerender } from './src/addon/rerender-watch.mjs'; // [add] 씬북+ 답변 글이 새로 그려지면 그림 다시 넣기
 import { plusRelink, plusKeep, plusReturn, plusCheckAnalysis, plusDraftStamp, plusReturnDrafts } from './src/addon/relink.mjs'; // [add] 씬북+ 다른 채팅에 다녀와도 그림을 제자리에
 import { plusGenerate } from './src/addon/lost-answer.mjs'; // [add] 씬북+ 연결이 끊겨도 완성된 그림 찾기
@@ -434,7 +435,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             // Several pictures of one reply report once, when the last is in.
             if(inserted&&position===checked.length-1)notify(checked.length>1?`삽화 ${checked.length}장 생성 완료`:`삽화 생성 완료${label?` · ${label}`:''}`,{kind:'success'});
             }catch(e){if(e.plusLostId){plusLost=e.plusLostId;const own=queue.items.find(x=>x.arrival===arrival);if(own)own.plusLost=plusLost;}/* [add] 씬북+ */if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
-            finally{progress?.close();}
+            finally{progress?.close();plusAnlasSpent();/* [add] 씬북+ 잔액 다시 읽기 */}
         },sceneHint(scene),{automatic:!!target.automaticCandidate,referenceIds:(frozen.references??[]).map(ref=>ref.id),
             // What the chat shows while it waits: the reply, the place and the canvas.
             plusTarget:target/* [add] 씬북+ */,message:target.message,view:target.key,slotId,photo:photo?.id??'',width:frozen.width,height:frozen.height,cut:!!scenes[position].cut,arrival,...wait,
@@ -698,7 +699,7 @@ async function openRetouch(index,slot,job){
     if(!serverAtLeast(health.version,0,5,3))throw new Error(`그림 손보기에는 씬북 서버 플러그인 0.5.3 이상이 필요합니다(지금 ${health.version}). 서버 플러그인을 교체하고 SillyTavern을 재시작하세요.`);
     // The prompt exactly as it was sent; a picture from before 0.6.2 has it put together again.
     const base=job.scene?.finalPrompt?job.scene:compileScene(job.scene??{prompt:''},job.config),message=context().chat[index];
-    retouchEditor({imageUrl:job.url,width:job.config.width,height:job.config.height,prompt:base.prompt,seed:job.seed,onSubmit:async({edit,prompt,keepSeed})=>{
+    retouchEditor({imageUrl:job.url,width:job.config.width,height:job.config.height,prompt:base.prompt,seed:job.seed,plusModel:job.config.model/* [add] 씬북+ 잔액 */,onSubmit:async({edit,prompt,keepSeed})=>{
         if(!prompt)throw new Error('프롬프트를 적어 주세요.');
         const target=capture(context().chat.indexOf(message));
         if(!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');
@@ -1150,7 +1151,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     recover:async job=>{const target=capture();const copy=structuredClone(job);copy.scene.after=target.snapshot.blocks.at(-1).index;copy.scene.evidence='';await attach(target,copy);notice('마지막 답변 아래에 삽입했습니다.');},
 };
 function initialize() {
-    connectAddon({KEY,drawing:()=>plusSaving()||queue.running||!!analysisLocks.size||queue.items.some(x=>x.state==='waiting'),persistChat,settings,saveSettings,scheduleRender,notice,safeImagePath});initChatHelpers(); // [add] 씬북+
+    connectAddon({KEY,drawing:()=>plusSaving()||queue.running||!!analysisLocks.size||queue.items.some(x=>x.state==='waiting'),persistChat,settings,saveSettings,scheduleRender,notice,safeImagePath,account:()=>request('account'),queueBusy:()=>queue.running||!queue.paused&&queue.items.some(x=>x.state==='waiting')});initChatHelpers(); // [add] 씬북+
     {const c=context();if(c.eventTypes.CHAT_CHANGED)c.eventSource.on(c.eventTypes.CHAT_CHANGED,()=>rememberFormats(api.chatImages()));} // [add] 채팅을 열 때 그림 형식 기록
     const c=context();const moved=migrateAddonSettings(c.extensionSettings); /* [add] */if(initializeSettings(c.extensionSettings)||moved)c.saveSettingsDebounced();
     const container=document.getElementById('extensions_settings2')??document.getElementById('extensions_settings');
@@ -1172,6 +1173,7 @@ function initialize() {
     if(c.eventTypes.MORE_MESSAGES_LOADED)c.eventSource.on(c.eventTypes.MORE_MESSAGES_LOADED,scheduleRender); // [add] 씬북+ '더 보기'로 불러온 예전 답변에도 그림
     if(c.eventTypes.MESSAGE_SWIPE_DELETED)c.eventSource.on(c.eventTypes.MESSAGE_SWIPE_DELETED,e=>{if(plusSwipeDeleted(context().chat[e?.messageId],Number(e?.swipeId),KEY))scheduleRender();}); // [add] 씬북+ 스와이프를 지우면 그림 기록 번호도 당김
     initSelectionDraw((index,selection)=>{try{openManual(index,selection);}catch(e){notice(e.message,true);}}); // [add] 씬북+ 드래그한 부분 그리기
+    plusWatchKey(c); // [add] 씬북+ NovelAI 키가 바뀌면 이전 잔액을 버림
     plusWatchRerender(scheduleRender); // [add] 씬북+ 번역 버튼 등으로 답변 글이 새로 그려지면 그림 다시 넣기
     // The chat's response length lives in SillyTavern's own settings: show its advice anew when they change.
     for(const name of ['MAIN_API_CHANGED','OAI_PRESET_CHANGED_AFTER','CHATCOMPLETION_SOURCE_CHANGED','CONNECTION_PROFILE_LOADED','SETTINGS_UPDATED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>document.dispatchEvent(new Event('scenebook-workflow-status')));

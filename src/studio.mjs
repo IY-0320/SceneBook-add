@@ -24,6 +24,7 @@ import { presetDetailFold } from './addon/preset-picker.mjs'; // [add] 씬북+ �
 import { plusSelectionDrawToggle } from './addon/selection-draw.mjs'; // [add] 씬북+ 드래그 버튼 끄기
 import { plusSaveMetadataToggle } from './addon/save-metadata.mjs'; // [add] 씬북+ 저장 메타데이터
 import { deletePresetsButton } from './addon/import-preset.mjs'; // [add] 씬북+ 프리셋 여러 개 삭제
+import { plusAccountBar, openAccount } from './addon/account-usage.mjs'; // [add] 씬북+ 안라스 · V5 잔여량
 import { presetDriftBar } from './addon/preset-drift.mjs'; // [add] 씬북+ 적용 중이던 프리셋과 달라지면 묻고 반영
 import { el, button, iconButton, actionMenu, modal, field, addField, readFields, segmented, choiceChips, section, foldout, saveBar, confirmAction, downloadJson, notice, syncTone, fitText, setText, setFlag } from './ui.mjs';
 
@@ -132,6 +133,7 @@ function homePage(page,{api,open,close,listen}){
         setText(banner,old?`준비됐습니다 · 서버 ${version} · V5 참조를 쓰려면 서버 플러그인을 0.5.0으로 교체하세요.`:`준비됐습니다 · 서버 ${version}`);
     }
     banner.hidden=true;
+    page.append(plusAccountBar()); /* [add] 씬북+ 안라스 · V5 잔여량 */
     const auto=section(page,'자동 삽화'),flow=workflowControls(api),limits=el('div','ap2-grid'),fields={},c=api.settings();
     auto.querySelector('.ap2-section-head').replaceWith(flow.toggle.wrap);
     addField(limits,fields,'every','답변 간격',c.every,{type:'number',min:1,max:20,step:1});
@@ -403,9 +405,8 @@ function displayPage(page,{api}){
     saveBar(page,()=>api.saveSettings({...api.settings(),...readFields(fields)}));
 }
 function queuePage(page,{api,open}){
-    const usage=async()=>{const account=await api.account(),{dialog:d,body}=modal('계정 사용량');d.classList.add('ap2-compact');body.append(el('p','',`구독 ${account.active?'활성':'비활성'} · 등급 ${account.tier??'확인 불가'}`));body.append(el('p','',`잔여 Anlas ${account.trainingStepsLeft?Number(account.trainingStepsLeft.fixedTrainingStepsLeft??0)+Number(account.trainingStepsLeft.purchasedTrainingSteps??0):'확인 불가'}`));};
     const waiting=api.queue().filter(item=>item.state==='waiting').length,cancel=button('대기 취소',()=>{api.cancelQueue();return open('queue');},false,'fa-ban');cancel.disabled=!waiting;
-    const actions=el('div','ap2-actions');actions.append(button(api.queuePaused()?'재개':'일시정지',()=>{api.toggleQueue();return open('queue');},false,api.queuePaused()?'fa-play':'fa-pause'),cancel,actionMenu([{label:'지시 기록',icon:'fa-file-lines',run:()=>api.showPlans()},{label:'계정 사용량',icon:'fa-coins',run:usage},{label:'새로고침',icon:'fa-rotate-right',run:()=>open('queue')}]));page.append(actions);
+    const actions=el('div','ap2-actions');actions.append(button(api.queuePaused()?'재개':'일시정지',()=>{api.toggleQueue();return open('queue');},false,api.queuePaused()?'fa-play':'fa-pause'),cancel,actionMenu([{label:'지시 기록',icon:'fa-file-lines',run:()=>api.showPlans()},{label:'계정 사용량',icon:'fa-coins',run:openAccount/* [add] 씬북+ */},{label:'새로고침',icon:'fa-rotate-right',run:()=>open('queue')}]));page.append(actions);
     const drafts=api.pendingDrafts().length;if(drafts)actions.prepend(button(`초안 ${drafts}개 생성`,async()=>{if(!await confirmAction('초안 일괄 생성',`그림이 없는 답변 ${drafts}개의 초안을 모두 생성 대기열에 넣을까요?`,'생성'))return;notice(`${await api.generateDrafts()}개 장면을 대기열에 넣었습니다.`);return open('queue');},true,'fa-images'));
     page.append(el('p','ap2-muted',`이번 접속 이미지 요청 ${api.usage()}회${api.queuePaused()?' · 일시정지됨':''}`));
     if(!api.queue().length)page.append(el('p','ap2-empty','진행 중인 작업이 없습니다. 그림을 만들면 여기에 진행 상황이 표시됩니다.'));

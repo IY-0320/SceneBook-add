@@ -630,3 +630,26 @@ dialog.ap2-dialog.ap2-plus-news { inset: 0 !important; margin: auto !important; 
 .ap2-plus-news li:last-child { padding-bottom: 0; }
 .ap2-plus-news li b { display: block; margin-bottom: 3px; font-size: .94em; font-weight: 600; }
 .ap2-plus-news li span { color: var(--ap2-muted); font-size: .9em; line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+
+/* [add] 씬북+ 안라스 · V5 잔여량 */
+.ap2-plus-account { display: flex; align-items: stretch; gap: 6px; min-width: 0; margin: 0 0 12px; }
+.ap2-plus-account > button { box-sizing: border-box; margin: 0; border: 0; border-radius: 12px; background: var(--ap2-1); color: var(--ap2-fg); cursor: pointer; }
+.ap2-plus-account-open { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; padding: 8px 12px; font: inherit; font-size: .9em; font-weight: 600; line-height: 1.4; }
+.ap2-plus-account-text { min-width: 0; font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; }
+.ap2-plus-account > .ap2-plus-account-again { flex: none; width: 44px; height: auto; min-height: 44px; }
+.ap2-plus-account[data-state="error"] .ap2-plus-account-text { color: var(--ap2-muted); }
+.ap2-plus-account[data-state="loading"] .ap2-plus-account-again i { animation: ap2-plus-turn 1s linear infinite; }
+@keyframes ap2-plus-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ap2-plus-account[data-state="loading"] .ap2-plus-account-again i { animation: none; opacity: .5; } }
+.ap2-plus-account-line { flex-shrink: 0; margin: 0; padding: 6px 18px 0; }
+.ap2-plus-account-line > button, .ap2-plus-account > .ap2-plus-account-again { background: none; }
+.ap2-plus-account-line > .ap2-plus-account-open { justify-content: flex-start; padding-inline: 4px; color: var(--ap2-muted); font-size: .84em; font-weight: 500; }
+.ap2-plus-account:not(.ap2-plus-account-line) > .ap2-plus-account-again { background: var(--ap2-1); }
+.ap2-plus-usage-box h3 { margin: 0; font-size: .94em; font-weight: 600; }
+.ap2-plus-usage-big { margin: 4px 0 8px; font-size: 1.7em; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ap2-plus-usage-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--ap2-line); font-size: .92em; }
+.ap2-plus-usage-row strong { font-variant-numeric: tabular-nums; text-align: end; }
+.ap2-plus-usage-meter { height: 8px; margin: 0 0 10px; overflow: hidden; border-radius: 4px; background: var(--ap2-line); }
+.ap2-plus-usage-meter span { display: block; height: 100%; border-radius: inherit; background: var(--ap2-fg); }
+.ap2-plus-usage-footer > p { margin: 0; }
+@media (max-width: 600px) { .ap2-plus-account-line { padding-inline: 16px; } }

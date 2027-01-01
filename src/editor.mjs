@@ -1,5 +1,6 @@
 import { MODELS, buildPayload, normalizeScene, usableReferences } from '../plugin/core.mjs';
 import { activePreset } from './presets.mjs';
+import { plusAccountLine } from './addon/account-usage.mjs'; // [add] 씬북+ 잔액
 import { presetInfo } from './addon/style-presets.mjs'; // [add]
 import { PAGE_FORMATS, PAGE_GRIDS, STRIP_HEIGHTS, gridFor, compilePage } from './comic.mjs';
 import { compileScene } from './prompt-order.mjs';
@@ -29,7 +30,7 @@ export function composer({context,scenes,config,onAnalyze,onGenerate,onDraft,pre
     const nav=el('div','ap2-editor-tabs'),content=el('div','ap2-editor-content'),status=el('p','ap2-muted');status.setAttribute('role','status');nav.setAttribute('aria-label','장면 편집 항목');
     for(const [key,label]of [['scene','장면 · 프롬프트'],['cast','인물 · 배치'],['final','최종 확인']]){const b=button(label,()=>{tab=key;renderContent();});b.classList.remove('menu_button','menu_button_icon');b.dataset.tab=key;nav.append(b);}
     dialog.querySelector('.ap2-header-title').append(status);body.append(nav,content);
-    const footer=el('footer','ap2-footer ap2-editor-footer'),secondary=el('div','ap2-actions'),primary=el('div','ap2-actions');footer.append(secondary,primary);dialog.append(footer);
+    const footer=el('footer','ap2-footer ap2-editor-footer'),secondary=el('div','ap2-actions'),primary=el('div','ap2-actions');footer.append(secondary,primary);dialog.append(footer);plusAccountLine(footer,{model:()=>config.model,pictures:()=>drafts.length});/* [add] 씬북+ 잔액 */
     const undoButton=iconButton('되돌리기','fa-rotate-left',()=>{const last=undo.pop();if(!last)return;drafts=last.drafts;Object.assign(config,last.config);selected=last.selected;person=last.person;dirty=true;render();});
     const input=el('input');input.type='file';input.accept='.json,application/json';input.hidden=true;
     secondary.append(undoButton,actionMenu([
