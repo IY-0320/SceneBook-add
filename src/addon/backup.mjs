@@ -36,6 +36,7 @@ const clean=source=>Object.fromEntries(Object.entries(CLEAN).map(([key,check])=>
 const filled=value=>Array.isArray(value)?value.length>0:plain(value)?Object.values(value).some(filled):typeof value==='string'?!!value.trim():false;
 
 export const addonBackup=()=>clean(store()??{});
+export const cleanAddon=value=>clean(value); // 나눠 백업하기(split-backup.mjs)에서도 같은 확인
 // 가져오기 전에: 지금 자료와 다르면 어떻게 할지 묻습니다. 넣을 자료({}=그대로 둠)를, 취소하면 null을 돌려줍니다.
 export async function askAddonRestore(file){
     if(!plain(file?.addon))return{};

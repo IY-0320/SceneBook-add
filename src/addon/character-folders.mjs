@@ -27,7 +27,8 @@ const closed=new Set(); // 접어 둔 폴더(탭을 다시 그려도 유지)
 const state={selecting:false,picked:new Set()};
 const folderOf=item=>cleanFolder(item?.folder);
 // 같은 폴더끼리 붙게: 폴더는 처음 나온 순서, 폴더 없는 인물은 맨 아래. 폴더 안 순서는 그대로.
-export function groupByFolder(items){
+export function groupByFolder(items,fresh=null){
+    const top=fresh?.size?items.filter(x=>fresh.has(x.id)&&!folderOf(x)):[];if(top.length)return[...top,...groupByFolder(items.filter(x=>!top.includes(x)))]; /* 방금 추가한 인물은 맨 위(66차) */
     const names=[...new Set(items.map(folderOf).filter(Boolean))];
     return[...names.flatMap(name=>items.filter(x=>folderOf(x)===name)),...items.filter(x=>!folderOf(x))];
 }
@@ -38,7 +39,7 @@ const sameOrder=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
  * get(): 지금 인물 목록(drafts), set(next,undo=true): 목록 바꾸고 다시 그리기(바로 저장)
  * api · scope(지금 고치는 범위) · choices([[범위,이름]]) · contextKey
  */
-export function characterTools(page,list,{get,set,api,scope,choices,contextKey,toolbar}){
+export function characterTools(page,list,{get,set,api,scope,choices,contextKey,toolbar,fresh=null}){
     addStyle();
     // 고르는 중인지 · 고른 인물은 탭이 다시 그려져도(다른 범위에 저장한 뒤 등) 이어 갑니다.
     const picked=state.picked;let busy=false;
@@ -135,7 +136,7 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
         if(busy||document.body.classList.contains('ap2-plus-dragging'))return; /* 끄는 중에는 카드 순서와 목록이 잠시 달라서 놓은 뒤에. 탭을 새로 그릴 때는 화면에 붙기 전에 부르므로, 붙어 있는지는 따지지 않습니다 */
         const items=get(),cards=[...list.children].filter(n=>n.matches('details.ap2-character'));
         if(cards.length!==items.length){drawBar();return;}
-        const grouped=groupByFolder(items);
+        const grouped=groupByFolder(items,fresh);
         if(!sameOrder(grouped,items)){set(grouped,false);return;} /* 폴더끼리 붙여 다시 그림 */
         busy=true;
         try{
@@ -143,11 +144,12 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
             for(const id of [...picked])if(!items.some(x=>x.id===id))picked.delete(id);
             page.classList.toggle('ap2-plus-cselect',state.selecting);
             const any=items.some(x=>folderOf(x));
+            const onTop=item=>!!fresh?.has(item.id)&&!folderOf(item);
             let last=null;
             items.forEach((item,i)=>{
                 const card=cards[i],folder=folderOf(item),summary=card.querySelector(':scope>summary');
                 card.dataset.plusId=item.id;card.classList.toggle('ap2-plus-in-folder',!!folder);
-                if(any&&folder!==last){
+                if(any&&folder!==last&&!onTop(item)){
                     if(folder){
                         const members=items.filter(x=>folderOf(x)===folder),on=members.filter(x=>picked.has(x.id)).length;
                         card.before(folderHeader({name:folder,count:members.length,open:!closed.has(folder),
@@ -159,7 +161,7 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
                                 {label:'폴더 풀기 (인물은 그대로)',icon:'fa-folder-minus',run:()=>{closed.delete(folder);set(get().map(x=>folderOf(x)===folder?{...x,folder:''}:x));}},
                                 {label:'폴더째 삭제',icon:'fa-trash-can',danger:true,run:()=>remove(get().filter(x=>folderOf(x)===folder),`“${folder}” 폴더의 인물`)},
                             ]}));
-                    }else card.before(el('p','ap2-plus-cgroup',`폴더 없음 · ${items.filter(x=>!folderOf(x)).length}`));
+                    }else card.before(el('p','ap2-plus-cgroup',`폴더 없음 · ${items.filter(x=>!folderOf(x)&&!onTop(x)).length}`));
                     last=folder;
                 }
                 card.hidden=!!folder&&closed.has(folder);
