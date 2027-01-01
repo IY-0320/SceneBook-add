@@ -136,7 +136,8 @@ if(!process.argv.includes('--ja')){
  {const r=start();let s=go(r,'서연은 잠옷으로 갈아입었다.');is('AI가 옷을 빠뜨려도 본문대로',s,'pajamas');const due=s.plusLink.worn.서연.due;ok('못 쓴 일을 작게 저장',due?.list?.length===1&&JSON.stringify(due).length<400,due);ok('AI에게는 안 보냄',!/"due"|갈아입/.test(r.rule()),r.rule().slice(0,300));s=go(r,'서연은 웃었다.',{outfit:'blue dress'});is('이야기와 어긋난 옷은 안 받음',s,'pajamas');s=go(r,'서연은 누웠다.',pj);is('다음 그림에서 자세한 옷을 받음',s,'pink pajamas');ok('쓰고 나면 비움',!s.plusLink.worn.서연.due);is('그 뒤로는 그대로',go(r,'서연은 웃었다.',{outfit:'green pajamas'}),'pink pajamas');}
  {const r=start();go(r,'서연은 잠옷으로 갈아입었다.');is('지난 답변의 근거 문장',go(r,'서연은 누웠다.',{...pj,change:[line]}),'pink pajamas');}
  {const r=start(O,'white shirt');r.reply('서연은 방에 들어가 분홍색 잠옷으로 갈아입었다. 민준은 거실에서 기다렸다.',P('same','1boy, living room',[['민준',{action:'boy'}]]));is('그 그림에 없던 사람도',go(r,'서연이 거실로 나왔다.',pj),'pink pajamas');}
- {const r=start();is('옷을 벗음: 겉옷은 벗음',go(r,'서연은 옷을 벗고 욕조에 들어갔다.'),'white blouse, plaid skirt');is('다음 그림에서 알몸',go(r,'서연은 물에 몸을 담갔다.',{outfit:'nude'}),'nude');}
+ {const r=start();is('옷을 벗음: 겉옷은 벗음',go(r,'서연은 옷을 벗고 침대에 누웠다.'),'white blouse, plaid skirt');}
+ {const r=start();is('옷을 벗고 욕조에: 입던 옷이 안 남음',go(r,'서연은 옷을 벗고 욕조에 들어갔다.'),'bath towel');is('다음 그림에서 알몸',go(r,'서연은 물에 몸을 담갔다.',{outfit:'nude'}),'nude');}
  {const r=start();go(r,'서연은 회색 가디건을 걸쳤다.');is('빠뜨린 입음',go(r,'서연은 창밖을 보았다.',{outfit:O+', gray cardigan'}),O+', gray cardigan');}
  {const r=start('');go(r,'서연은 옷을 갈아입었다.');is('등록된 옷에서 갈아입음',go(r,'서연은 웃었다.',{outfit:'blue dress'}),'blue dress');}
  {const r=room();let s=go(r,'서연은 잠옷으로 갈아입었다.',pj);ok('첫 그림에 쓴 일은 안 남김',!s.plusLink.worn.서연.due,s.plusLink.worn);is('첫 그림 뒤에도 근거 없는 옷은 안 받음',go(r,'서연은 웃었다.',{outfit:'green pajamas'}),'pink pajamas');}

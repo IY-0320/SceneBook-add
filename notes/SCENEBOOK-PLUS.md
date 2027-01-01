@@ -22,6 +22,7 @@
   - **연필 형식**(`format-memory.mjs`)　다시 그릴 때만 설정의 형식을 바꿈. 취소 · 태그만 고침 · 그냥 재생성 · AI 실패는 안 바꿈. 설정의 형식이 연필에서 온 것이면(`plusByPencil`) 다른 그림의 재생성은 저마다 제 형식 그대로. 설정 화면에서 고르면 전처럼 설정을 따름. V5가 아닌 모델이면 늘 삽화.
   - **검사**　`unit-link.mjs` 424개(모든 답변에서 '맞춘 옷 = 새 기준에서 새로 읽은 옷'인지 비교하는 것 포함). `st-link-base.cjs [manual|episode|comic|ui|swipe] <폴더> [pc]`, `st-format-keep.cjs [pick|cancel|other] <폴더> [pc]` 휴대폰 · PC 16가지 통과. 수정 전 코드에서는 수동 · 저장된 장면 · 답변 전체 · 컷 · 웹툰 · 만화가 모두 예전 옷을 보냈고, 형식 바꾸기 5가지가 모두 다음 답변에 안 이어졌음. 전체 회귀 검사는 진행 중(끝나면 결과를 적음).
   - **재검토에서 나와 함께 고친 것**　만화를 [재분석]하면 뒤 칸에서 갈아입은 옷이 첫 칸에 오던 것(전부터 있던 문제), 고정 시드에서 똑같은 장을 못 가려내 안라스가 더 나갈 수 있던 것(이번 작업 중에 생김), V5가 아닌 모델로 바꾼 뒤 예전 만화를 재생성하면 오류가 나던 것(이번 작업 중에 생김), 앞 문단을 지운 글에서 옷을 너무 일찍 벗던 것.
+  - **씻는 장면**(`bath.mjs`, 사용자 신고: 외출하고 돌아와 씻는데 옷을 입고 있음)　본문에 '옷을 벗었다'가 없고 '샤워를 하고 있었다'만 있으면, AI가 씻을 때 차림을 적어도 근거 없는 새 옷으로 보고 외출복을 지키던 것이 원인. 그 사람이 씻는 중이면 씻을 때 차림(수건 · 수영복 · 맨몸)을 받고, 씻고 나왔으면 AI가 적은 새 옷을 받음. AI가 옷을 그대로 두면 `bath towel`로 적음. 손 씻기 · 설거지 · 계획 · 어제 일 · 대사 · 다른 사람이 씻는 것은 해당 없음. 한 · 일 · 영. `unit-bath.mjs`, `st-bath.cjs [ja|ko] <폴더> [pc]`.
   - **한계**　`raw` 기록이 생기기 전에 `dev`에서 저장한 장면은 맞추기가 덜 정확함(다시 분석하면 됨). 그림 설정의 모델이 V5가 아니면 만화 형식은 다음 답변으로 안 이어짐. 한 장면에 같은 이름이 둘이면 옷을 안 바꿈.
 
 - **65차 후속 · 일본어 복장과 시간, 월드인포 오류 수정** (기준 `53ecf45`, 버전 1.6.3 유지, `dev`만)
@@ -168,7 +169,7 @@
   - `st-audit64.cjs [outfit|pencil|span|board] <폴더> [pc]` 64차: 고친 옷 잇기(계산 · 실제 연필 창), 칸을 지운 콘티의 문단 세기(계산 · 실제 콘티 창).
   - `st-episode.cjs [plan|make|missing|edit|away|fix|race] <폴더>` 60차 답변 전체 그리기(콘티 · 생성과 실패 · 빠진 문단 · 고치기 · 다른 채팅).
   - `st-scene-link.cjs [auto|manual|ui|fix] <폴더>` 59차 이어 그리기(여러 답변 · 수동 · 기준 바꾸기).
-  - `unit-outfit · unit-place · unit-link · unit-talk · unit-pages · unit-rebase · unit-bubbles.mjs` 65차 계산 시험(브라우저 없이 몇 초). 옷 · 대사 낱말을 고치면 먼저 돌릴 것.
+  - `unit-outfit · unit-place · unit-link · unit-talk · unit-pages · unit-rebase · unit-bath · unit-bubbles.mjs` 65차 계산 시험(브라우저 없이 몇 초). 옷 · 대사 낱말을 고치면 먼저 돌릴 것.
   - `st-continuity.cjs [story|manual|episode|off] <폴더> [pc]` · `st-talk-panels.cjs [auto|separate|episode] <폴더> [pc]` · `st-audit65.cjs [bubbles-on|bubbles-off|old|setting] <폴더> [pc]` 65차 실리 시험.
   - `st-scene-count.cjs [ui|auto|manual|batch] <폴더>` 58차 그릴 장수(고르기 · 자동 · 수동 · 일부 실패).
   - `st-world-people.cjs [read|pick|open|editor] <폴더>` 57차 월드인포(양식 읽기 · 골라 저장 · 채팅 열 때 · 편집 창). 만든 캐릭터와 월드인포는 끝나면 지움.
@@ -376,6 +377,7 @@
 | `episode.mjs` · `episode-ui.mjs` | 답변 전체를 웹툰 · 만화로: AI 지시, 콘티 검사와 고치기, 장 순서 / 카드 · 구성 창 · 미리보기 |
 | `scene-link.mjs` · `scene-link-ui.mjs` | 같은 장면 자동 이어 그리기: 앞 장면 찾기, AI 지시, 옷 이어 입히기, 기준 바꾸기 |
 | `link-rebase.mjs` | 저장된 장면 · 콘티의 옷을 직접 정한 기준에 맞춘 사본 만들기(AI 요청 없음) |
+| `bath.mjs` | 씻는 중 · 씻고 나온 장면의 옷(이어 그리기) |
 | `format-memory.mjs` | 연필에서 바꿔 그린 형식을 다음 답변에도, 예전 그림은 원래 형식으로 |
 | `scene-state.mjs` | 이어 그리기 본체: 같은 사람 찾기, 본문 읽기, 장면마다 옷 · 배경 정하기 (65차) |
 | `outfit-proof.mjs` | 본문에서 실제로 바뀐 옷만 읽기, AI가 적은 근거 확인 (65차) |
