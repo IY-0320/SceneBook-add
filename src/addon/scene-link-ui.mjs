@@ -2,7 +2,7 @@
 import { el, button, field, modal, notice, setText, setFlag } from '../ui.mjs';
 import { host } from './host.mjs';
 import { sourceKey } from '../../plugin/core.mjs';
-import { LINK_KEY, linkOn, linkBase, stateOf } from './scene-link.mjs';
+import { LINK_KEY, linkOn, linkBase, slotState, nextSpot } from './scene-link.mjs';
 
 const CSS=`
 .ap2-plus-link{display:flex;flex-direction:column;gap:10px;margin:14px 0 2px;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}
@@ -36,20 +36,20 @@ function pictures(before,limit=12){
     const {KEY}=host,list=[],chat=ctx().chat;
     for(let i=Math.min(before,chat.length)-1;i>=0&&list.length<limit;i--){
         const m=chat[i],view=m?.extra?.[KEY]?.views?.[sourceKey(String(m.mes??''),m.swipe_id??0)];
-        for(const slot of [...(view?.slots??[])].reverse())if(!slot.deleted&&!slot.hidden&&slot.versions?.length&&list.length<limit)list.push({job:slot.versions[slot.selected]??slot.versions.at(-1),view});
+        for(const slot of [...(view?.slots??[])].reverse())if(!slot.deleted&&!slot.hidden&&slot.versions?.length&&list.length<limit)list.push({job:slot.versions[slot.selected]??slot.versions.at(-1),view,slot});
     }
     return list;
 }
 // 그림 → 장면 상태. AI가 적은 장면 이름이 답변 기록에 있으면 그것을 씁니다.
 function pictureState(job){
-    const scene=job.pageScene??job.plainScene??job.scene,view=pictures(Infinity,500).find(x=>x.job.id===job.id)?.view,planned=view?.draft?.find(s=>s.plusLink&&s.prompt===scene?.prompt);
-    const state=stateOf(planned??scene,library())??{label:'',place:'',worn:{},people:(scene?.characters??[]).map(c=>c.name).filter(Boolean)};
+    const scene=job.pageScene??job.plainScene??job.scene,{view,slot}=pictures(Infinity,500).find(x=>x.job.id===job.id)??{},planned=view?.draft?.find(s=>s.plusLink&&s.prompt===scene?.prompt);
+    const state=slotState(slot,job,library(),planned)??{label:'',place:'',worn:{},people:(scene?.characters??[]).map(c=>c.name).filter(Boolean)};
     return{...state,url:job.url,jobId:job.id};
 }
 const image=(url,cls='')=>{const node=el('img',cls);node.alt='';node.loading='lazy';if(url&&host.safeImagePath(url))node.src=url;return node;};
 
 // 기준 고치기. job을 주면 그 그림의 값으로 시작합니다.
-export function openLinkEdit({before=ctx().chat.length,job=null}={}){
+export function openLinkEdit({before=nextSpot(ctx().chat),job=null}={}){
     css();const scope=host.api.contextKey(),now=linkBase(ctx().chat,before,library()),same=()=>{if(host.api.contextKey()!==scope)throw new Error('채팅이 바뀌었습니다. 다시 열어 주세요.');};
     if(!owner(before))throw new Error('이어 그릴 앞 답변이 없습니다.');
     let state=job?pictureState(job):now&&!now.off?structuredClone(now):{label:'',place:'',worn:{},people:[]};
@@ -99,7 +99,7 @@ function statusRow(before){
 // 시작 탭 → 자동 삽화 안
 export function plusLinkCard(listen){
     css();const box=el('div','ap2-plus-link'),f=field('같은 장면 자동 이어 그리기',linkOn(),{type:'checkbox',help:'같은 장면이면 다음 답변의 그림도 배경과 옷을 이어 그립니다. 다른 장소나 다음 날로 넘어가면 자동으로 끝납니다. 수동 생성에도 적용되고, AI 요청은 늘지 않습니다.'});
-    const {row,paint}=statusRow(()=>ctx().chat?.length??0),refresh=()=>{const on=linkOn(),has=!!ctx().getCurrentChatId?.();if(f.input.checked!==on)f.input.checked=on;if(row.hidden!==(!on||!has))row.hidden=!on||!has;if(on&&has)paint();};
+    const {row,paint}=statusRow(()=>nextSpot(ctx().chat??[])),refresh=()=>{const on=linkOn(),has=!!ctx().getCurrentChatId?.();if(f.input.checked!==on)f.input.checked=on;if(row.hidden!==(!on||!has))row.hidden=!on||!has;if(on&&has)paint();};
     f.input.addEventListener('change',()=>{const c=ctx();c.extensionSettings[LINK_KEY]=f.input.checked;c.saveSettingsDebounced();changed();refresh();});
     box.append(f.wrap,row);listen(['scenebook-workflow-status','scenebook-context-changed'],()=>{if(box.isConnected)refresh();});refresh();
     return{box,refresh};

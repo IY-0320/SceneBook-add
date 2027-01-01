@@ -2,6 +2,9 @@
 // config.plusEpisode={count, from, to}: count 0 = AI 자동(최대 6장), from~to = 이번에 나눌 원문 문단.
 // (injection · prompts에서도 불러 쓰므로 화면 쪽은 import하지 않습니다.)
 import { plusPageShape } from './page-shape.mjs';
+import { plusNearest } from './paragraphs.mjs';
+import { settingOf } from './scene-link.mjs';
+import { sourceKey } from '../../plugin/core.mjs';
 
 export const EPISODE_MAX=6,PANELS_MIN=2,PANELS_MAX=4;
 const s=n=>n===1?'':'s',clean=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim():'';
@@ -68,11 +71,16 @@ export function runs(list){const out=[];for(const n of list)if(out.length&&n===o
 export const episodeScene=(page,span)=>({...page,plusSpan:span});
 const spans=page=>{const list=page.plusSpan?.panels??[];return page.page.panels.map((_,i)=>list[i]??{blocks:[],quote:'',sure:false,beat:''});};
 function set(page,panels,list){page.page.panels=panels;page.plusSpan={panels:list};delete page.page.grid;page.page.layout='';}
+// 다른 배경의 장으로 옮긴 칸은 원래 배경을 칸 글에 적어 둡니다(되돌아오면 뺌).
+function carry(panel,from,to){
+    const home=settingOf(to.prompt),was=settingOf(from.prompt);if(home.toLowerCase()===was.toLowerCase())return panel;
+    const text=String(panel.text??'');return{...panel,text:(home&&text.startsWith(`${home}, `)?text.slice(home.length+2):was?`${was}, ${text}`:text).slice(0,1500)};
+}
 // 첫 칸을 앞 장으로(-1), 마지막 칸을 뒤 장으로(+1)
 export const canMove=(plan,at,delta)=>{const to=plan.pages[at+delta];return!!to&&plan.pages[at].page.panels.length>PANELS_MIN&&to.page.panels.length<PANELS_MAX;};
 export function movePanel(plan,at,delta){
     if(!canMove(plan,at,delta))return false;const a=plan.pages[at],b=plan.pages[at+delta],la=spans(a),lb=spans(b),pa=[...a.page.panels],pb=[...b.page.panels];
-    if(delta<0){pb.push(pa.shift());lb.push(la.shift());}else{pb.unshift(pa.pop());lb.unshift(la.pop());}
+    if(delta<0){pb.push(carry(pa.shift(),a,b));lb.push(la.shift());}else{pb.unshift(carry(pa.pop(),a,b));lb.unshift(la.pop());}
     set(a,pa,la);set(b,pb,lb);return true;
 }
 export function dropPanel(page,i){if(page.page.panels.length<=1)return false;const list=spans(page),panels=[...page.page.panels];panels.splice(i,1);list.splice(i,1);set(page,panels,list);return true;}
@@ -85,10 +93,16 @@ export function splitPage(plan,at){
 export const canJoin=(plan,at)=>at>0&&plan.pages[at].page.panels.length+plan.pages[at-1].page.panels.length<=PANELS_MAX;
 export function joinPage(plan,at){
     if(!canJoin(plan,at))return false;const a=plan.pages[at-1],b=plan.pages[at];
-    set(a,[...a.page.panels,...b.page.panels],[...spans(a),...spans(b)]);plan.pages.splice(at,1);return true;
+    plan.used=usedNos(plan);a.negative=[...new Set([...tagList(a.negative),...tagList(b.negative)])].join(', ');
+    set(a,[...a.page.panels,...b.page.panels.map(panel=>carry(panel,b,a))],[...spans(a),...spans(b)]);plan.pages.splice(at,1);return true;
 }
-// 장 번호: 그린 그림과 짝을 잃지 않게 바꾸지 않고, 사이에 넣을 때는 두 번호의 가운데를 씁니다.
-export function newNo(plan,after){const a=plan.pages[after]?.plusEp?.no??0,b=plan.pages[after+1]?.plusEp?.no;return b===undefined?Math.floor(a)+1:(a+b)/2;}
+// 장 번호: 그린 그림과 짝을 잃지 않게 바꾸지 않고, 사이에 넣을 때는 두 번호의 가운데를 씁니다. 한 번 쓴 번호는 다시 쓰지 않습니다.
+const usedNos=plan=>[...new Set([...(plan.used??[]),...plan.pages.map(page=>page.plusEp?.no).filter(Number.isFinite)])];
+export function newNo(plan,after){
+    const used=usedNos(plan),b=plan.pages[after+1]?.plusEp?.no;let no=b===undefined?Math.floor(Math.max(0,...used))+1:((plan.pages[after]?.plusEp?.no??0)+b)/2;
+    while(used.includes(no))no=(no+b)/2;
+    plan.used=[...used,no];return no;
+}
 export function insertPages(plan,pages){
     for(const page of pages){
         const from=spanOf(page)?.[0]??Infinity;let at=plan.pages.findLastIndex(x=>(spanOf(x)?.[0]??0)<=from);
@@ -105,14 +119,31 @@ export function tagChange(before,after){const a=tagList(before),b=tagList(after)
 export const hasTags=(text,change)=>{const have=new Set(tagList(text).map(x=>x.toLowerCase()));return change.gone.every(x=>have.has(x.toLowerCase()));};
 export function swapTags(text,change){const gone=new Set(change.gone.map(x=>x.toLowerCase()));let put=false;return tagList(text).flatMap(x=>{if(!gone.has(x.toLowerCase()))return[x];if(put)return[];put=true;return change.come;}).join(', ');}
 
+// 답변을 고쳐 문단 번호가 밀렸을 때 콘티의 번호도 옮깁니다. 지워진 문단은 뺍니다.
+export function moveEpisode(plan,before,after){
+    if(!plan?.pages?.length)return;
+    const to=new Map(before.map(b=>[b.index,plusNearest(after,{index:b.index,quote:b.content},before)?.index??(before.length===after.length?b.index:null)]));
+    for(const b of before)if(to.get(b.index)===null){const n=to.get(b.index-1)??(b.index===before[0].index?after[0]?.index-1:null);if(Number.isInteger(n)&&after.some(x=>x.index===n+1)&&![...to.values()].includes(n+1))to.set(b.index,n+1);}
+    for(const page of plan.pages)for(const panel of page.plusSpan?.panels??[]){
+        panel.blocks=[...new Set((panel.blocks??[]).map(n=>to.get(n)).filter(Number.isInteger))].sort((a,b)=>a-b);
+        if(panel.range){const range=panel.range.map(n=>to.get(n));if(range.every(Number.isInteger)&&range[1]>=range[0])panel.range=range;else delete panel.range;}
+    }
+    if(before.map(b=>b.content).join('\n\n')!==after.map(b=>b.content).join('\n\n'))plan.textChanged=true;
+}
+
 // ---- 그림 자리와 순서 ----
+// 장의 그릴 내용. 그린 뒤 콘티를 고쳤는지 알아봅니다.
+export const pageSig=(plan,page)=>sourceKey(JSON.stringify([plan.format,!!plan.bubbles,page.prompt??'',page.negative??'',page.page.grid??'',page.page.panels.map(p=>[p.text,p.height??'',(p.characters??[]).map(c=>[c.prompt,c.negative??'',c.x,c.y])])]));
+export function changedSince(plan,page,slot){const at=slot.versions.slice(0,(slot.selected??0)+1).findLast(v=>v.episode?.sig);return!!at&&at.episode.sig!==pageSig(plan,page);}
 export const slotOfPage=(view,plan,page)=>(view?.slots??[]).find(x=>x.episode?.id===plan.id&&x.episode.no===page.plusEp?.no&&!x.deleted&&x.versions?.length)??null;
 // 새 그림 칸에 붙는 표시. 답변 아래 세로 웹툰은 이음매 없이 이어 보입니다.
-export const episodeSlot=(job,placement)=>job.episode?{episode:{...job.episode,...(job.pageScene?.pageFormat==='webtoon'&&placement==='end'?{strip:true}:{})},placement,...(job.pageScene?.pageFormat?{plusFormat:job.pageScene.pageFormat}:{})/* 재생성해도 만화 · 웹툰 그대로 */}:{};
+export const episodeSlot=(job,placement)=>job.episode?{episode:{id:job.episode.id,no:job.episode.no,...(job.pageScene?.pageFormat==='webtoon'&&placement==='end'?{strip:true}:{})},placement,...(job.pageScene?.pageFormat?{plusFormat:job.pageScene.pageFormat}:{})/* 재생성해도 만화 · 웹툰 그대로 */}:{};
 // 늦게 완성된 장도 같은 편 안에서는 번호 순서로
 export function orderEpisode(slots,slot){
-    if(!slot.episode)return;const same=x=>x.episode?.id===slot.episode.id,places=slots.map((x,i)=>same(x)?i:-1).filter(i=>i>=0),sorted=places.map(i=>slots[i]).sort((a,b)=>a.episode.no-b.episode.no);
-    places.forEach((at,i)=>{slots[at]=sorted[i];});
+    if(!slot.episode)return;const at=slots.indexOf(slot);if(at<0)return;
+    const same=x=>x!==slot&&x.episode?.id===slot.episode.id;if(!slots.some(same))return;
+    slots.splice(at,1);const next=slots.findIndex(x=>same(x)&&x.episode.no>slot.episode.no);
+    slots.splice(next<0?slots.findLastIndex(same)+1:next,0,slot); /* 다른 그림의 자리는 그대로 */
 }
 export function markFigure(figure,episode,anchor){if(episode){figure.dataset.ep=episode.id;figure.dataset.epNo=String(episode.no);figure.dataset.epAt=String(anchor?.index??0);}return figure;}
 // 그리는 중 · 실패한 장도 화면에서 제 순서에

@@ -1,5 +1,6 @@
 import { sourceKey } from '../plugin/core.mjs';
 import { illustrationBlocks, scenePosition } from './context.mjs';
+import { moveEpisode } from './addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { plusNearest, plusOldAnchor } from './addon/paragraphs.mjs'; // [add] 씬북+
 // Illustrations are stored against the exact reply text. When the user edits
 // the reply, carry that swipe's illustrations over to the edited text.
@@ -19,6 +20,7 @@ export function adoptEditedView(data,message,placement='end'){
         const block=anchor.quote?plusNearest(blocks,anchor,plusBefore)/* [add] 씬북+ 같은 글의 문단이 여럿이면 가까운 것 */??blocks.find(b=>b.index===anchor.index):null;
         slot.anchor=block?{index:block.index,quote:block.content}:{index:0,quote:''};
     }
+    if(previous!==source)moveEpisode(view.plusEpisode,plusBefore,blocks); // [add] 씬북+ 콘티의 문단 번호도
     if(Array.isArray(view.draft))view.draft=view.draft.map(scene=>scenePosition(scene,{blocks},placement));
     // The stored plan was already handled for this reply; an edit must not replay it.
     if(view.automatic?.source===previous)view.automatic.source=source;

@@ -21,22 +21,57 @@ const nameOf=(library,ch)=>entryOf(library,ch)?.name??clean(ch?.name);
 
 // ---- 앞 장면 찾기 ----
 const castOf=scene=>[...(scene?.characters??[]),...(scene?.page?.panels??[]).flatMap(panel=>panel.characters??[])];
+// 사람이 그림이나 콘티에서 옷을 고쳤으면 고친 옷. 안 고쳤으면 null. said: AI가 쓴 그대로의 인물 프롬프트
+const tagsOf=text=>clean(text).split(',').map(x=>x.trim()).filter(Boolean),bare=tag=>tag.toLowerCase().replace(/^-?\d*\.?\d+::|::$|[{}[\]]/g,'').trim();
+function editedOutfit(ch,said){
+    if(said!==undefined&&said===ch.prompt)return null;
+    const now=tagsOf(ch.prompt),has=new Set(now.map(bare)),outfit=tagsOf(ch.plusLook?.outfit),left=outfit.filter(tag=>has.has(bare(tag)));
+    if(!outfit.length||left.length===outfit.length)return null;
+    const before=new Set(tagsOf(said).map(bare));return[...left,...(said===undefined?[]:now.filter(tag=>!before.has(bare(tag))))].join(', ');
+}
 // 장면 하나 → 장면 상태 {label, place, worn:{이름:{outfit, profileId}}, people:[이름]}
 export function stateOf(scene,library=[]){
     if(!scene||scene.finalPrompt)return null;
     const place=settingOf(scene.prompt),cast=castOf(scene),worn={};
-    if(scene.plusLink)Object.assign(worn,structuredClone(scene.plusLink.worn??{}));
-    else for(const ch of cast){const name=nameOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entryOf(library,ch)?.outfit))worn[name]={outfit};}
+    const last=new Map(cast.map(ch=>[nameOf(library,ch),ch]));
+    if(scene.plusLink){
+        Object.assign(worn,structuredClone(scene.plusLink.worn??{}));
+        for(const [name,ch] of last){const said=scene.plusLink.said?.[name],fixed=name&&said!==undefined?editedOutfit(ch,said):null;if(fixed)worn[name]={outfit:fixed};else if(fixed==='')delete worn[name];}
+    }
+    else for(const ch of cast.map(c=>({...c,plusLook:{...c.plusLook,outfit:editedOutfit(c)??c.plusLook?.outfit}}))){const name=nameOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entryOf(library,ch)?.outfit))worn[name]={outfit};}
     if(!place&&!Object.keys(worn).length)return null;
-    return{label:clean(scene.plusLink?.label)||place.split(', ').slice(0,2).join(', ').slice(0,40)||'앞 장면',place,worn,people:[...new Set([...cast.map(ch=>nameOf(library,ch)),...Object.keys(worn)].filter(Boolean))]};
+    // 사람이 배경을 아예 다른 곳으로 고쳤으면 예전 장면 이름을 쓰지 않습니다.
+    const was=scene.plusLink?.place===undefined?null:new Set(tagsOf(scene.plusLink.place).map(bare)),moved=!!was?.size&&!!place&&!tagsOf(place).some(tag=>was.has(bare(tag)));
+    return{label:!moved&&clean(scene.plusLink?.label)||place.split(', ').slice(0,2).join(', ').slice(0,40)||'앞 장면',place,worn,people:[...new Set([...cast.map(ch=>nameOf(library,ch)),...Object.keys(worn)].filter(Boolean))]};
+}
+// 그림 하나 → 장면 상태. 고쳐서 다시 그린 그림은 고친 내용을 따르고, 장면 이름 · 옷은 처음 그릴 때의 기록에서 이어받습니다.
+export function slotState(slot,job,library=[],planned=null){
+    const scene=job?.pageScene??job?.plainScene??job?.scene;if(!scene)return null;
+    const at=slot?.versions?.indexOf(job)??-1,link=job.plusLink??slot?.versions?.slice(0,at+1).findLast(v=>v.plusLink)?.plusLink??planned?.plusLink;
+    return stateOf({...scene,...(link?{plusLink:link}:{})},library);
 }
 const lastJob=view=>(view?.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length).at(-1);
 function stateIn(message,library,until=Infinity){
     const own=message.extra?.[KEY];if(!own)return null;
     if(own.plusBase&&until===Infinity)return own.plusBase.off?{off:true}:{...structuredClone(own.plusBase.state),pinned:true};
     const view=own.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)];if(!view)return null;
-    const slot=lastJob(view),job=slot?.versions[slot.selected],page=slot?.episode&&view.plusEpisode?.id===slot.episode.id?view.plusEpisode.pages.find(x=>x.plusEp?.no===slot.episode.no):null,draft=(view.draft??[]).filter(scene=>scene.after<until&&!scene.finalPrompt);
-    const state=stateOf(draft.at(-1),library)??(until===Infinity&&job?stateOf(page??job.pageScene??job.plainScene??job.scene,library):null);
+    const slots=(view.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length),whole=until===Infinity,shown=s=>s?.versions[s.selected]??s?.versions.at(-1);
+    let slot=null,state=null;
+    // 답변 전체 그리기를 했으면 그 편의 마지막 장이 이 답변의 끝 장면
+    const episode=whole&&slots.findLast(s=>s.episode)?.episode.id;
+    if(episode){
+        const plan=view.plusEpisode?.id===episode?view.plusEpisode:null,page=plan?.pages.at(-1);
+        slot=page?slots.find(s=>s.episode?.id===episode&&s.episode.no===page.plusEp?.no)??null:slots.filter(s=>s.episode?.id===episode).at(-1);
+        state=(slot&&slotState(slot,shown(slot),library,page))??stateOf(page,library);slot??=slots.findLast(s=>s.episode?.id===episode);
+    }
+    // 마지막 장면 지시. 그 지시로 그린 그림이 있으면 그림을 봅니다(사람이 고쳐 그렸을 수 있음).
+    if(!state){
+        const scene=(view.draft??[]).filter(x=>x.after<until&&!x.finalPrompt).at(-1),id=scene?.plusLink?.id;
+        slot=id?slots.findLast(s=>s.versions.some(v=>v.plusLink?.id===id))??null:null;
+        state=(slot&&slotState(slot,shown(slot),library,scene))??stateOf(scene,library);
+    }
+    if(!state&&whole){slot=lastJob(view);state=slot?slotState(slot,shown(slot),library):null;}
+    const job=shown(slot??lastJob(view));
     return state&&{...state,url:job?.url??'',jobId:job?.id??''};
 }
 // before번째 메시지를 그릴 때 이어 갈 장면. 없으면 null, 사용자가 끊었으면 {off:true}.
@@ -56,7 +91,19 @@ export function plusLinked(config,chat,index){
     return{...rest,plusLink:{base:base&&!base.off?base:null}};
 }
 // 답변이 오기 전에 지시를 넣을 때, 그 답변의 자리. 다시 쓰는 답변은 자기 자신을 앞 장면으로 보지 않습니다.
-export const upcomingIndex=(chat,type)=>['swipe','regenerate','continue'].includes(type)&&chat.length&&!chat.at(-1).is_user?chat.length-1:chat.length;
+// 이어쓰기는 자기 글이 남으므로 자기 마지막 장면을 봅니다.
+export const upcomingIndex=(chat,type)=>['swipe','regenerate'].includes(type)&&chat.length&&!chat.at(-1).is_user?chat.length-1:chat.length;
+
+// 이어쓰기로 늘어난 답변의 새 지시를 읽을 때: 그 답변에 이미 있던 장면을 앞 장면으로 씁니다.
+export function plusOwnLink(config,chat,index,view){
+    if(!config.plusLink||!(view?.draft?.length||view?.slots?.length))return config;
+    const base=linkBase(chat,index+1,config.library??[]);return base?.at===index||base?.off?{...config,plusLink:{base:base.off?null:base}}:config;
+}
+// 시작 탭에서 기준을 바꿀 때 '다음 그림'의 자리. 마지막 답변에 아직 그림이 없으면 그 답변이 다음 그림입니다(수동 생성).
+export function nextSpot(chat){
+    const at=chat.length-1,m=chat[at],own=m?.extra?.[KEY],view=own?.views?.[sourceKey(String(m?.mes??''),m?.swipe_id??0)];
+    return m&&!m.is_user&&!m.is_system&&!own?.plusBase&&!view?.draft?.length&&!view?.slots?.some(s=>!s.deleted&&s.versions?.length)&&chat.slice(0,at).some(x=>!x.is_user&&!x.is_system)?at:chat.length;
+}
 
 // ---- AI에게 보내는 규칙 ----
 export function linkRule(config,format='text'){
@@ -91,7 +138,11 @@ export function linkReader(config){
                 if(outfit&&!profileId&&same(outfit,entry?.outfit))delete worn[name];else worn[name]={...(outfit?{outfit}:{}),...(profileId?{profileId}:{})};
                 return ch;
             },
-            close(scene){scene.plusLink={how,label,worn};current={label:label||stateOf(scene,library)?.label||'',place:settingOf(scene.prompt),worn};},
+            close(scene){
+                const place=settingOf(scene.prompt),said=Object.fromEntries(castOf(scene).map(ch=>[nameOf(library,ch),ch.prompt]).filter(([name])=>name));
+                scene.plusLink={id:crypto.randomUUID().slice(0,8),how,label,worn,place,said}; /* said · place: 나중에 사람이 고쳤는지 알아보려고 */
+                current={label:label||stateOf(scene,library)?.label||'',place,worn};
+            },
         };
     }};
 }

@@ -31,7 +31,7 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
-import { plusLinked, linkReader, upcomingIndex } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
+import { plusLinked, linkReader, upcomingIndex, plusOwnLink } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
 import { readSpan, episodeSlot, orderEpisode, markFigure, sortFigures } from './src/addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { openEpisode } from './src/addon/episode-ui.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { plusLinkItem, plusLinkLine } from './src/addon/scene-link-ui.mjs'; // [add] 씬북+ 이어 그리기
@@ -329,7 +329,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
         if(value.scenes.length&&!accepted.length)throw new Error('유효한 장면이 없습니다. 원문과 인물 설정을 확인하세요.');
         if(!existing.length&&typeof persist!=='function')plusFitScenes(accepted,target.config,notice); /* [add] 씬북+ 정확한 장수 */
         // [add] 씬북+ 채팅에 돌아왔다면 같은 답변에 연결하고, 아직 밖이면 초안만 보관합니다.
-        if(target.plusManual&&!current(target)&&plusCheckAnalysis(target,{scope:scope(),chat:context().chat,KEY,viewState,accepted,persist,timeline,draftConfig,notice}))return accepted;
+        if(target.plusManual&&!current(target)&&plusCheckAnalysis(target,{scope:scope(),chat:context().chat,KEY,viewState,accepted,persist:typeof persist==='function'&&!existing.length?list=>plusFitScenes(persist(list),target.config,notice):persist/* 정확한 장수 */,timeline,draftConfig,notice}))return accepted;
         if(!current(target)&&target.plusEpisodeKeep?.(accepted))throw new Error('콘티를 다 썼습니다. 원래 답변으로 돌아가 답변 전체 그리기를 다시 열면 볼 수 있습니다.'); /* [add] 씬북+ 받은 콘티를 버리지 않음 */
         if(!current(target))throw new Error('분석 중 답변이 변경되었습니다. 새 답변에서 다시 시작하세요.');
         if(!persist)return accepted;
@@ -446,7 +446,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await plusGenerate(request,{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})},scenes[position].plusTry);/* [add] 씬북+ 연결이 끊기면 서버에서 찾음 */arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene??=scenes[position].plusScene??null/* [add] 씬북+ 손본 그림도 원래 장면을 이어받음 */)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(scenes[position].plusEp)job.episode=scenes[position].plusEp;/* [add] 씬북+ 답변 전체 */if(photo)job.photo=photo;plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
+            const job=await plusGenerate(request,{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})},scenes[position].plusTry);/* [add] 씬북+ 연결이 끊기면 서버에서 찾음 */arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene??=scenes[position].plusScene??null/* [add] 씬북+ 손본 그림도 원래 장면을 이어받음 */)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(scenes[position].plusEp)job.episode=scenes[position].plusEp;if(scenes[position].plusLink)job.plusLink=scenes[position].plusLink;/* [add] 씬북+ 답변 전체 · 이어 그리기 */if(photo)job.photo=photo;plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             plusTold(scenes[position].plusAt??position,inserted?'done':'away',label); /* [add] 씬북+ 몇 장 중 몇 장이 됐는지(전에는 마지막 장이 되면 모두 됐다고 알림) */
             }catch(e){plusTold(scenes[position].plusAt??position,e.cancelled?'away':'failed');/* [add] 씬북+ */if(e.plusLostId){plusLost=e.plusLostId;const own=queue.items.find(x=>x.arrival===arrival);if(own)own.plusLost=plusLost;}/* [add] 씬북+ */if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
@@ -455,7 +455,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             // What the chat shows while it waits: the reply, the place and the canvas.
             plusTarget:target/* [add] 씬북+ */,plusEp:scenes[position].plusEp/* [add] */,message:target.message,view:target.key,slotId,photo:photo?.id??'',width:frozen.width,height:frozen.height,cut:!!scenes[position].cut,arrival,...wait,
             // Tried again only when someone presses 다시 그리기 on the failed card: never automatically.
-            retry:()=>enqueue({...target,automaticCandidate:null},[{...scenes[position],plusKey:scenes[position].plusKey??`scene-${position}`,plusBatch,plusAt:scenes[position].plusAt??position,...(plusLost?{plusTry:plusLost}:{})}]/* [add] 씬북+ */,slotId,overrideConfig)});
+            retry:()=>{const plusNow=scenes[position].plusFresh?.(target);if(plusNow)plusLost='';/* [add] 씬북+ 콘티에서 그 장을 고쳤으면 고친 것으로 */return enqueue({...target,automaticCandidate:null},[{...(plusNow??scenes[position]),plusKey:scenes[position].plusKey??`scene-${position}`,plusBatch,plusAt:scenes[position].plusAt??position,...(plusLost?{plusTry:plusLost}:{})}]/* [add] 씬북+ */,slotId,overrideConfig);}});
         if(!added)notice('이 위치의 그림은 이미 생성 중입니다.');else queued.push(key);
     }
     // A picture that starts at once already shows its progress; say "queued" only when it waits.
@@ -490,11 +490,11 @@ function storedScenes(target){
     try{const scenes=injectedScenes(embedded,target.snapshot.source,target.config);return scenes.length?{scenes,config:target.config}:null;}catch{return null;}
 }
 // [add] 씬북+ 정한 장수보다 적을 때: 사용자가 고른 대로. AI 요청은 [다시 구성]을 누를 때만 1번.
-function plusAskShort(target,scenes,direction=''){
+function plusAskShort(target,scenes,direction='',shaped=false){
     const draw=async list=>{target.automaticCandidate=null;await enqueue(target,list.map(scene=>({...scene,plusKey:'manual-'+crypto.randomUUID()})));};
     return askShort({scenes,config:target.config,draw:()=>draw(scenes),
         edit:()=>{if(!current(target))throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');return compose(context().chat.indexOf(target.message));},
-        again:async()=>{const next=await plusAnalyze(target,direction);return shortBy(next,target.config)?plusAskShort(target,next,direction):draw(next);}});
+        again:async()=>{const wrote=await plusAnalyze(target,direction),next=shaped?wrote.map(({size,...scene})=>scene):wrote;return shortBy(next,target.config)?plusAskShort(target,next,direction,shaped):draw(next);}});
 }
 // Manual generation: one reply's picture on demand, without the scene editor.
 async function manualGenerate(target,mode,text='',size='',format=''){
@@ -513,7 +513,7 @@ async function manualGenerate(target,mode,text='',size='',format=''){
         target.plusManual={before:plusDraftStamp(viewState(target,false))}; /* [add] 씬북+ 채팅 이동 중에도 수동 분석 결과 보존 */
         const plusWant=cutMode(target.config)?'cuts':pageFormat(target.config);scenes=plusWant!=='single'?await writeInFormat({target,config:target.config,want:plusWant,direction:text,analyze,notice,persist:!target.config.plusSelection}):/* [add] 씬북+ 만화 · 웹툰은 칸이 있는지 확인 */await analyze(target,[],text,'all',!target.config.plusSelection/* [add] 씬북+ 드래그 그리기는 저장된 장면을 덮지 않음 */);
         if(target.plusManual.held)return; /* [add] 씬북+ 돌아올 때 초안만 저장 */
-        if(shortBy(scenes,target.config)){if(size)target.config={...target.config,...sizeFor(target.config,size)};return plusAskShort(target,size?scenes.map(({size:planned,...scene})=>scene):scenes,text);} /* [add] 씬북+ 정확한 장수가 안 되면 묻기 */
+        if(shortBy(scenes,target.config)){if(size)target.config={...target.config,...sizeFor(target.config,size)};return plusAskShort(target,size?scenes.map(({size:planned,...scene})=>scene):scenes,text,!!size);} /* [add] 씬북+ 정확한 장수가 안 되면 묻기 */
         if(!scenes.length)throw new Error('AI가 이 답변에서 그릴 장면을 찾지 못했습니다. 요청 사항을 적거나 직접 쓰기로 만들어 보세요.');
     }
     if(target.config.plusSelection)({scenes,config}=selectionPlace(scenes,target,config,target.snapshot.blocks)); /* [add] 씬북+ 고른 부분이 끝나는 문단 뒤 */
@@ -757,7 +757,7 @@ function openIllustration(index,slot) {
             plusPersonItem(job), /* [add] 씬북+ 인물로 저장 */
             ...plusLinkItem(job), /* [add] 씬북+ 이어 그리기 기준 */
             plusCoverItem(job), /* [add] 씬북+ 프리셋 대표 그림으로 */
-            ...(settings().captions&&!slot.photo&&!slot.cut?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
+            ...(settings().captions&&!slot.photo&&!slot.cut&&!slot.episode?.strip/* [add] */?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
             ...(!slot.photo&&(job.pageScene||job.letters)?[{label:'말풍선 · 효과음',icon:'fa-comment-dots',run:async()=>{const at=ensureCurrent();if(await editBubbles(target,slot,job)){view.dialog.close();openIllustration(at,slot);}}}]:[]),
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>reviewImage(job)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(job)},
@@ -837,7 +837,7 @@ function renderMessage(index,shared=null) {
         nodes.push(figure);
     };
     // Pictures below the reply share its dialogue lines in order, for captions.
-    const captioned=config.captions?slots.filter(s=>!s.hidden&&!s.deleted&&!s.photo&&!s.cut&&s.versions?.[s.selected]):[];
+    const captioned=config.captions?slots.filter(s=>!s.hidden&&!s.deleted&&!s.photo&&!s.cut&&!s.episode?.strip/* [add] */&&s.versions?.[s.selected]):[];
     for(const slot of slots){
         if(slot.hidden||slot.deleted)continue;
         const job=slot.versions?.[slot.selected];if(!job||!safeImagePath(job.url))continue;
@@ -1015,6 +1015,7 @@ async function processAutomatic(candidate) {
         ctx.updateMessageBlock?.(index,message,{rerenderMessage:true});
     }
     if(state.automatic?.source===target.snapshot.source&&state.automatic.status!=='missing')return;
+    target.config=plusOwnLink(target.config,ctx.chat,index,state); // [add] 씬북+ 이어쓰기는 이 답변의 앞 장면에서 이어 그림
     if(embedded.found)state.injected=planRecord(embedded);
     state.automaticOrder??=replyOrder(index);
     // Photos the character sent: drawn now with 바로 그리기, otherwise left as cards that draw on a tap.
@@ -1161,7 +1162,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),hideEverywhere:jobs=>hideEverywhere(jobs),
     activeStyle:()=>activeStyleIndex(),setActiveStyle:name=>writeActiveStyle(name),clearActiveStyle:()=>writeActiveStyle(STYLE_NONE),applyStyle:index=>applyStylePreset(index),
     showPlans,chatImages:()=>context().chat.flatMap(message=>Object.values(message.extra?.[KEY]?.views??{}).flatMap(view=>(view.slots??[]).flatMap(slot=>slot.versions??[]))),
-    settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,...value}),{reason:'복구 전',force:true});plusFollowNames(currentValue.presets,settings().presets);/* [add] 씬북+ ★ · 폴더 · 대표 그림도 따라옴 */context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},
+    settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,fixedScenes:0/* [add] 장수 설정이 없던 때의 기록 */,...value}),{reason:'복구 전',force:true});plusFollowNames(currentValue.presets,settings().presets);/* [add] 씬북+ ★ · 폴더 · 대표 그림도 따라옴 */context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},
     isImage:safeImagePath,review:reviewImage,queue:()=>queue.items,queuePaused:()=>queue.paused,usage:()=>sessionRequests,toggleQueue:()=>{limitPause=0;queue.toggle();},cancelQueue:()=>queue.cancelWaiting(),
     profiles:()=>context().extensionSettings.connectionManager?.profiles??[],
     responseLength:()=>{const c=context(),s=c.chatCompletionSettings;return c.mainApi==='openai'&&s?{chat:true,value:Number(s.openai_max_tokens)||0,context:Number(s.openai_max_context)||0}:{chat:false};},

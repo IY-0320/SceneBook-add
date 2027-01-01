@@ -1,4 +1,4 @@
-// 59차 같은 장면 자동 이어 그리기. node st-scene-link.cjs [auto|manual|ui] <폴더>  (가짜 AI · 가짜 그림, 안라스 0)
+// 59차 같은 장면 자동 이어 그리기. node st-scene-link.cjs [auto|manual|ui|fix] <폴더>  (가짜 AI · 가짜 그림, 안라스 0)
 const {open}=require('./st-lib.cjs');const part=process.argv[2]??'auto',out=process.argv[3]??'.';
 let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK':'FAIL'} ${name}${more!==''?` · ${typeof more==='string'?more:JSON.stringify(more)}`:''}`);};
 (async()=>{
@@ -52,6 +52,19 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
   g=await reply(`손을 흔들었다.\n\n${plan('same','cafe, rain')}`);ok('고른 그림부터 이어짐',/black coat/.test(text(g)));
   // 끄기
   await p.evaluate(()=>document.querySelectorAll('#ap2-wand .list-group-item')[0].click());await wait(600);await card.locator('input[type=checkbox]').evaluate(x=>x.click());await wait(300);ok('끄면 줄이 숨고 저장됨',!await card.locator('.ap2-plus-link-row').isVisible()&&await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2_scene_link===false));ok('AI 요청 0',await asks()===0);
+ }
+ if(part==='fix'){
+  const host=x=>p.evaluate(async x=>{const m=await import(X+'src/addon/host.mjs');m.host.saveSettings({...m.host.settings(),...x});},x),close=()=>p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
+  // 연필로 옷과 장소를 고친 그림을 따라감
+  await reply(`서연이 카페에 들어왔다.\n\n${plan('new 비 오는 카페','cafe, rain','black coat')}`);await p.evaluate(async()=>{const m=await import(X+'src/addon/host.mjs'),c=SillyTavern.getContext(),s=Object.values(c.chat.at(-1).extra.autopic2.views).at(-1).slots[0],v=structuredClone(s.versions[0]);v.id=crypto.randomUUID();delete v.plusLink;v.plainScene.prompt='1girl, bedroom, night';v.plainScene.characters[0].prompt=v.plainScene.characters[0].prompt.replace('black coat','pink pajamas');s.versions.push(v);s.selected=1;await c.saveChat();});
+  let g=await reply(`침대에 누웠다.\n\n${plan('same','bedroom, night')}`);ok('고쳐 그린 그림을 이어감',/bedroom, night/.test(prev(await inject()))&&/pink pajamas/.test(text(g))&&!/black coat/.test(text(g)),prev(await inject()));
+  // 장면 편집에서 고친 옷(초안만 고침)
+  await host({automatic:'review'});await p.evaluate(m=>reply(m),`거리로 나왔다.\n\n${plan('new 거리','street','black coat')}`);await p.evaluate(()=>{const d=Object.values(SillyTavern.getContext().chat.at(-1).extra.autopic2.views).at(-1).draft[0].characters[0];d.prompt=d.prompt.replace('black coat','blue dress');});await host({automatic:'generate'});g=await reply(`걸었다.\n\n${plan('same','street')}`);ok('장면 편집에서 고친 옷',/blue dress/.test(text(g))&&!/black coat/.test(text(g)));
+  // 이어쓰기: 같은 답변의 앞 장면에서
+  await reply(`집에 돌아왔다.\n\n${plan('new 침실','bedroom, lamp','pink pajamas')}`);await p.evaluate(async()=>{const c=SillyTavern.getContext();await c.eventSource.emit(c.eventTypes.GENERATION_STARTED,'continue',{},false);});ok('이어쓰기 지시는 자기 장면 기준',/bedroom, lamp/.test(prev(await inject()))&&/pink pajamas/.test(prev(await inject())),prev(await inject()));
+  // 그림 없는 마지막 답변: 시작 탭의 해제가 바로 그 답변에
+  await host({automatic:'off'});await p.evaluate(()=>reply('아침이 밝았다.'));await p.evaluate(()=>document.querySelectorAll('#ap2-wand .list-group-item')[0].click());await p.waitForSelector('dialog[open] .ap2-plus-link');await wait(400);await p.locator('dialog[open] .ap2-plus-link button',{hasText:'해제'}).click();await wait(600);await close();
+  await p.evaluate(()=>{window.aiReply=JSON.stringify({scenes:[{link:'same',camera:'from side',prompt:'1girl, bedroom',after:1,characters:[{name:'서연',action:'girl'}]}]});});await p.evaluate(()=>document.querySelectorAll('#ap2-wand .list-group-item')[1].click());await p.waitForSelector('dialog.ap2-manual footer');ok('수동 생성 창에도 해제로 보임',/연결을 끊었습니다/.test(await p.locator('dialog.ap2-manual .ap2-plus-link-row').innerText()));let n=st.gens.length;await p.locator('dialog.ap2-manual footer button',{hasText:'생성'}).click();await wait(2000);ok('해제한 대로 그림',st.gens.length===n+1&&/school uniform/.test(text(st.gens.at(-1)))&&!/pink pajamas/.test(text(st.gens.at(-1))));
  }
  ok('오류 없음',!errors.length,errors.join(' / ').slice(0,300));await S.close();console.log(bad?`실패 ${bad}`:'모두 통과');process.exit(bad?1:0);
 })().catch(e=>{console.log('ERR',e.message.slice(0,600));process.exit(1);});
