@@ -139,7 +139,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
         const settle=events=>{pool.push(...events);if(anew||existing)return;for(const e of events){if(!e.who&&!e.far&&e.kind==='off'&&e.items.length){const own=[...knownList].filter(k=>{const s={[k]:{outfit:wornBy(k)}};return applyEvents(s,[{...e,who:k}]).has(k)&&s[k].outfit!==wornBy(k);});if(own.length===1)e.guess=own[0];}}
             const list=standingOnly(events).map(e=>({...e,who:e.who??e.guess??null})).filter(e=>e.who&&knownList.has(e.who)||e.give);
             for(const key of applyEvents(worn,list,key=>wornBy(key)))knownList.add(key);};
-        settle(fresh);let panelAt=0;const had={},told=new Set(); /* 이 장면에 들어올 때의 옷 · 글에서 갈아입은 사람: 나중에 기준을 바꿔 저장된 장면을 그릴 때 씀 */
+        const start=note?Object.fromEntries([...knownList].map(k=>[k,ownBy(k)])):{},had={},told=new Set();settle(fresh);let panelAt=0; /* 이 장면에 들어올 때의 옷 · 글에서 갈아입은 사람: 나중에 기준을 바꿔 저장된 장면을 그릴 때 씀 */
         const mine=key=>standing(pool.filter(e=>(e.who?e.who===key:e.not!==key&&(e.far!=='named'||story.unseen.has(key)&&script(key)!==script(e.src)))&&!spent.get(e)?.has(key)));
         const opened=new Set();
         return{
@@ -157,7 +157,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 if(wanted&&wanted.id!==wearing&&!first&&!directed&&!quiet&&!(changed||clean(wanted.name).length>1&&narration(window).toLowerCase().includes(low(wanted.name))||decideOutfit(wornBy(key),{outfit:wanted.outfit},events).outfit===clean(wanted.outfit)))profileId='';
                 if(!wanted)profileId='';
                 const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=swap||first&&!(anew&&knownList.has(key)&&!outfit&&!ownOutfit(entry))?null:wornBy(key)||null;/* 다음 날인데 정해 둔 옷도 적힌 옷도 없으면 입던 옷 */
-                const ask={outfit,change:readChange(change)};if(!quiet&&!(key in had))had[key]=first?null:wornBy(key);if(!quiet&&(changed||swap))told.add(key);
+                const ask={outfit,change:readChange(change)};if(!quiet&&!(key in had))had[key]=first?null:start[key]??null;if(!quiet&&(changed||swap))told.add(key);
                 const initial=first&&!swap&&ownOutfit(entry)&&onlyAccessories(ask)?ownOutfit(entry):prev;
                 const r=quiet&&!first?{outfit:prev}:directed&&outfit?{outfit}:decideOutfit(initial,ask,events,{confirm:ch=>confirmsChange(ch,proofs,key)});
                 // '잠옷으로 갈아입었다'가 분명한데 AI가 옷을 빠뜨림(또는 앞 옷을 그대로 적음): 그 옷으로. 자세한 옷은 AI가 적을 때 받습니다.

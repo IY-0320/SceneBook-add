@@ -176,6 +176,18 @@ if(!process.argv.includes('--ja')){
  const poncho=rooftop(start(),'서연은 민트색 판초를 뒤집어쓰고 마당을 나섰다.','mint poncho','add');
  ok('생소한 옷도 실제 문장으로 확인',has(poncho,'서연','school uniform','mint poncho'),wear(poncho,'서연'));
 }
+{ // 65차 후속: 직접 정한 기준 · 저장된 장면 맞추기
+ const R=await import('../../src/addon/link-rebase.mjs'),choose=(r,state,at=r.chat.length-1)=>{r.chat[at].extra.autopic2.plusBase={id:'p'+Math.random(),...state};},redo=(r,i=r.chat.length-1)=>R.plusRebase(r.chat[i].view.draft,L.plusLinked(r.config,r.chat,i).plusLink,LIB,{chat:r.chat,index:i}),red={state:{label:'카페',place:'cafe',people:['서연'],worn:{서연:{outfit:'red hoodie, black skirt'}}}};
+ const wrong=(mes,plan)=>{const r=room();r.reply('서연이 들어왔다.',P('move 카페','1girl, cafe',[['서연',{outfit:'blue dress, white ribbon'}]]));const s=r.reply(mes,plan);return[r,s];};
+ let [r,s]=wrong('서연은 웃었다.',P('same','1girl, cafe',[['서연']]));ok('기준을 안 정했으면 저장된 장면 그대로',redo(r)===r.chat.at(-1).view.draft);choose(r,red);let m=redo(r);ok('이어받은 옷만 새 기준으로',wear(m[0],'서연')==='girl, black hair, red hoodie, black skirt, smiling',wear(m[0],'서연'));ok('저장된 초안은 안 바뀜',has(s[0],'서연','blue dress'));ok('맞춘 장면에서도 사람이 고친 것을 알아봄',L.stateOf(m[0],LIB).worn.서연.outfit==='red hoodie, black skirt');
+ choose(r,{off:true});m=redo(r);ok('연결을 끊으면 등록된 옷',has(m[0],'서연','school uniform')&&hasnt(m[0],'서연','blue dress'));
+ s[0].characters[0].prompt='girl, black hair, green kimono, smiling';choose(r,red);ok('사람이 고친 인물은 그대로',has(redo(r)[0],'서연','green kimono'));
+ [r,s]=wrong('서연은 하얀 리본을 풀었다.\n\n서연은 잠옷으로 갈아입었다.\n\n서연은 누웠다.',P('same','1girl, cafe',[['서연',{change:['remove | white ribbon | 하얀 리본을 풀었다']}]],'하얀 리본을 풀었다.')+P('same','1girl, cafe',[['서연',{outfit:'pink pajamas',change:['replace | pink pajamas | 잠옷으로 갈아입었다']}]],'잠옷으로 갈아입었다.')+P('same','1girl, cafe',[['서연']],'서연은 누웠다.'));choose(r,{state:{...red.state,worn:{서연:{outfit:'red hoodie, white ribbon'}}}});m=redo(r);ok('글에서 푼 리본은 새 옷에서도 빠지고, 갈아입은 뒤는 갈아입은 옷',has(m[0],'서연','red hoodie')&&hasnt(m[0],'서연','ribbon')&&has(m[1],'서연','pink pajamas')&&hasnt(m[1],'서연','red hoodie')&&has(m[2],'서연','pink pajamas'),m.map(x=>wear(x,'서연')));
+ [r,s]=wrong('다음 날 아침, 서연은 학교에 갔다.',P('newday 교실','1girl, classroom',[['서연']]));choose(r,red);ok('다음 날로 쓴 장면은 그대로',has(redo(r)[0],'서연','school uniform'));
+ // 그 기준으로 그린 그림이 생기면 그다음은 그 그림에서
+ [r,s]=wrong('서연은 웃었다.',P('same','1girl, cafe',[['서연']]));choose(r,red);m=redo(r);ok('그리기 전에는 직접 정한 기준',r.base().pinned===true);const slot=r.draw(r.chat.at(-1).view,m[0]);ok('그린 뒤에는 그 그림에서 자동',!r.base().pinned&&r.base().worn.서연.outfit==='red hoodie, black skirt');slot.deleted=true;ok('그 그림을 지우면 다시 직접 정한 기준',r.base().pinned===true);
+ s=r.reply('서연은 걸었다.',P('same','1girl, cafe',[['서연']]))[0];ok('다음 답변도 직접 정한 옷',has(s,'서연','red hoodie'));delete r.chat[1].extra.autopic2.plusBase;ok('자동으로 되돌리면 저장된 장면도 자동 기준으로',has(redo(r)[0],'서연','blue dress'),wear(redo(r)[0],'서연'));
+}
 (await import('./outfit-cases.mjs')).checkOutfitStories({room,P,ok});
 }
 (await import('./japanese-cases.mjs')).checkJapanese({room,P,wear,ok});
