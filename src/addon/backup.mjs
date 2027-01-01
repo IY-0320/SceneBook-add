@@ -4,6 +4,7 @@
 // 이 칸이 없는 예전 파일도 그대로 가져올 수 있습니다.
 import { chooseAction } from '../ui.mjs';
 import { cleanModes } from './card-people.mjs';
+import { cleanEpisodeChoice } from './episode-ui.mjs';
 import { cleanFolder } from './folder-ui.mjs';
 
 const store=()=>{try{return SillyTavern.getContext().extensionSettings;}catch{return null;}};
@@ -27,6 +28,7 @@ const CLEAN={
     autopic2_save_metadata:onOff,
     autopic2_people_import:cleanModes,
     autopic2_scene_link:onOff,
+    autopic2_episode:value=>plain(value)?cleanEpisodeChoice(value):undefined,
 };
 // 바꾸기 전에 물어볼 것(사용자가 직접 만든 자료)
 const ASK={autopic2_preset_folders:'프리셋 폴더',autopic2_preset_favorites:'★ 즐겨찾기',autopic2_preset_folder_favorites:'폴더 ★',autopic2_prompt_presets:'저장한 지시문',autopic2_output_rules:'출력 규칙'};

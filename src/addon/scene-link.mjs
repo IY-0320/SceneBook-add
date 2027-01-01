@@ -35,8 +35,8 @@ function stateIn(message,library,until=Infinity){
     const own=message.extra?.[KEY];if(!own)return null;
     if(own.plusBase&&until===Infinity)return own.plusBase.off?{off:true}:{...structuredClone(own.plusBase.state),pinned:true};
     const view=own.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)];if(!view)return null;
-    const slot=lastJob(view),job=slot?.versions[slot.selected],draft=(view.draft??[]).filter(scene=>scene.after<until&&!scene.finalPrompt);
-    const state=stateOf(draft.at(-1),library)??(until===Infinity&&job?stateOf(job.pageScene??job.plainScene??job.scene,library):null);
+    const slot=lastJob(view),job=slot?.versions[slot.selected],page=slot?.episode&&view.plusEpisode?.id===slot.episode.id?view.plusEpisode.pages.find(x=>x.plusEp?.no===slot.episode.no):null,draft=(view.draft??[]).filter(scene=>scene.after<until&&!scene.finalPrompt);
+    const state=stateOf(draft.at(-1),library)??(until===Infinity&&job?stateOf(page??job.pageScene??job.plainScene??job.scene,library):null);
     return state&&{...state,url:job?.url??'',jobId:job?.id??''};
 }
 // before번째 메시지를 그릴 때 이어 갈 장면. 없으면 null, 사용자가 끊었으면 {off:true}.

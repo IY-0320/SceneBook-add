@@ -3,7 +3,7 @@ import { illustrationBlocks, scenePosition } from './context.mjs';
 import { plusNearest, plusOldAnchor } from './addon/paragraphs.mjs'; // [add] 씬북+
 // Illustrations are stored against the exact reply text. When the user edits
 // the reply, carry that swipe's illustrations over to the edited text.
-const filled=view=>!!(view?.slots?.length||view?.draft?.length||view?.injected||view?.automatic);
+const filled=view=>!!(view?.slots?.length||view?.draft?.length||view?.injected||view?.automatic||view?.plusEpisode/* [add] 씬북+ 콘티 */);
 export function adoptEditedView(data,message,placement='end'){
     const views=data?.views;if(!views||typeof views!=='object')return false;
     const source=String(message.mes??''),swipe=message.swipe_id??0,key=sourceKey(source,swipe);

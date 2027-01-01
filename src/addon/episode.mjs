@@ -1,0 +1,126 @@
+// 씬북+ · 답변 전체를 웹툰 · 만화 한 편으로 (60차): AI 지시, 콘티 검사, 장 · 칸 옮기기, 그림 순서. 화면은 episode-ui.mjs.
+// config.plusEpisode={count, from, to}: count 0 = AI 자동(최대 6장), from~to = 이번에 나눌 원문 문단.
+// (injection · prompts에서도 불러 쓰므로 화면 쪽은 import하지 않습니다.)
+import { plusPageShape } from './page-shape.mjs';
+
+export const EPISODE_MAX=6,PANELS_MIN=2,PANELS_MAX=4;
+const s=n=>n===1?'':'s',clean=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim():'';
+
+// ---- AI에게 보내는 규칙 ----
+// 원래 지시의 '골라라 · 줄여라'를 뺍니다. 직접 고친 지시문에 없는 문장은 그대로 지나갑니다.
+export function episodeTemplate(template,config){
+    if(!config.plusEpisode)return template;
+    return[[/Choose 1 to (?:\{\{maxScenes\}\}|\d+) distinct moments from TARGET/,'Turn the whole requested range of TARGET into pages'],['- Pick a concrete turning point, exchange, movement or reaction from the reply.','- Make each panel one concrete exchange, movement or reaction from the reply.'],[' choose another coherent moment instead of deleting the essential partner',' split the moment over two panels instead of deleting the essential partner'],[' Choose fewer scenes when the remaining candidates repeat the same visual information.',''],[' Shorten optional descriptions or choose fewer scenes if needed',' Shorten optional descriptions if needed']]
+        .reduce((text,[from,to])=>text.replace(from,()=>to),template);
+}
+export function episodeRule(config){
+    const e=config.plusEpisode;if(!e)return'';
+    const range=`TARGET blocks ${e.from} to ${e.to}`,pages=e.count?`Pages: write exactly ${e.count} scene${s(e.count)}. The user chose this number: fit the whole range into ${e.count} page${s(e.count)}, from its first event to its last, however long or short it is.`
+        :`Pages: as many scenes as the range needs, 1 to ${EPISODE_MAX}, usually one page for three to six short paragraphs. Never leave the ending out to stay within the limit; put more blocks into each page instead.`;
+    return `WHOLE REPLY MODE: turn ${range} into one continuous comic episode that a reader can follow without the text. Every scene is one page of panels as described in PAGE MODE. This replaces every other statement about choosing moments, leaving paragraphs out, how many scenes to write, or paragraph numbers and quotes not being needed.
+${pages}
+Cover everything: every block from ${e.from} to ${e.to} belongs to at least one panel, in story order, ending with the last event. Repeated description may share a panel. Show talk through the speaker and the listener's reaction, and thought through expression, hands or what the person looks at. Never draw an instant twice, never invent events, and do not draw blocks outside the range.
+Start a new page where the place or time changes, or where a turn is worth waiting for. Keep clothes, hair, props, light and place the same from page to page unless the story changes them.
+Add to every panel: "blocks" (array of the TARGET block numbers it shows), "quote" (an exact phrase of 3 to 12 words copied from one of those blocks) and "beat" (what the panel shows, in 2 to 6 Korean words, for the storyboard list). Add "from" and "to" (first and last block of the page) to every scene.
+Check before answering: the blocks of all panels together contain every number from ${e.from} to ${e.to}.`;
+}
+
+// ---- AI가 쓴 콘티 읽기 ----
+const numbers=value=>(Array.isArray(value)?value:typeof value==='string'?value.split(/[,\s]+/):[value]).flatMap(x=>{const range=String(x??'').match(/^(\d+)\s*[-~–]\s*(\d+)$/);if(range){const [a,b]=[+range[1],+range[2]];return b>=a&&b-a<200?Array.from({length:b-a+1},(_,i)=>a+i):[];}const n=Number(x);return x!==null&&x!==''&&Number.isInteger(n)?[n]:[];});
+const loose=value=>clean(value).normalize('NFC').toLowerCase().replace(/[\s"'“”‘’「」『』*_~`.,!?…:;()\-—–]+/g,'');
+// 칸마다 원문 문단 번호 · 근거 · 짧은 설명. readPage가 남기는 칸과 같은 칸만(순서도 같음) 셉니다.
+export function readSpan(raw,blocks){
+    const shaped=plusPageShape(raw),all=(Array.isArray(shaped?.panels)?shaped.panels:[]).map(p=>typeof p==='string'?{text:p}:p).filter(p=>p&&typeof p.text==='string'&&p.text.trim()),known=new Set(blocks.map(b=>b.index));
+    const panels=all.slice(0,6).map(panel=>{
+        const quote=clean(panel.quote??panel.evidence).slice(0,200),key=loose(quote);
+        let list=[...new Set(numbers(panel.blocks??panel.block??panel.paragraphs??[]))].filter(n=>known.has(n)).sort((a,b)=>a-b);
+        const held=key.length>1?blocks.filter(b=>loose(b.content).includes(key)):[];
+        if(!list.length&&held.length===1)list=[held[0].index];
+        return{blocks:list,quote,sure:!!key&&held.some(b=>list.includes(b.index)),beat:clean(panel.beat).slice(0,40)};
+    });
+    // 칸마다 번호를 안 적었으면 장의 범위라도 씁니다.
+    if(panels.length&&panels.every(p=>!p.blocks.length)){const from=Number(raw?.from),to=Number(raw?.to);if(known.has(from)&&known.has(to)&&to>=from){panels[0].blocks=[from];panels.at(-1).blocks=[...new Set([...panels.at(-1).blocks,to])];panels[0].range=[from,to];}}
+    return{panels,...(all.length>6?{cut:all.length-6}:{})};
+}
+const blocksOf=page=>(page.plusSpan?.panels??[]).flatMap(p=>[...p.blocks,...(p.range?Array.from({length:p.range[1]-p.range[0]+1},(_,i)=>p.range[0]+i):[])]);
+export function spanOf(page){const list=blocksOf(page);return list.length?[Math.min(...list),Math.max(...list)]:null;}
+export const spanText=span=>!span?'문단 모름':span[0]===span[1]?`${span[0]}문단`:`${span[0]}~${span[1]}문단`;
+export const beatsOf=page=>page.page.panels.map((panel,i)=>page.plusSpan?.panels[i]?.beat||clean(panel.text).slice(0,24)).join(' → ');
+
+// ---- 검사 ----
+// 번호가 다 있다고 뜻까지 담겼다는 말은 아니므로, 화면에서 원문과 나란히 보게 합니다.
+export function checkEpisode(plan,blocks,limit=6){
+    const seen=new Set(plan.pages.flatMap(blocksOf)),missing=blocks.map(b=>b.index).filter(n=>!seen.has(n)),notes=[];
+    let last=0;plan.pages.forEach((page,i)=>{
+        const span=spanOf(page),panels=page.page.panels.length;
+        if(span){if(span[0]<last)notes.push(`${i+1}장이 앞 장보다 이른 문단(${span[0]}문단)부터 시작합니다.`);last=Math.max(last,span[1]);}
+        else notes.push(`${i+1}장이 어느 문단인지 AI가 적지 않았습니다.`);
+        if(page.plusSpan?.cut)notes.push(`${i+1}장의 칸이 너무 많아 뒤의 ${page.plusSpan.cut}칸은 빠졌습니다.`);
+        if(panels<PANELS_MIN||panels>PANELS_MAX)notes.push(`${i+1}장이 ${panels}칸입니다(권장 ${PANELS_MIN}~${PANELS_MAX}칸).`);
+        const people=page.page.panels.reduce((sum,p)=>sum+(p.characters?.length??0),0);if(people>limit)notes.push(`${i+1}장은 칸마다 나오는 인물이 모두 ${people}번이라, 인물 자리를 정하지 않고 칸 설명으로만 그립니다.`);
+    });
+    return{missing,notes,total:blocks.length,covered:blocks.length-missing.length,panels:plan.pages.reduce((n,p)=>n+p.page.panels.length,0),short:plan.count&&plan.pages.length!==plan.count?plan.count-plan.pages.length:0};
+}
+// 이어진 번호끼리 [처음, 끝]
+export function runs(list){const out=[];for(const n of list)if(out.length&&n===out.at(-1)[1]+1)out.at(-1)[1]=n;else out.push([n,n]);return out;}
+
+// ---- 장 · 칸 고치기 ----
+export const episodeScene=(page,span)=>({...page,plusSpan:span});
+const spans=page=>{const list=page.plusSpan?.panels??[];return page.page.panels.map((_,i)=>list[i]??{blocks:[],quote:'',sure:false,beat:''});};
+function set(page,panels,list){page.page.panels=panels;page.plusSpan={panels:list};delete page.page.grid;page.page.layout='';}
+// 첫 칸을 앞 장으로(-1), 마지막 칸을 뒤 장으로(+1)
+export const canMove=(plan,at,delta)=>{const to=plan.pages[at+delta];return!!to&&plan.pages[at].page.panels.length>PANELS_MIN&&to.page.panels.length<PANELS_MAX;};
+export function movePanel(plan,at,delta){
+    if(!canMove(plan,at,delta))return false;const a=plan.pages[at],b=plan.pages[at+delta],la=spans(a),lb=spans(b),pa=[...a.page.panels],pb=[...b.page.panels];
+    if(delta<0){pb.push(pa.shift());lb.push(la.shift());}else{pb.unshift(pa.pop());lb.unshift(la.pop());}
+    set(a,pa,la);set(b,pb,lb);return true;
+}
+export function dropPanel(page,i){if(page.page.panels.length<=1)return false;const list=spans(page),panels=[...page.page.panels];panels.splice(i,1);list.splice(i,1);set(page,panels,list);return true;}
+export const canSplit=page=>page.page.panels.length>=PANELS_MIN*2;
+export function splitPage(plan,at){
+    const page=plan.pages[at];if(!canSplit(page))return false;
+    const list=spans(page),panels=page.page.panels,half=Math.ceil(panels.length/2),next=structuredClone(page);set(next,structuredClone(panels.slice(half)),structuredClone(list.slice(half)));next.plusEp={...page.plusEp,no:newNo(plan,at)};
+    set(page,panels.slice(0,half),list.slice(0,half));plan.pages.splice(at+1,0,next);return true;
+}
+export const canJoin=(plan,at)=>at>0&&plan.pages[at].page.panels.length+plan.pages[at-1].page.panels.length<=PANELS_MAX;
+export function joinPage(plan,at){
+    if(!canJoin(plan,at))return false;const a=plan.pages[at-1],b=plan.pages[at];
+    set(a,[...a.page.panels,...b.page.panels],[...spans(a),...spans(b)]);plan.pages.splice(at,1);return true;
+}
+// 장 번호: 그린 그림과 짝을 잃지 않게 바꾸지 않고, 사이에 넣을 때는 두 번호의 가운데를 씁니다.
+export function newNo(plan,after){const a=plan.pages[after]?.plusEp?.no??0,b=plan.pages[after+1]?.plusEp?.no;return b===undefined?Math.floor(a)+1:(a+b)/2;}
+export function insertPages(plan,pages){
+    for(const page of pages){
+        const from=spanOf(page)?.[0]??Infinity;let at=plan.pages.findLastIndex(x=>(spanOf(x)?.[0]??0)<=from);
+        page.plusEp={id:plan.id,no:newNo(plan,at)};plan.pages.splice(at+1,0,page);
+    }
+}
+// 대사: "…, speech bubble, Text: 대사"
+const SPOKEN=/,?\s*speech bubble,?\s*Text:\s*([\s\S]*?)\s*$/i;
+export const splitLine=prompt=>{const text=String(prompt??''),hit=text.match(SPOKEN);return{tags:hit?text.slice(0,hit.index).trim():text,line:hit?.[1]??''};};
+export const joinLine=(tags,line)=>clean(line)?`${tags.trim().replace(/[,\s]+$/,'')}, speech bubble, Text: ${clean(line)}`:tags.trim();
+// 태그를 바꿨을 때 뒤에 같은 태그가 남은 곳
+const tagList=text=>String(text??'').split(',').map(x=>x.trim()).filter(Boolean);
+export function tagChange(before,after){const a=tagList(before),b=tagList(after),low=list=>new Set(list.map(x=>x.toLowerCase())),sa=low(a),sb=low(b),gone=a.filter(x=>!sb.has(x.toLowerCase())),come=b.filter(x=>!sa.has(x.toLowerCase()));return gone.length&&come.length?{gone,come}:null;}
+export const hasTags=(text,change)=>{const have=new Set(tagList(text).map(x=>x.toLowerCase()));return change.gone.every(x=>have.has(x.toLowerCase()));};
+export function swapTags(text,change){const gone=new Set(change.gone.map(x=>x.toLowerCase()));let put=false;return tagList(text).flatMap(x=>{if(!gone.has(x.toLowerCase()))return[x];if(put)return[];put=true;return change.come;}).join(', ');}
+
+// ---- 그림 자리와 순서 ----
+export const slotOfPage=(view,plan,page)=>(view?.slots??[]).find(x=>x.episode?.id===plan.id&&x.episode.no===page.plusEp?.no&&!x.deleted&&x.versions?.length)??null;
+// 새 그림 칸에 붙는 표시. 답변 아래 세로 웹툰은 이음매 없이 이어 보입니다.
+export const episodeSlot=(job,placement)=>job.episode?{episode:{...job.episode,...(job.pageScene?.pageFormat==='webtoon'&&placement==='end'?{strip:true}:{})},placement,...(job.pageScene?.pageFormat?{plusFormat:job.pageScene.pageFormat}:{})/* 재생성해도 만화 · 웹툰 그대로 */}:{};
+// 늦게 완성된 장도 같은 편 안에서는 번호 순서로
+export function orderEpisode(slots,slot){
+    if(!slot.episode)return;const same=x=>x.episode?.id===slot.episode.id,places=slots.map((x,i)=>same(x)?i:-1).filter(i=>i>=0),sorted=places.map(i=>slots[i]).sort((a,b)=>a.episode.no-b.episode.no);
+    places.forEach((at,i)=>{slots[at]=sorted[i];});
+}
+export function markFigure(figure,episode,anchor){if(episode){figure.dataset.ep=episode.id;figure.dataset.epNo=String(episode.no);figure.dataset.epAt=String(anchor?.index??0);}return figure;}
+// 그리는 중 · 실패한 장도 화면에서 제 순서에
+export function sortFigures(nodes){
+    const groups=new Map();for(const figure of nodes)if(figure.dataset?.ep){const key=`${figure.dataset.ep}|${figure.dataset.epAt}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(figure);}
+    for(const list of groups.values()){
+        const sorted=[...list].sort((a,b)=>a.dataset.epNo-b.dataset.epNo);if(list.length<2||sorted.every((x,i)=>x===list[i]))continue;
+        const first=list.reduce((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_PRECEDING?b:a);if(sorted[0]!==first)first.before(sorted[0]);
+        sorted.reduce((a,b)=>{a.after(b);return b;});
+    }
+}

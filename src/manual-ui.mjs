@@ -1,3 +1,4 @@
+import { wholeCard } from './addon/episode-ui.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { ORIENTATIONS } from './framing.mjs';
 import { PAGE_FORMATS } from './comic.mjs';
 import { el, button, field, modal, segmented } from './ui.mjs';
@@ -10,7 +11,7 @@ const MODES={
 };
 // A picture for one reply, on demand: from its saved plan, from a scene the
 // AI writes now, or from a prompt typed here. No scene editor in between.
-export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null,heading=null,plusLink=null/* [add] 씬북+ 이어 그리기 */}){
+export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null,heading=null,plusLink=null/* [add] 씬북+ 이어 그리기 */,plusWhole=null/* [add] 씬북+ 답변 전체 그리기 */}){
     const {dialog,body}=modal(...(heading??['수동 생성','이 답변의 그림을 지금 만들어 답변 아래에 넣습니다.'])); /* [add] 씬북+ heading: 드래그한 부분 그리기 제목 */dialog.classList.add('ap2-manual');
     if(excerpt)body.append(el('blockquote','ap2-excerpt',excerpt));
     let mode=hasPlan?'plan':'ai',size='',format=pages?.value??'single';
@@ -27,7 +28,7 @@ export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null,headi
         label.textContent=mode==='ai'?'AI에게 전할 요청 사항 (선택)':'장면 프롬프트';
         text.input.placeholder=mode==='ai'?'비워 두면 AI가 알아서 고릅니다 · 예: 둘이 마주 보는 순간으로, 비 오는 창가가 보이게':'예: rainy street at night, two people sharing an umbrella, from side';
     }
-    body.append(choice.wrap,help,text.wrap,formatRow,shapeRow,...(link?[link.row]:[])/* [add] */);sync();
+    body.append(choice.wrap,help,text.wrap,formatRow,shapeRow,...(link?[link.row]:[])/* [add] */);if(plusWhole)choice.wrap.before(wholeCard(()=>{dialog.close();return plusWhole();})); /* [add] 씬북+ 답변 전체 그리기 */sync();
     const generate=button('생성',async()=>{await onGenerate({mode,text:text.read().trim(),size,format});dialog.close();},true,'fa-wand-magic-sparkles');
     // Ctrl+Enter (Cmd+Enter) generates without leaving the text box.
     text.input.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();generate.click();}});
