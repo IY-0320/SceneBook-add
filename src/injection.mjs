@@ -11,6 +11,7 @@ import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT, playerRule
 import { readingOrder } from './prompt-order.mjs';
 import { plusFixCount, plusFixPanels } from './addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { narrativeBlocks, illustrationBlocks, scenePosition, compileCharacter } from './context.mjs';
+import { tightCount, exactCount, exactRule, asStored, plusFitScenes } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 한 줄 상태창
 
 export const DEFAULT_INJECTION_PROMPT = `Each image is one frozen instant of this reply, in reading order. Pick the instant the reply builds toward (a peak of emotion, action or atmosphere) over a routine pose, and vary framing from the previous illustration. Keep clothing, actions and facts true to that instant; never mix in later actions, memories or hypothetical talk. A quiet reply still has a picture: the current interaction, posture or the established setting; a reply without new action shows the latest setting or a relevant non-explicit detail. Use only established visible facts and omit the unknown instead of inventing it. Gaze follows the scene: people look at each other or at what they are doing, at the viewer only in a pov shot or direct address. Name the visible light and weather (backlighting, window light, candlelight, rain, mist) instead of mood words.
@@ -90,7 +91,7 @@ const TEXT_CHECK='Before ending: the comment is in the final answer after all st
 const JSON_CHECK='Before ending: the comment is in the final answer after all story text, the scenes array holds at least one complete scene, every bracket is closed and the comment ends with -->. Write the markers literally, without backslashes, HTML escaping or a code fence.';
 export function illustrationOutputRules(config) {
     const json=usesJsonPlan(config.injectionPrompt),format=json?'json':'text';
-    return `${VISIBLE_DETAIL}\n\n${ADULT_SCENE_RULES}\n\n${[pageRules(config,format)].filter(Boolean).map(x=>`${x}\n\n`).join('')}${sceneCount(config)} ${placementRule(config,format)}\n${json?`${JSON_OUTPUT_RULES}\n${JSON_CHECK}`:TEXT_CHECK}`;
+    return `${VISIBLE_DETAIL}\n\n${ADULT_SCENE_RULES}\n\n${[pageRules(config,format)].filter(Boolean).map(x=>`${x}\n\n`).join('')}${sceneCount(config)} ${placementRule(config,format)}\n${json?`${JSON_OUTPUT_RULES}\n${tightCount(JSON_CHECK,config)/* [add] */}`:TEXT_CHECK}`;
 }
 export function validateInjectionTemplate(value = '') {
     text(value, 30000, '주입 프롬프트');
@@ -105,10 +106,10 @@ export function renderInjection(config) {
         playerRule: playerRule(config),
         direction: JSON.stringify(config.direction), data: JSON.stringify({ world: config.world, library: libraryBrief(config.library, usesJsonPlan(config.injectionPrompt)) }),
     };
-    const prompt=(validateInjectionTemplate(config.injectionPrompt ?? '') || (config.leanPrompt?LEAN_INJECTION_PROMPT:DEFAULT_INJECTION_PROMPT)).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
+    const prompt=tightCount/* [add] 씬북+ 정확한 장수 */(validateInjectionTemplate(config.injectionPrompt ?? '') || (config.leanPrompt?LEAN_INJECTION_PROMPT:DEFAULT_INJECTION_PROMPT),config).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
     // The short mode sends the template alone, without the long appended checklists.
-    if(config.leanPrompt)return `<image_generation>\n${prompt}\n${[VISIBLE_DETAIL,pageRules(config,usesJsonPlan(config.injectionPrompt)?'json':'text'),placementRule(config,'lean'),config.placement==='auto'?sceneCount(config):''].filter(Boolean).map(x=>`${x} `).join('')}End the final answer with the completed <!--scenebook ... --> comment.\n</image_generation>`;
-    return `<image_generation>\n${contract(usesJsonPlan(config.injectionPrompt))}\n\n${prompt}\n\n${customRules('injection')||illustrationOutputRules(config)/* [add] */}\n</image_generation>`;
+    if(config.leanPrompt)return `<image_generation>\n${prompt}\n${[VISIBLE_DETAIL,pageRules(config,usesJsonPlan(config.injectionPrompt)?'json':'text'),placementRule(config,'lean'),config.placement==='auto'||exactCount(config)/* [add] */?sceneCount(config):''].filter(Boolean).map(x=>`${x} `).join('')}End the final answer with the completed <!--scenebook ... --> comment.\n</image_generation>`;
+    return `<image_generation>\n${tightCount(contract(usesJsonPlan(config.injectionPrompt)),config)/* [add] */}\n\n${prompt}\n\n${customRules('injection')?[customRules('injection'),exactRule(config)].filter(Boolean).join('\n\n'):illustrationOutputRules(config)/* [add] */}\n</image_generation>`;
 }
 
 // A plan body in either format. A line plan may open with "[scene 1]", which looks
@@ -192,7 +193,8 @@ export function readStoredInjection(saved,source) {
     const parsed=extractInjectedPlan(saved.raw);
     return parsed.value?{...saved,...parsed,...own,raw:saved.raw,error:undefined}:{...saved,...own};
 }
-export function injectedScenes(value, source, config, {onInvalid} = {}) {
+export function injectedScenes(value, source, config, {onInvalid,plusNotice} = {}) {
+    if(!onInvalid)config=asStored(config); // [add] 씬북+ 저장된 지시는 지금 장수와 상관없이 그 안의 장면 그대로
     if (!Array.isArray(value?.scenes) || value.scenes.length>64 || (!onInvalid && value.scenes.length > config.maxScenes)) throw new Error('주입 장면의 수가 설정과 맞지 않습니다.');
     const blocks = illustrationBlocks(source),scenes=[],errors=[];
     const compile=raw=>{
@@ -214,7 +216,7 @@ export function injectedScenes(value, source, config, {onInvalid} = {}) {
     };
     for(const [index,raw]of value.scenes.entries()){
         try{
-            if(scenes.length>=config.maxScenes)throw new Error(`최대 장면 ${config.maxScenes}개를 초과했습니다.`);
+            if(scenes.length>=(exactCount(config)?64:config.maxScenes)/* [add] 씬북+ 정확한 장수면 다 읽고 고름 */)throw new Error(`최대 장면 ${config.maxScenes}개를 초과했습니다.`);
             scenes.push(compile(raw));
         }catch(error){
             if(!onInvalid)throw error;
@@ -222,5 +224,5 @@ export function injectedScenes(value, source, config, {onInvalid} = {}) {
         }
     }
     if(value.scenes.length&&!scenes.length)throw new Error(`생성 가능한 장면이 없습니다. ${errors[0]}`);
-    return scenes;
+    return onInvalid?plusFitScenes(scenes,config,plusNotice):scenes;/* [add] 씬북+ 정확한 장수 */
 }

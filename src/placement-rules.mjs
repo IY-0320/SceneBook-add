@@ -1,10 +1,12 @@
 // What the chat model is told about where each picture goes. One place for the
 // wording, by placement mode and by the plan format the model writes.
 import { cutMode, cutLimit } from './comic.mjs';
+import { exactCount, exactRule } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { autoPlacementRule, autoSceneCount } from './addon/auto-placement.mjs'; // [add] 씬북+ 문단 뒤(자동) 지시
-const AUTO_COUNT=max=>`When the reply has several clearly different visual moments, write one scene for each, up to ${max}, in reading order; when it has one, write one.`;
+const LOOSE_COUNT/* [add] 이름만 바꿈 */=max=>`When the reply has several clearly different visual moments, write one scene for each, up to ${max}, in reading order; when it has one, write one.`;
 const CUT_ORDER='Write the strips in story order, each after the paragraph it depicts; paragraphs with nothing new to see get no strip.';
 export function sceneCount(config){
+    if(exactCount(config))return exactRule(config); // [add] 씬북+ 정확한 장수
     if(config.placement==='auto'&&!cutMode(config))return autoSceneCount(config.maxScenes); // [add]
     if(cutMode(config))return`Scene count: 1 to ${cutLimit(config)} strips, only as many as the reply needs.`;
     return config.placement==='auto'?`Scene count: 1 to ${config.maxScenes}, one per clearly different moment.`:`Scene count: normally 1, at most ${config.maxScenes}.`;
@@ -12,6 +14,7 @@ export function sceneCount(config){
 // format: text (key: value lines), json, analysis (the separate scene-writing request), lean.
 export function placementRule(config,format){
     const max=config.maxScenes,cuts=cutMode(config);
+    const AUTO_COUNT=max=>exactCount(config)?'':LOOSE_COUNT(max); // [add] 씬북+ 정확한 장수면 '최대 N장' 말을 뺌
     if(config.placement==='auto'&&!cuts)return autoPlacementRule(format,placementRule({...config,placement:'inline'},format),config); // [add]
     if(config.placement==='auto'){
         if(format==='analysis')return `Each picture is shown right after the TARGET paragraph it depicts. For every scene set after to that TARGET block index and evidence to an exact phrase of 4 to 12 words copied from that block. This replaces any earlier note that indices or quotes are unnecessary. ${cuts?CUT_ORDER:AUTO_COUNT(max)}`;

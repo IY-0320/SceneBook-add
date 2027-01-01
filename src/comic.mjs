@@ -1,3 +1,4 @@
+import { exactCount, exactStrips } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { MODELS } from '../plugin/core.mjs';
 import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
 import { plusKoRule, plusNoKo, plusKoLine } from './addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
@@ -7,8 +8,8 @@ import { plusPageShape } from './addon/page-shape.mjs'; // [add] 씬북+ 다른 
 // Only V5 reads the sentences that describe a page and its panels well enough,
 // so the mode is offered and applied on V5 alone.
 export const PAGE_FORMATS=[
-    ['single','삽화','보통 삽화입니다. 그릴 만한 순간마다 한 장씩, 최대 장 수 안에서 AI가 골라 그립니다. 액자와 그림 위치는 표시 탭 설정을 따릅니다.'],
-    ['cuts','웹툰 컷','그릴 만한 장면마다 여러 칸이 든 세로 웹툰 한 장을 그려, 문단마다 또는 답변 아래에 이어 보여 줍니다. 장 수는 최대 장 수 안에서 AI가 정합니다.'],
+    ['single','삽화','보통 삽화입니다. 그릴 만한 순간마다 한 장씩 그립니다. 액자와 그림 위치는 표시 탭 설정을 따릅니다.'],
+    ['cuts','웹툰 컷','그릴 만한 장면마다 여러 칸이 든 세로 웹툰 한 장을 그려, 문단마다 또는 답변 아래에 이어 보여 줍니다.'],
     ['manga','흑백 만화','먹선과 검은 그림자의 흑백 만화 페이지로 그립니다.'],
     ['comic','컬러 만화','칸이 나뉜 컬러 만화 페이지로 그립니다.'],
     ['webtoon','세로 웹툰','위에서 아래로 이어지는 세로 웹툰 칸으로 그립니다.'],
@@ -39,8 +40,9 @@ export function withCuts(config){
 // a vertical webtoon strip follow and decide the panels inside each strip.
 function cutRules(config){
     const max=cutLimit(config);
+    const exact=exactCount(config); // [add] 씬북+ 정확한 장수
     return `EPISODE MODE: draw this reply as a short run of vertical webtoon strips, read from top to bottom like a webtoon episode; each scene is one strip of several panels. This replaces any earlier advice on how many scenes to write.
-How many: as many strips as the reply needs and no more, between 1 and ${max}. Give a strip only to a stretch worth seeing: a new place or arrival, a decisive action, a strong reaction, a turn in the story. Leave out paragraphs of talk, thought, explanation or repetition that add nothing new to see. A short or quiet reply needs one strip; never pad to reach ${max}.
+${exact?exactStrips(exact):`How many: as many strips as the reply needs and no more, between 1 and ${max}. Give a strip only to a stretch worth seeing: a new place or arrival, a decisive action, a strong reaction, a turn in the story. Leave out paragraphs of talk, thought, explanation or repetition that add nothing new to see. A short or quiet reply needs one strip; never pad to reach ${max}.`}
 Order: strips follow the story; the panels of a strip follow its stretch moment by moment. Never draw an instant twice.
 Continuity: keep outfit, hair, light, weather and place the same from strip to strip unless the story changes them, and keep each person on the same side of the frame.`;
 }

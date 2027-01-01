@@ -1,4 +1,5 @@
 import { activePreset, inPresetStyle } from './presets.mjs';
+import { plusCountPicker } from './addon/scene-count-ui.mjs'; // [add] 씬북+ 그릴 장수
 import { PAGE_FORMATS, PANEL_COUNTS, SCENE_COUNTS, CUT_LAYOUTS } from './comic.mjs';
 import { BUBBLE_FONTS } from './lettering.mjs';
 import { MODELS, SAMPLERS, usableReferences } from '../plugin/core.mjs';
@@ -301,6 +302,7 @@ function imagePage(page,{api,open,listen}){
     layoutRow.append(el('span','','컷 놓는 자리'),layoutChoice.wrap);layoutRow.title='문단마다: 컷마다 그 장면을 그린 문단 바로 뒤에 놓아 글과 그림이 번갈아 나옵니다. 답변 아래 이어서: 모든 컷을 답변 끝에 한 줄로 이어 붙입니다.';
     pageBox.append(formatChoice.wrap,pageHelp,scenesRow,countRow,layoutRow);
     fields.maxScenes={read:()=>scenes};
+    const plusCounts=plusCountPicker({scenes,fixed:c.fixedScenes,row:scenesRow,onMax:n=>{scenes=n;page.dispatchEvent(new Event('input'));},onFixed:()=>page.dispatchEvent(new Event('input'))});fields.fixedScenes={read:plusCounts.read}; // [add] 씬북+ 그릴 장수: AI 자동 / 정확히 N장
     fields.cutLayout={read:()=>cutLayout};
     const bubbles=addField(pageBox,fields,'speechBubbles','말풍선에 대사 넣기',c.speechBubbles,{type:'checkbox',help:'칸마다 대사 한 줄을 말풍선에 넣습니다.'});
     const lettering=addField(pageBox,fields,'bubbleLettering','대사는 씬북이 써넣기',c.bubbleLettering!==false,{type:'checkbox',help:'NovelAI가 그린 말풍선을 찾아, 뭉개진 글자를 지우고 대사를 또렷한 글자로 다시 써넣습니다. 끄면 NovelAI가 그린 글자 그대로 둡니다. 처음 쓸 때 말풍선 찾는 도구(약 26MB)를 한 번 불러옵니다.'});
@@ -320,11 +322,9 @@ function imagePage(page,{api,open,listen}){
         for(const option of formatChoice.wrap.children)option.disabled=!v5&&option.dataset.value!=='single';
         const cuts=format==='cuts',pageMode=!['single','cuts'].includes(format);
         // Cuts of one picture make no episode: choosing cuts starts from four.
-        if(cuts&&lastFormat!=='cuts'&&scenes<2){scenes=4;scenesChoice.set('4');}
+        if(cuts&&lastFormat!=='cuts'&&scenes<2&&!plusCounts.read()/* [add] */){scenes=4;scenesChoice.set('4');plusCounts.setMax(4);/* [add] */}
         lastFormat=format;
 
-        scenesLabel.textContent=pageMode?'최대 페이지':'최대 장 수';
-        scenesRow.title='AI가 그릴 만한 순간만 골라 이 수 안에서 그립니다. 짧거나 조용한 답변은 한 장만 그릴 수 있습니다.';
         countRow.hidden=!(pageMode||cuts);layoutRow.hidden=!cuts;bubbles.closest('.ap2-field').hidden=!(pageMode||cuts);
         lettering.closest('.ap2-field').hidden=!(pageMode||cuts)||!bubbles.checked;bubbleFont.closest('.ap2-field').hidden=lettering.closest('.ap2-field').hidden||!lettering.checked;bubbleFontName.closest('.ap2-field').hidden=bubbleFont.closest('.ap2-field').hidden||bubbleFont.value!=='custom';plusKo.closest('.ap2-field').hidden=bubbleFont.closest('.ap2-field').hidden; /* [add] 씬북+ */
         const about=PAGE_FORMATS.find(([id])=>id===format)?.[2]??'';
@@ -444,7 +444,7 @@ export function studio(api,{page:first='home',host=null}={}){
     const display=id=>{const page=cached.get(id);for(const node of pages.children){const on=node===(page??loading);if(node.hidden===on)node.hidden=!on;}};
     // What a page was built from. A page is rebuilt only when this no longer matches.
     const DEPENDS={prompt:['look','style','negative','quality','leanPrompt','analysisPrompt','injectionPrompt','model'],
-        image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','pageFormat','panelCount','cutLayout','speechBubbles','bubbleLettering','bubbleTranslate'/* [add] 씬북+ */,'bubbleFont','bubbleFontName','style','negative','look','quality','references'],
+        image:['model','width','height','autoSize','steps','scale','budgetGuard','sampler','scheduler','seed','cfgRescale','useCoords','useOrder','transparent','profileId','analysisMode','contextMessages','analysisLength','maxScenes','fixedScenes'/* [add] */,'pageFormat','panelCount','cutLayout','speechBubbles','bubbleLettering','bubbleTranslate'/* [add] 씬북+ */,'bubbleFont','bubbleFontName','style','negative','look','quality','references'],
         display:['placement','displayWidth','compact','captions','imageTools','frame','frameWide','frameInk'],references:['model','references']};
     const signature=id=>{
         if(DEPENDS[id]){const s=api.settings();return JSON.stringify([DEPENDS[id].map(key=>s[key]),['image','prompt'].includes(id)/* [add] 씬북+ 프롬프트 탭 프리셋 칸도 */?(s.presets??[]).map(p=>p.name):id==='display'?(s.customFrames??[]).map(f=>f.id):0,api.activeStyle?.()/* [add] 씬북+ 고른 프리셋이 바뀌면 다시 그림 */]);}
