@@ -2,6 +2,8 @@
 const {chromium}=require("playwright");
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==','base64');
 exports.png=png;
+// 진짜 서버처럼 정해진 칸만 돌려줌(server-plugin의 normalizeScene · 칸 정보 page는 서버에 안 남음)
+const served=s=>Object.fromEntries(['title','prompt','camera','evidence','negative','after','finalPrompt','characters'].map(k=>[k,s?.[k]??({title:'삽화',characters:[],after:10000,finalPrompt:false}[k]??'')]));exports.served=served;
 exports.open=async({w=400,h=850,touch=true,realImages=false,realJobs=false}={})=>{
  const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch,acceptDownloads:true});const p=await ctx.newPage();p.setDefaultTimeout(8000);
  const st={gens:[],mode:'ok',slow:0,jobs:[],deleted:[],saves:0,uploads:0};
@@ -9,7 +11,7 @@ exports.open=async({w=400,h=850,touch=true,realImages=false,realJobs=false}={})=
  await p.route('**/api/plugins/autopic2/health',r=>r.fulfill({json:{version:'0.5.3',models:{},hasKey:true}}));
  if(!realJobs)await p.route('**/api/plugins/autopic2/jobs',r=>r.fulfill({json:{jobs:st.jobs}}));
  await p.route('**/api/plugins/autopic2/generate',async r=>{const x=r.request().postDataJSON();st.gens.push(x);const mode=st.mode;if(st.slow)await new Promise(q=>setTimeout(q,st.slow));
-  const job={id:x.id,url:`/user/images/autopic2/${x.id}.png`,status:'done',created:Date.now(),scene:x.scene,config:x.config,seed:x.config.seed===-1?7:x.config.seed};
+  const job={id:x.id,url:`/user/images/autopic2/${x.id}.png`,status:'done',created:Date.now(),scene:served(x.scene),config:x.config,...(x.edit?{edit:{mode:x.edit.mode,source:x.edit.source}}:{}),seed:x.config.seed===-1?7:x.config.seed};
   if(mode==='drop'){st.jobs.unshift(job);return r.abort('connectionreset');}
   if(mode==='empty')return r.fulfill({status:200,body:''});
   if(mode==='html')return r.fulfill({status:502,contentType:'text/html',body:'<html>Bad gateway</html>'});

@@ -41,7 +41,7 @@ const CSS=`
 `;
 function css(){if(document.getElementById('ap2-plus-ep-css'))return;const style=el('style');style.id='ap2-plus-ep-css';style.textContent=CSS;document.head.append(style);}
 const store=()=>{try{return SillyTavern.getContext();}catch{return null;}};
-// 마지막에 고른 구성. 처음 값은 세로 웹툰 · AI 자동 · 자동 칸 · 답변 아래.
+// 마지막에 고른 구성. 처음 값은 세로 웹툰 · AI 자동 · 자동 칸 · 답변 아래. 말풍선은 기억하지 않고 늘 그림 설정의 값으로 시작합니다(65차).
 export function cleanEpisodeChoice(value){
     const v=value&&typeof value==='object'?value:{},int=(x,ok,or)=>ok.includes(x)?x:or;
     return{format:int(v.format,FORMATS.map(([id])=>id),'webtoon'),count:int(v.count,[0,1,2,3,4,5,6],0),panelCount:int(v.panelCount,[0,2,3,4],0),bubbles:v.bubbles===true,placement:int(v.placement,['end','auto'],'end')};
@@ -77,7 +77,7 @@ async function ask(deps,choice,{from=1,to=blocksOf(deps).at(-1).index,count=choi
 
 // ---- 구성 창 ----
 function setup(deps,from=null){
-    css();const {target}=deps,blocks=blocksOf(deps),choice=cleanEpisodeChoice(from??store().extensionSettings[LAST]),allowed=pagesAllowed(target.config);
+    css();const {target}=deps,blocks=blocksOf(deps),choice=cleanEpisodeChoice(from??{...store().extensionSettings[LAST],bubbles:target.config.speechBubbles===true}),allowed=pagesAllowed(target.config);
     const {dialog,body}=modal('답변 전체 그리기',`본문 ${blocks.length}문단을 처음부터 끝까지 한 편으로 나눕니다.`);
     const row=(title,node)=>{const box=el('div','ap2-quick-shape');box.append(el('span','',title),node);body.append(box);return box;};
     body.append(el('blockquote','ap2-excerpt',blocks.map(b=>b.content).join('\n').slice(0,240)));
@@ -87,13 +87,13 @@ function setup(deps,from=null){
     row('그릴 장수',segmented('그릴 장수',[['0','AI 자동'],...Array.from({length:EPISODE_MAX},(_,i)=>[String(i+1),`${i+1}장`])],String(choice.count),v=>{choice.count=Number(v);sync();}).wrap);body.append(help);sync();
     row('장당 칸',segmented('장당 칸',[['0',`자동 2~${PANELS_MAX}칸`],['2','2칸'],['3','3칸'],['4','4칸']],String(choice.panelCount),v=>{choice.panelCount=Number(v);}).wrap);
     row('놓는 자리',segmented('놓는 자리',[['end','답변 아래 이어서'],['auto','문단 뒤']],choice.placement,v=>{choice.placement=v;}).wrap);
-    const bubbles=field('말풍선',choice.bubbles,{type:'checkbox',help:'AI가 답변의 대사를 칸마다 한 줄씩 골라 말풍선에 넣습니다.'});bubbles.input.addEventListener('change',()=>{choice.bubbles=bubbles.read();});body.append(bubbles.wrap);
+    const bubbles=field('말풍선에 대사 넣기',choice.bubbles,{type:'checkbox',help:`AI가 답변의 중요한 대사를 골라 말풍선에 넣습니다. 여기서 바꾸면 이 한 편에만 적용됩니다. 대사는 씬북이 써넣기: ${target.config.bubbleLettering===false?'꺼짐':'켜짐'}(그림 설정)`});bubbles.input.addEventListener('change',()=>{choice.bubbles=bubbles.read();});body.append(bubbles.wrap);
     const link=plusLinkLine(deps.index,()=>{});if(link){body.append(link.row);link.sync('ai');}
     const footer=el('footer','ap2-footer'),saved=deps.viewState(target).plusEpisode;
     if(saved?.pages?.length)footer.append(button('저장된 콘티',()=>{dialog.close();return storyboard(deps,saved);}));
     const go=button('AI로 컷 나누기',async()=>{
         if(saved?.pages?.length&&!await confirmAction('콘티 다시 만들기','저장된 콘티를 새 콘티로 바꿀까요? 이미 그린 그림은 채팅에 그대로 남습니다.','새로 만들기'))return;
-        const c=store();c.extensionSettings[LAST]={...choice};c.saveSettingsDebounced();
+        const c=store();const {bubbles:_,...last}=choice;c.extensionSettings[LAST]=last;c.saveSettingsDebounced();
         const plan=await ask(deps,choice);if(!plan.pages.length)throw new Error('AI가 콘티를 쓰지 못했습니다. 그림은 그리지 않았습니다. 다시 누르면 AI에 새로 요청합니다.');
         await adopt(deps,plan,()=>dialog.close());
     },true,'fa-wand-magic-sparkles');go.disabled=!allowed;

@@ -4,6 +4,7 @@ import { openViewer } from './addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보
 import { formatFilter, rememberFormats } from './addon/gallery-format.mjs'; // [add] 씬북+ 그림 형식 칸
 import { plusCoverItem } from './addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
 import { plusPersonItem } from './addon/save-person.mjs'; // [add] 씬북+ 인물로 저장
+import { openFlat } from './addon/nai-bubbles.mjs'; // [add] 씬북+ 만화의 말풍선을 막는 글 빼기
 import { plusThumbNote } from './addon/preset-thumbs.mjs'; // [add] 씬북+ 완전 삭제 안내
 import { tidyGallery } from './addon/tidy.mjs'; // [add] 씬북+ 갤러리 위쪽 정리
 import { plusGotoPicture, plusMarkImported, plusGotoLabel } from './addon/goto-picture.mjs'; // [add] 씬북+ 원래 자리로 이동
@@ -142,7 +143,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced,previous:oldPa
         const shown=matches.filter(ready);
         const view=openViewer({items:shown,index:Math.max(0,shown.indexOf(job)),describe:item=>({actions:item.plusOld?[]:/* [add] 씬북+ 기록이 없는 오래된 그림 */[
             {label:'삽입',icon:'fa-plus',close:true,run:()=>{ensureScope();return api.recover(item);}},
-            {label:'편집',icon:'fa-sliders',close:true,run:()=>{ensureScope();plusMarkImported();/* [add] 씬북+ 최근 답변에 새로 만든다는 안내 */return api.importScene(item.pageScene??item.plainScene??item.scene,item.config);}},
+            {label:'편집',icon:'fa-sliders',close:true,run:()=>{ensureScope();plusMarkImported();/* [add] 씬북+ 최근 답변에 새로 만든다는 안내 */return api.importScene(item.pageScene??item.plainScene??openFlat(item)/* [add] 씬북+ */,item.config);}},
         ],more:[
             ...(item.plusOld?[]:[{label:plusGotoLabel(item),icon:'fa-location-crosshairs',close:true,run:()=>{ensureScope();return plusGotoPicture(item);}}]), // [add] 씬북+ 원래 자리로 이동
             favorites().has(item.id)?{label:'즐겨찾기에서 빼기',icon:'fa-heart-crack',close:true,run:()=>favorite(item,false)}:{label:'즐겨찾기',icon:'fa-heart',close:true,run:()=>favorite(item,true)},

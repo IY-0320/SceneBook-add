@@ -55,6 +55,7 @@ import { plusFixCount, plusFixPanels } from './src/addon/count-tags.mjs'; // [ad
 import { legacyCount, plusOldAnchor } from './src/addon/paragraphs.mjs'; // [add] 씬북+ 1.3.0 방식 문단 수
 import { activeStyleIndex, restyle, applyStylePreset, writeActiveStyle, STYLE_NONE, styleName, pinQuickStyle } from './src/addon/style-presets.mjs';
 import { plusCast } from './src/addon/page-shape.mjs'; // [add] 씬북+ 칸 모양 맞추기
+import { openFlat, markOpen } from './src/addon/nai-bubbles.mjs'; // [add] 씬북+ 만화의 말풍선을 막는 글 빼기
 import { formatScenes, pickedFormat, jobFormat, latestOf, formatLabel, plusLanding, plusKept, writeInFormat, rewriteScene, reanalyze, convertScenes, plusFollow } from './src/addon/regen-format.mjs'; // [add] 씬북+ 재생성 · 연필에서 그림 형식 따르기
 import { deleteIllustrationImages, deletedJobIds, removedFileIds, restoreHidden, hideEverywhere } from './src/addon/gallery-delete.mjs';
 import { parseAnalysisResponse, analysisLength as plusAnalysisLength } from './src/addon/analysis-response.mjs';
@@ -448,7 +449,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await plusGenerate(request,{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})},scenes[position].plusTry);/* [add] 씬북+ 연결이 끊기면 서버에서 찾음 */arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene??=scenes[position].plusScene??null/* [add] 씬북+ 손본 그림도 원래 장면을 이어받음 */)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(scenes[position].plusEp)job.episode=scenes[position].plusEp;if(scenes[position].plusLink)job.plusLink=scenes[position].plusLink;/* [add] 씬북+ 답변 전체 · 이어 그리기 */if(photo)job.photo=photo;plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
+            const job=await plusGenerate(request,{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})},scenes[position].plusTry);/* [add] 씬북+ 연결이 끊기면 서버에서 찾음 */arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene??=scenes[position].plusScene??null/* [add] 씬북+ 손본 그림도 원래 장면을 이어받음 */)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(scenes[position].plusEp)job.episode=scenes[position].plusEp;if(scenes[position].plusLink)job.plusLink=scenes[position].plusLink;/* [add] 씬북+ 답변 전체 · 이어 그리기 */if(photo)job.photo=photo;markOpen(job);plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             plusTold(scenes[position].plusAt??position,inserted?'done':'away',label); /* [add] 씬북+ 몇 장 중 몇 장이 됐는지(전에는 마지막 장이 되면 모두 됐다고 알림) */
             }catch(e){plusTold(scenes[position].plusAt??position,e.cancelled?'away':'failed');/* [add] 씬북+ */if(e.plusLostId){plusLost=e.plusLostId;const own=queue.items.find(x=>x.arrival===arrival);if(own)own.plusLost=plusLost;}/* [add] 씬북+ */if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
@@ -609,7 +610,7 @@ function chooseVersion(index,slot,selected){
 // with the picture's own size and scene. Otherwise it keeps the picture's own style.
 // The scene a picture was made from, ready to edit or draw again: a page with its
 // panels, or the scene as written before SceneBook put the prompt in order.
-function sourceScene(job){return job.pageScene??job.plainScene??job.scene;}
+function sourceScene(job){return job.pageScene??job.plainScene??openFlat(job)/* [add] 씬북+ 예전 만화의 말풍선 막는 글 */;}
 /* [add] 씬북+: 이 자리를 이미 그리는 중이면 AI에 묻기 전에 멈춤 */const plusBusy=(target,slot)=>{const key=`${target.scope}:${target.id}:${target.key}:${slot.id}`;if(queue.items.some(x=>x.key===key&&['waiting','running'].includes(x.state)))throw new Error('이 위치의 그림은 이미 생성 중입니다. 끝난 뒤 다시 눌러 주세요.');};
 /* [add] 씬북+: 그릴 수 없는 상태(키 없음 · 삭제된 참조)면 AI에 묻기 전에 멈춤 */const plusReady=async(target,slot,c=null)=>{plusBusy(target,slot);const health=await checkHealth();if(!health.hasKey)throw new Error('SillyTavern에서 NovelAI 키를 먼저 저장하세요.');const used=c?usableReferences(c.model,c.references??[]):[];if(used.length){const have=new Set((await request('references')).references.map(ref=>ref.id));if(used.some(ref=>!have.has(ref.id)))throw new Error('삭제된 참조 이미지가 포함되어 있습니다. 그림 고치기의 인물 배치 · 설정으로 열면 삭제된 참조를 빼고 다시 그릴 수 있습니다.');}};
 /* [add] 씬북+: 다시 그릴 때 그림 형식(want)을 따릅니다. 형식이 같으면 지금까지와 똑같이 그립니다. */async function plusRedraw(target,slot,job,config,scene=sourceScene(job),want=slot.photo?jobFormat(job):pickedFormat(slot,target.config),picked='',shape=''){const made=await formatScenes({job,scene,want,target,render:config,analyze,notice,settings:settings(),slot,shape,busy:()=>plusReady(target,slot,config)});if(picked&&slot.plusFormat!==picked){slot.plusFormat=picked;await saveMessage(target);}/* 연필에서 고른 형식은 이 자리의 재생성에도 (바로 저장) */return enqueue(target,made.scenes,slot.id,{...config,...made.config});}
@@ -726,7 +727,7 @@ async function openRetouch(index,slot,job){
     const health=await checkHealth();
     if(!serverAtLeast(health.version,0,5,3))throw new Error(`그림 손보기에는 씬북 서버 플러그인 0.5.3 이상이 필요합니다(지금 ${health.version}). 서버 플러그인을 교체하고 SillyTavern을 재시작하세요.`);
     // The prompt exactly as it was sent; a picture from before 0.6.2 has it put together again.
-    const base=job.scene?.finalPrompt?job.scene:compileScene(job.scene??{prompt:''},job.config),message=context().chat[index];
+    const base=job.scene?.finalPrompt?openFlat(job)/* [add] 씬북+ 만화의 말풍선 막는 글 */:compileScene(job.scene??{prompt:''},job.config),message=context().chat[index];
     retouchEditor({imageUrl:job.url,width:job.config.width,height:job.config.height,prompt:base.prompt,seed:job.seed,plusModel:job.config.model/* [add] 씬북+ 잔액 */,onSubmit:async({edit,prompt,keepSeed})=>{
         if(!prompt)throw new Error('프롬프트를 적어 주세요.');
         const target=capture(context().chat.indexOf(message));

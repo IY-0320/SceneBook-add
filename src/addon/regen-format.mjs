@@ -10,6 +10,7 @@ import { selectionRule } from './selection-rule.mjs';
 import { PAGE_FORMATS, pagesAllowed, withCuts, cutMode, pageFormat } from '../comic.mjs';
 import { sizeFor } from '../framing.mjs';
 import { el, field } from '../ui.mjs';
+import { openFlat } from './nai-bubbles.mjs';
 
 export const formatLabel=id=>PAGE_FORMATS.find(([x])=>x===id)?.[1]??id;
 // 그림이 그려진 형식: 'single' | 'cuts' | 'manga' | 'comic' | 'webtoon'
@@ -24,7 +25,7 @@ export function wantedFormat(config){
     return PAGE_FORMATS.some(([id])=>id===config?.pageFormat)?config.pageFormat:'single';
 }
 // 그 그림을 그린 장면(연필 창에 채우는 것과 같은 것)
-export const sceneOf=job=>job?.pageScene??job?.plainScene??job?.scene;
+export const sceneOf=job=>job?.pageScene??job?.plainScene??openFlat(job);
 // 그림 묶음: 형식을 바꾸거나 다시 그려 만든 그림은 '처음 그림' id를 plusFrom에 남깁니다(그림이 도착할 때 plusLanding).
 // 묶음이 같아야 같은 장면입니다. 한 자리에 장면이 다른 그림이 섞여 있어도(예: 잘못 그려진 웹툰) 그 지시를 불러오지 않습니다.
 // plusFrom이 없는 예전 그림은 자기 자신만의 묶음입니다.

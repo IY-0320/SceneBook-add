@@ -2,6 +2,7 @@ import { exactCount, exactStrips } from './addon/scene-count.mjs'; // [add] 씬�
 import { MODELS } from '../plugin/core.mjs';
 import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
 import { plusKoRule, plusNoKo, plusKoLine } from './addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
+import { openPrompt, openNegative } from './addon/nai-bubbles.mjs'; // [add] 씬북+ 말풍선을 막는 글 빼기
 import { plusPageShape } from './addon/page-shape.mjs'; // [add] 씬북+ 다른 모양으로 쓴 칸도 읽기
 
 // Multi-panel pages: one NovelAI picture laid out as a manga or comic page.
@@ -56,29 +57,12 @@ function header(format,count){
     return `a ${n}-panel full color comic page, clean lineart, cel shading, clean panel borders with thin white gutters`;
 }
 // Tags that fight a page: a heavy UC removes multiple views, screentone and halftone.
-const CONFLICTS={all:['multiple views','split screen','comic','comics','4koma','panel','panels','manga','toon','cartoon','webtoon','manhwa','manhua','comic strip','panel border','border','borders','frame','framed'],text:['text','texts','speech bubble','speech bubbles','thought bubble','dialogue','dialog','sound effects','sound effect','english text','korean text','japanese text','chinese text','text focus','caption','captions','lettering','letters','hangul'],manga:['monochrome','greyscale','grayscale','screentone','halftone','limited palette']};
-const bare=tag=>String(tag).toLowerCase().replace(/[{}\[\]()]/g,'').replace(/_/g,' ').trim();
-// What a page may not be told to avoid: being a comic at all, and, with bubbles on, any writing.
-const refused=(format,bubbles)=>new Set([...CONFLICTS.all,...(bubbles?CONFLICTS.text:[]),...(format==='manga'?CONFLICTS.manga:[])]);
-// The same tags asked against in a prompt, as a negative weight (-1::text ::), are taken out of it.
-function withoutRefusals(prompt,format,bubbles){
-    const drop=refused(format,bubbles);
-    return String(prompt??'').replace(/(-[\d.]+)::([\s\S]*?)::\s*,?/g,(all,weight,inner)=>{
-        const kept=inner.split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(bare(t)));
-        return kept.length===inner.split(',').filter(t=>t.trim()).length?all:kept.length?`${weight}::${kept.join(', ')}::, `:'';
-    }).replace(/\s*,(\s*,)+/g,',').replace(/ {2,}/g,' ').replace(/^[\s,]+|[\s,]+$/g,'');
-}
-function pageNegative(format,negative,bubbles){
-    const drop=refused(format,bubbles);
-    // A weight span in the UC (1.3::text, logo::) loses only the tags that fight the page.
-    const kept=splitTags(negative).map(tag=>{
-        const span=tag.match(/^(-?[\d.]+::)([\s\S]*?)(::)?$/);
-        if(!span)return drop.has(bare(tag))?'':tag;
-        const inner=span[2].split(',').map(t=>t.trim()).filter(t=>t&&!drop.has(bare(t)));
-        return inner.length?`${span[1]}${inner.join(', ')}::`:'';
-    }).filter(Boolean);
-    const extra=['panel numbers','page number','watermark',...(bubbles?[]:['speech bubble','text','sound effects']),...(format==='manga'?[]:['monochrome','greyscale'])];
-    return [...new Set([...kept,...extra])].join(', ');
+const CONFLICTS={all:['multiple views','split screen','comic','comics','4koma','panel','panels','manga','toon','cartoon','webtoon','manhwa','manhua','comic strip','panel border','border','borders','frame','framed'],manga:['monochrome','greyscale','grayscale','screentone','halftone','limited palette']};
+const refused=format=>new Set([...CONFLICTS.all,...(format==='manga'?CONFLICTS.manga:[])]);
+/* [add] 씬북+ 65차: 말풍선 · 글자를 막는 글은 말풍선 설정과 상관없이 만화에서 늘 뺍니다(nai-bubbles.mjs). 전에는 말풍선을 끄면 speech bubble, text를 UC에 넣었습니다. */
+function pageNegative(format,negative){
+    const kept=openNegative(negative,refused(format)),have=new Set(splitTags(kept).map(tag=>tag.toLowerCase()));
+    return[kept,...['panel numbers','page number','watermark',...(format==='manga'?[]:['monochrome','greyscale'])].filter(tag=>!have.has(tag))].filter(Boolean).join(', ');
 }
 
 // Page grids: panel cells in reading order, as fractions of the page, with white
@@ -129,7 +113,7 @@ export function pageRules(config,format='text'){
     if(cutMode(config))return`${cutRules(config)}\n${pageRules({...config,pageFormat:'webtoon'},format)}`;
     const label={manga:'black and white manga page',comic:'full color comic page',webtoon:'vertical webtoon strip'}[kind];
     const fixed=pagePanels(config),counts=fixed?[fixed]:[2,3,4],count=fixed?`exactly ${fixed}`:'2 to 4';
-    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last).'+plusKoRule(config)/* [add] 씬북+ 한국어 번역본 */+' Never add other text.':'No speech bubbles, captions, sound effects, numbers or other text anywhere.';
+    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last).'+plusKoRule(config)/* [add] 씬북+ 한국어 번역본 */+' Never add other text.':'Plan no dialogue: write no "Text:" part, and do not mention text, captions or speech bubbles at all, not even to refuse them.';
     const grids=counts.flatMap(n=>PAGE_GRIDS[n].map(([id,,desc])=>`${id} (${desc})`)).join('; ');
     const layout=kind==='webtoon'
         ?'Layout: panels stack in one column from top to bottom. Give each panel a height: short for a pause, a glance or a small reaction; medium; tall for the decisive beat, a full-body action or a wide view of the place. Never make every panel the same height.'
@@ -176,13 +160,14 @@ export function compilePage(scene,config,{look=''}={}){
     const occurrences=page.panels.flatMap((panel,i)=>panel.characters.map(c=>cells?{...c,...toPage(c,cells[i]),prompt:blushEars(plusNoKo(c.prompt))}:{...c,prompt:blushEars(plusNoKo(c.prompt))}/* [add] 씬북+ 번역은 그림에 안 보냄 */));
     // Too many appearances for the model: one description per person, placed by the sentences.
     const perPanel=occurrences.length&&occurrences.length<=limit;
-    const characters=perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit);
+    const drop=refused(format),open=c=>({...c,prompt:openPrompt(c.prompt,drop),negative:openNegative(c.negative,drop)}); /* [add] 씬북+ */
+    const characters=(perPanel?occurrences:[...new Map([...scene.characters??[],...occurrences].map(c=>[c.name||c.prompt,c])).values()].slice(0,limit)).map(open);
     const everyone=[scene.prompt,...page.panels.map(panel=>plusNoKo(panel.text)),...occurrences.map(c=>c.prompt),...(scene.characters??[]).map(c=>c.prompt)].join(', ');
-    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${blushEars(plusNoKo(panel.text)/* [add] 씬북+ */,everyone).replace(/[.,\s]+$/,'')}`).join('. ');
-    const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,config.speechBubbles?'':', no text').replace(/^,\s*/,''):'';
-    const prompt=[header(format,count),withoutRefusals(config.style,format,config.speechBubbles),withoutRefusals(blushEars(scene.prompt,everyone),format,config.speechBubbles),layoutSentence(page,format,cells),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
+    const panels=page.panels.map((panel,i)=>`${ORDER[i]} panel${cells?`, ${cells[i].name}`:''}: ${openPrompt(blushEars(plusNoKo(panel.text)/* [add] 씬북+ */,everyone),drop).replace(/[.,\s]+$/,'')}`).join('. ');
+    const quality=config.quality?MODELS[config.model].quality.replace(/,?\s*no text/,'').replace(/^,\s*/,''):'';
+    const prompt=[header(format,count),openPrompt(config.style,drop),openPrompt(blushEars(scene.prompt,everyone),drop),openPrompt(layoutSentence(page,format,cells),drop),panels,quality].map(part=>String(part??'').trim()).filter(Boolean).join(', ');
     return{
-        scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', '),config.speechBubbles),config.style),finalPrompt:true,characters},
+        scene:{...scene,camera:'',prompt,negative:withoutConflicts(pageNegative(format,[config.negative,scene.negative].filter(Boolean).join(', ')),config.style),finalPrompt:true,characters},
         config:{...config,useCoords:perPanel,...pageSize(format,page,config)},
     };
 }
