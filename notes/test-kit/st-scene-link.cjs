@@ -18,9 +18,9 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
   // 다시 쓰는 답변: 자기 자신이 아니라 앞 답변을 봄
   await p.evaluate(async()=>{const c=SillyTavern.getContext();await c.eventSource.emit(c.eventTypes.GENERATION_STARTED,'swipe',{},false);});ok('스와이프는 그 앞 답변 기준',/coat on chair/.test(prev(await inject())),prev(await inject()));
   g=await reply(`다음 날 아침, 집에서 눈을 떴다.\n\n${plan('new 집 침실','bedroom, morning')}`);ok('새 장면은 등록된 기본 복장',/school uniform/.test(text(g))&&!/white blouse/.test(text(g)));
-  g=await reply(`무언가를 떠올렸다.\n\n${plan('unsure','dim light')}`);ok('불확실하면 이어 쓰지 않음',/school uniform/.test(text(g)));
+  g=await reply(`무언가를 떠올렸다.\n\n${plan('unsure','dim light')}`);ok('불확실해도 옷은 그대로(65차에 바꿈)',/school uniform/.test(text(g)),text(g).slice(0,300));
   // 한 답변 안에서 장면 전환
-  n=st.gens.length;const two=plan('new 옥상','rooftop, sunset','red dress','옥상이다.').replace('\n-->','')+'\n'+plan('same','rooftop, sunset','','바람이 분다.').replace('<!--scenebook\n','').replace('\n-->','')+'\n'+plan('new 복도','hallway','','복도로 왔다.').replace('<!--scenebook\n','');await p.evaluate(m=>reply(m),`옥상이다.\n\n바람이 분다.\n\n복도로 왔다.\n\n${two}`);await wait(2000);const three=st.gens.slice(n).map(text);ok('한 답변 안에서도 이어지고 끊김',three.length===3&&/red dress/.test(three[0])&&/red dress/.test(three[1])&&!/red dress/.test(three[2]),three.length);
+  n=st.gens.length;const two=plan('new 옥상','rooftop, sunset','red dress','옥상이다.').replace('\n-->','')+'\n'+plan('same','rooftop, sunset','','바람이 분다.').replace('<!--scenebook\n','').replace('\n-->','')+'\n'+plan('new 복도','hallway','','복도로 왔다.').replace('<!--scenebook\n','');await p.evaluate(m=>reply(m),`옥상이다. 서연은 빨간 드레스로 갈아입었다.\n\n바람이 분다.\n\n복도로 왔다.\n\n${two}`);await wait(2000);const three=st.gens.slice(n).map(text);ok('한 답변 안에서도 이어짐 · 복도로 가도 옷은 그대로(65차에 바꿈)',three.length===3&&three.every(x=>/red dress/.test(x))&&!/rooftop/.test(three[2]),three.length);
   // 기본 복장으로 갈아입음
   g=await reply(`교복으로 갈아입었다.\n\n${plan('same','hallway','school uniform')}`);g=await reply(`걸었다.\n\n${plan('same','hallway')}`);ok('기본 복장으로 돌아오면 그대로',/school uniform/.test(text(g)));
   // 답변을 지우면 그 앞을 봄, 꺼 두면 지시 없음
@@ -58,8 +58,8 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
   // 연필로 옷과 장소를 고친 그림을 따라감
   await reply(`서연이 카페에 들어왔다.\n\n${plan('new 비 오는 카페','cafe, rain','black coat')}`);await p.evaluate(async()=>{const m=await import(X+'src/addon/host.mjs'),c=SillyTavern.getContext(),s=Object.values(c.chat.at(-1).extra.autopic2.views).at(-1).slots[0],v=structuredClone(s.versions[0]);v.id=crypto.randomUUID();delete v.plusLink;v.plainScene.prompt='1girl, bedroom, night';v.plainScene.characters[0].prompt=v.plainScene.characters[0].prompt.replace('black coat','pink pajamas');s.versions.push(v);s.selected=1;await c.saveChat();});
   let g=await reply(`침대에 누웠다.\n\n${plan('same','bedroom, night')}`);ok('고쳐 그린 그림을 이어감',/bedroom, night/.test(prev(await inject()))&&/pink pajamas/.test(text(g))&&!/black coat/.test(text(g)),prev(await inject()));
-  // 장면 편집에서 고친 옷(초안만 고침)
-  await host({automatic:'review'});await p.evaluate(m=>reply(m),`거리로 나왔다.\n\n${plan('new 거리','street','black coat')}`);await p.evaluate(()=>{const d=Object.values(SillyTavern.getContext().chat.at(-1).extra.autopic2.views).at(-1).draft[0].characters[0];d.prompt=d.prompt.replace('black coat','blue dress');});await host({automatic:'generate'});g=await reply(`걸었다.\n\n${plan('same','street')}`);ok('장면 편집에서 고친 옷',/blue dress/.test(text(g))&&!/black coat/.test(text(g)));
+  // 안 그린 초안은 기준이 아님(65차에 바꿈: 실제로 그려진 그림만)
+  await host({automatic:'review'});await p.evaluate(m=>reply(m),`거리로 나왔다.\n\n${plan('move 거리','street','black coat')}`);await p.evaluate(()=>{const d=Object.values(SillyTavern.getContext().chat.at(-1).extra.autopic2.views).at(-1).draft[0].characters[0];d.prompt+=', blue dress';});await host({automatic:'generate'});g=await reply(`걸었다.\n\n${plan('same','street')}`);ok('안 그린 초안의 옷은 안 이어짐',/pink pajamas/.test(text(g))&&!/blue dress/.test(text(g)));
   // 계산: AI가 고쳐 쓴 옷 · 옷과 자세를 함께 고침 · 다른 외형 · 처음 그림 지움
   const r=await p.evaluate(async()=>{const L=await import(X+'src/addon/scene-link.mjs'),C=await import(X+'src/context.mjs'),core=await import(X+'plugin/core.mjs');
    const lib=[{id:'m',name:'미나',appearance:'girl, black hair, blue eyes',outfit:'school uniform, red ribbon',profiles:[{id:'p1',name:'무대',appearance:'girl, blonde wig',outfit:'red dress, tiara'}]}],cc=ch=>C.compileCharacter({name:'미나',action:'girl, standing, smile',...ch},lib);

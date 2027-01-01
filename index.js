@@ -302,7 +302,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
         let value;try{value=parseAnalysisResponse(response?.content,parsePlanJson).value;}catch(e){try{value=readAnalysisReply(response?.content);}catch{throw new Error(`분석 응답을 형식 복구 후에도 읽지 못했습니다. 기존 초안은 유지됩니다. ${CUT_REPLY_HELP} · ${e.message}`);}} /* [add] 씬북+ 응답 읽기, 안 되면 원본 읽기 */
         if(!Array.isArray(value.scenes)||value.scenes.length>(target.config.plusEpisode?64:existing.length||!exactCount(target.config)?target.config.maxScenes:64)/* [add] 씬북+ 정확한 장수면 많이 써 와도 골라 씀 */)throw new Error('분석 결과의 장면 수가 설정과 맞지 않습니다.');
         if(existing.length&&value.scenes.length!==existing.length)throw new Error('수정 중 장면 수가 바뀌었습니다. 기존 초안을 유지합니다.');
-        const errors=[],accepted=[],plusLink=linkReader(existing.length?{}:target.config)/* [add] 씬북+ 이어 그리기 */;
+        const errors=[],accepted=[],plusLink=linkReader(target.config,{existing,direction,total:value.scenes.length})/* [add] 씬북+ 이어 그리기 */;
         for(const [i,input] of value.scenes.entries()){
             try{
                 const link=plusLink.open(input); // [add]
@@ -313,7 +313,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
                 if(page&&!String(raw.prompt??'').trim())raw.prompt=page.layout||page.panels[0].text;if(page)raw.characters=plusCast(raw.characters).slice(0,MODELS[target.config.model].characters);/* [add] 씬북+ 칸이 있으면 장면 쪽 인물 값 때문에 버리지 않음 */
                 const scene=normalizeScene({...raw,title:'',characters:(page||existing[i]?(raw.characters??[]):readingOrder(raw.characters??[])).map(ch=>{
                     const identity=target.config.library.find(x=>x.id===ch.id||x.name===ch.name),state=states?.get(identity?.id);
-                    return compileCharacter(link.wear(state?{...ch,outfit:target.config.plusLink&&state.basis==='default'&&state.at===undefined?''/* [add] 기본 복장뿐이면 앞 장면의 옷(없으면 기본 복장) */:state.outfit,profileId:state.profileId||ch.profileId}:ch),target.config.library,target.config.playerMode);
+                    return compileCharacter(link.wear(state?{...ch,outfit:target.config.plusLink&&state.at===undefined&&(state.basis==='default'||target.config.plusLink.base?.known?.includes(identity?.name))?''/* [add] 이번 본문에서 바뀐 것이 아니면 앞 장면의 옷(없으면 기본 복장) */:state.outfit,profileId:state.profileId||ch.profileId}:ch),target.config.library,target.config.playerMode);
                 }).filter(Boolean)},target.config.model,target.snapshot.blocks.length);
                 if(existing.length&&!existing.some(x=>x.after===scene.after))throw new Error('부분 수정에서 삽입 위치가 바뀌었습니다.');
                 const size=orientation(input.size);if(size)scene.size=size;else if(existing[i]?.size)scene.size=existing[i].size;

@@ -2,7 +2,7 @@
 // opened by a line reading "scene". It costs fewer reply tokens than JSON and
 // has no brackets or escapes for a model to get wrong.
 const SCENE_KEYS={camera:'camera',view:'camera',shot:'shot',prompt:'prompt',negative:'negative',uc:'negative',quote:'evidence',evidence:'evidence',title:'ignored',layout:'layout',grid:'grid',size:'size',ratio:'size',after:'after',paragraph:'after',link:'link'/* [add] 씬북+ 이어 그리기 */};
-const CHARACTER_KEYS={action:'action',outfit:'outfit',appearance:'appearance',profile:'profileId',profileid:'profileId'};
+const CHARACTER_KEYS={action:'action',outfit:'outfit',appearance:'appearance',profile:'profileId',profileid:'profileId',change:'change'/* [add] 씬북+ 옷이 바뀐 근거 */};
 // Models dress the keys up despite the layout: "- **prompt:** ...", "1. camera: ...",
 // "char 2: ...". The key is read through bullets, numbering and bold marks.
 const header=/^[\s#\[\-=*]*scene\s*\d*[\s\]:\-=*]*$/i,field=/^\s*(?:[-*•]\s*|\d+[.)]\s*)?\*{0,2}([A-Za-z]+)(?:[ \t]*\d+)?\*{0,2}[ \t]*[:=]\s*(.*)$/;
@@ -45,7 +45,7 @@ export function parsePlanText(input){
                 if(wx!==null||wy!==null){character.x=wx??.5;character.y=wy??.5;}}
             last=null;continue;
         }
-        if(match&&character&&Object.hasOwn(CHARACTER_KEYS,key)){last=[character,CHARACTER_KEYS[key]];character[last[1]]=clean(match[2]);continue;}
+        if(match&&character&&Object.hasOwn(CHARACTER_KEYS,key)){if(key==='change'){(character.change??=[]).push(clean(match[2]));last=[character.change,character.change.length-1];continue;} /* [add] 씬북+ 여러 줄 */last=[character,CHARACTER_KEYS[key]];character[last[1]]=clean(match[2]);continue;}
         if(match&&Object.hasOwn(SCENE_KEYS,key)){
             const name=SCENE_KEYS[key];
             // A title line is read and dropped: pictures have no titles.

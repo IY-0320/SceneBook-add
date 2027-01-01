@@ -1,24 +1,25 @@
 // 씬북+ · 같은 장면 자동 이어 그리기 (59차): 규칙과 계산. 화면은 scene-link-ui.mjs.
 // - 앞 답변의 마지막 장면(배경 · 날씨 · 소품 · 옷)을 '장면 상태'로 읽어, 원래 보내던 장면 쓰기 요청에 함께 보냅니다(AI 요청을 더 하지 않음).
-// - AI는 장면마다 link: same / new 장소 이름 / unsure 를 적습니다.
-//   same이면 AI가 옷을 비워 둔 인물에게 앞 장면의 옷을 입힙니다. new · unsure면 앞 장면에서 아무것도 가져오지 않습니다.
+// - AI는 장면마다 link(same · move · later · newday · past · back · unsure)를 적고, 옷이 바뀌면 change에 본문 문장과 함께 적습니다.
+//   장소 · 시간 · 옷 · 배경을 따로 판단하는 일은 scene-state.mjs, 본문 근거는 outfit-proof.mjs, 배경은 place-words.mjs(65차).
+// - 기준은 실제로 그려진 그림만. 안 그린 콘티 · 실패 · 대기는 기준이 아닙니다.
 // - 기준은 저장하지 않고 채팅 기록에서 매번 찾습니다 → 답변을 고치거나 지우고 넘겨도 그때 보이는 답변을 따릅니다.
 // - 사용자가 [변경] · [해제]한 것만 그 답변에 plusBase로 적습니다.
 import { sourceKey } from '../../plugin/core.mjs';
 import { tagKind, onlyWear, wearBefore, headWord } from './outfit-words.mjs';
+import { sceneReader, settingOf, personOf } from './scene-state.mjs';
+import { heldIn, groupOf } from './place-words.mjs';
+export { settingOf };
+export { readLink } from './scene-state.mjs';
 
 export const LINK_KEY='autopic2_scene_link';
-const KEY='autopic2',LOOK_BACK=60,MAX_PLACE=600;
+const KEY='autopic2',LOOK_BACK=60,TALE_MAX=60000;
 const stContext=()=>{try{return globalThis.SillyTavern.getContext();}catch{return null;}};
 export const linkOn=()=>stContext()?.extensionSettings?.[LINK_KEY]!==false;
 
 const clean=value=>typeof value==='string'?value.trim():'',same=(a,b)=>clean(a).toLowerCase().replace(/\s+/g,' ')===clean(b).toLowerCase().replace(/\s+/g,' ');
-// 원본 context.mjs의 '그대로' 표현과 같은 뜻
-const UNCHANGED=/^(?:same(?: as (?:before|usual|default|always))?|unchanged|default|usual|as before|as usual|기본|그대로|평소|원래)$/i;
-const COUNT=/^(?:\d+\+?\s*(?:girls?|boys?|others?|people|persons?)|multiple (?:girls|boys|others)|solo|solo focus|couple|group|crowd|no humans)$/i;
-export const settingOf=prompt=>clean(prompt).split(',').map(x=>x.trim()).filter(x=>x&&!COUNT.test(x)).join(', ').slice(0,MAX_PLACE);
-const entryOf=(library,ch)=>library?.find(x=>x.name&&x.name===ch?.name)??library?.find(x=>x.id&&x.id===ch?.id)??null;
-const nameOf=(library,ch)=>entryOf(library,ch)?.name??clean(ch?.name);
+const entryOf=(library,ch,known=[])=>personOf(library??[],known,ch)?.entry??null;
+const nameOf=(library,ch,known=[])=>personOf(library??[],known,ch)?.key??clean(ch?.name);
 
 // ---- 앞 장면 찾기 ----
 const castOf=scene=>[...(scene?.characters??[]),...(scene?.page?.panels??[]).flatMap(panel=>panel.characters??[])];
@@ -53,26 +54,28 @@ export function plusRevised(merged,proposed,scope){
     if(scope!=='characters'||!merged.plusLink||merged.page?.panels?.length/* 칸은 안 바뀜 */)return merged;
     merged.characters.forEach((ch,i)=>{const look=proposed.characters[i]?.plusLook;if(look)ch.plusLook=look;});merged.plusLink=plusRedo(merged.plusLink,merged);return merged;
 }
-// 장면 하나 → 장면 상태 {label, place, worn:{이름:{outfit, profileId}}, people:[이름]}
+// 장면 하나 → 장면 상태 {label, place, worn:{이름:{outfit, profileId, look, spare, bare, held}}, known:[옷이 정해진 사람], people:[이 장면에 나온 사람], seen:본문 어디까지, hold:회상 밖의 현재}
 export function stateOf(scene,library=[]){
     if(!scene||scene.finalPrompt)return null;
-    const place=settingOf(scene.prompt),cast=castOf(scene),worn={};
-    const last=new Map(cast.map(ch=>[nameOf(library,ch),ch]));
-    if(scene.plusLink){
-        Object.assign(worn,structuredClone(scene.plusLink.worn??{}));
+    const link=scene.plusLink,known=link?.known??[],place=settingOf(scene.prompt),cast=castOf(scene),worn={};
+    const last=new Map(cast.map(ch=>[nameOf(library,ch,known),ch]));
+    if(link){
+        Object.assign(worn,structuredClone(link.worn??{}));
         for(const [name,ch] of last){
-            const said=scene.plusLink.said?.[name];if(!name||said===undefined)continue;
+            const said=link.said?.[name];if(!name)continue;if(said===undefined){const own=leftOutfit(ch).join(', ');if(own&&!same(own,entryOf(library,ch,known)?.outfit))worn[name]={...worn[name],outfit:own};continue;} /* 다른 장에서 옮겨 온 칸의 인물 */
             // AI로 고쳐 쓴 인물은 복장 기록 자체가 다르고, 사람이 고친 인물은 글만 다릅니다.
-            const again=clean(ch.plusLook?.outfit)!==clean(scene.plusLink.wore?.[name]),redo=ch.plusLook?.said??scene.plusLink.redo?.[clean(ch.name)],entry=entryOf(library,ch),fixed=again?(redo===undefined?null:editedOutfit(ch,redo,entry))??leftOutfit(ch).join(', '):editedOutfit(ch,redo??said,entry);if(fixed===null)continue;
-            const profileId=clean(ch.profileId)||(said.startsWith(clean(ch.plusLook?.look))?worn[name]?.profileId:'');
-            if(!fixed&&!profileId||!profileId&&same(fixed,entryOf(library,ch)?.outfit))delete worn[name];else worn[name]={...(fixed?{outfit:fixed}:{}),...(profileId?{profileId}:{})};
+            const again=clean(ch.plusLook?.outfit)!==clean(link.wore?.[name]),redo=ch.plusLook?.said??link.redo?.[clean(ch.name)],entry=entryOf(library,ch,known),fixed=again?(redo===undefined?null:editedOutfit(ch,redo,entry))??leftOutfit(ch).join(', '):editedOutfit(ch,redo??said,entry);if(fixed===null)continue;
+            const profileId=clean(ch.profileId)||(said.startsWith(clean(ch.plusLook?.look))?worn[name]?.profileId:''),{outfit:_,profileId:__,...rest}=worn[name]??{};
+            const plain=!fixed&&!profileId||!profileId&&same(fixed,entry?.outfit);
+            if(plain&&!Object.keys(rest).length)delete worn[name];else worn[name]={...rest,...(fixed&&!plain?{outfit:fixed}:{}),...(profileId?{profileId}:{})};
         }
     }
-    else for(const ch of cast.map(c=>({...c,plusLook:{...c.plusLook,outfit:leftOutfit(c).join(', ')}}))){const name=nameOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entryOf(library,ch)?.outfit))worn[name]={outfit};}
-    if(!place&&!Object.keys(worn).length)return null;
+    else for(const ch of cast.map(c=>({...c,plusLook:{...c.plusLook,outfit:leftOutfit(c).join(', ')}}))){const name=nameOf(library,ch),entry=entryOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entry?.outfit))worn[name]={outfit};if(name&&!entry&&clean(ch.plusLook?.look))worn[name]={...worn[name],look:clean(ch.plusLook.look)};}
+    for(const [name,ch] of last){const held=heldIn(ch.prompt);if(!name)continue;if(held.length)worn[name]={...worn[name],held};else if(worn[name]?.held){delete worn[name].held;if(!Object.keys(worn[name]).length)delete worn[name];}}
+    if(!place&&!Object.keys(worn).length&&!last.size)return null;
     // 사람이 배경을 아예 다른 곳으로 고쳤으면 예전 장면 이름을 쓰지 않습니다.
-    const was=scene.plusLink?.place===undefined?null:new Set(tagsOf(scene.plusLink.place).map(bare)),moved=!!was?.size&&!!place&&!tagsOf(place).some(tag=>was.has(bare(tag)));
-    return{label:!moved&&clean(scene.plusLink?.label)||place.split(', ').slice(0,2).join(', ').slice(0,40)||'앞 장면',place,worn,people:[...new Set([...cast.map(ch=>nameOf(library,ch)),...Object.keys(worn)].filter(Boolean))]};
+    const was=link?.place===undefined?null:new Set(tagsOf(link.place).map(bare)),moved=!!was?.size&&!!place&&!tagsOf(place).some(tag=>was.has(bare(tag))),people=[...new Set([...last.keys(),...Object.keys(worn)].filter(Boolean))];
+    return{label:!moved&&clean(link?.label)||place.split(', ').slice(0,2).join(', ').slice(0,40)||'앞 장면',place,worn,people,known:[...new Set([...known,...people])],...(link?.seen!==undefined?{seen:link.seen}:{}),...(link?.hold?{hold:structuredClone(link.hold)}:{})};
 }
 // 그림 하나 → 장면 상태. 고쳐서 다시 그린 그림은 고친 내용을 따르고, 장면 이름 · 옷은 처음 그릴 때의 기록에서 이어받습니다.
 export function slotState(slot,job,library=[],planned=null){
@@ -82,45 +85,51 @@ export function slotState(slot,job,library=[],planned=null){
 }
 // 같은 자리에 다시 그린 그림도 처음 그림의 기록을 이어받습니다(처음 그림을 지워도 남게).
 export function keepLink(slot,job){if(job.plusLink||job.photo)return;const from=slot.versions.slice(0,(slot.selected??0)+1).findLast(v=>v.plusLink)??slot.versions.findLast(v=>v.plusLink);if(from)job.plusLink=structuredClone(from.plusLink);}
-const lastJob=view=>(view?.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length).at(-1);
+// 답변 하나에서 이야기로 가장 뒤에 있는, 실제로 그려진 그림. 늦게 그렸어도 앞 장면이면 앞 장면입니다.
+function lastShown(view,until){
+    const list=(view?.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length).map((slot,order)=>{
+        const job=slot.versions[slot.selected]??slot.versions.at(-1),link=slot.versions.findLast(v=>v.plusLink)?.plusLink,page=slot.episode&&view.plusEpisode?.id===slot.episode.id?view.plusEpisode.pages.findIndex(x=>x.plusEp?.no===slot.episode.no):-1;
+        const draft=(view.draft??[]).findIndex(x=>x.plusLink?.id&&slot.versions.some(v=>v.plusLink?.id===x.plusLink.id)),planned=page>=0?view.plusEpisode.pages[page]:draft>=0?view.draft[draft]:null;
+        const blocks=(planned?.plusSpan?.panels??[]).flatMap(p=>[...(p.blocks??[]),...(p.range??[])]),spot=blocks.length?Math.max(...blocks):link?.seen??(slot.anchor?.index||Infinity);
+        return{slot,job,planned,spot,turn:slot.episode?slot.episode.no:draft>=0?draft:order,order};
+    }).filter(x=>x.job&&!x.job.failed&&x.job.url&&x.spot<until);
+    return list.sort((a,b)=>a.spot-b.spot||a.turn-b.turn||a.order-b.order).at(-1)??null;
+}
 function stateIn(message,library,until=Infinity){
     const own=message.extra?.[KEY];if(!own)return null;
     if(own.plusBase&&until===Infinity)return own.plusBase.off?{off:true}:{...structuredClone(own.plusBase.state),pinned:true};
-    const view=own.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)];if(!view)return null;
-    const slots=(view.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length),whole=until===Infinity,shown=s=>s?.versions[s.selected]??s?.versions.at(-1);
-    let slot=null,state=null;
-    // 답변 전체 그리기를 했으면 그 편의 마지막 장이 이 답변의 끝 장면
-    const episode=whole&&slots.findLast(s=>s.episode)?.episode.id;
-    if(episode){
-        const plan=view.plusEpisode?.id===episode?view.plusEpisode:null,page=plan?.pages.at(-1);
-        slot=page?slots.find(s=>s.episode?.id===episode&&s.episode.no===page.plusEp?.no)??null:slots.filter(s=>s.episode?.id===episode).at(-1);
-        state=(slot&&slotState(slot,shown(slot),library,page))??stateOf(page,library);slot??=slots.findLast(s=>s.episode?.id===episode);
-    }
-    // 마지막 장면 지시. 그 지시로 그린 그림이 있으면 그림을 봅니다(사람이 고쳐 그렸을 수 있음).
-    if(!state){
-        const scene=(view.draft??[]).filter(x=>x.after<until&&!x.finalPrompt).at(-1),id=scene?.plusLink?.id;
-        slot=id?slots.findLast(s=>s.versions.some(v=>v.plusLink?.id===id))??null:null;
-        state=(slot&&slotState(slot,shown(slot),library,scene))??stateOf(scene,library);
-    }
-    if(!state&&whole){slot=lastJob(view);state=slot?slotState(slot,shown(slot),library):null;}
-    const job=shown(slot??lastJob(view));
-    return state&&{...state,url:job?.url??'',jobId:job?.id??''};
+    const view=own.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)],last=view&&lastShown(view,until);if(!last)return null;
+    const state=slotState(last.slot,last.job,library,last.planned);
+    return state&&{...state,...(Number.isFinite(last.spot)?{seen:last.spot}:{}),url:last.job.url??'',jobId:last.job.id??''};
 }
 // before번째 메시지를 그릴 때 이어 갈 장면. 없으면 null, 사용자가 끊었으면 {off:true}.
 // until: 고른 문단 그리기에서, 같은 답변의 그 문단보다 앞선 장면까지 봅니다.
 export function linkBase(chat,before,library=[],until=0){
-    if(until>0&&chat[before]){const own=stateIn(chat[before],library,until);if(own)return{...own,gap:0};}
+    if(until>0&&chat[before]){const own=stateIn(chat[before],library,until);if(own)return{...own,at:before,gap:0};}
     for(let i=Math.min(before,chat.length)-1;i>=0&&i>=before-LOOK_BACK;i--){
         const m=chat[i];if(!m||m.is_user||m.is_system)continue;
         const state=stateIn(m,library);if(state)return{...state,at:i,gap:before-i};
     }
     return null;
 }
-// 장면을 쓰는 요청의 설정에 이어 그리기를 싣습니다. 꺼져 있으면 설정을 그대로 돌려줍니다.
+// 앞 그림 뒤부터 이번 답변까지의 본문. 그림 없이 지나간 답변과 내 메시지도 들어갑니다.
+const line=m=>({text:String(m.mes??''),name:String(m.name??''),...(m.is_user?{user:true}:{})});
+function taleOf(chat,index,base){
+    const own=chat[index]?line(chat[index]):null,tale=[],at=base&&!base.off?base.at:undefined,player=stContext()?.name1??'';
+    if(at===index&&own)return{own:{...own,from:base.seen??0},player};
+    if(at!==undefined){let size=0;for(let i=index-1;i>=at;i--){const m=chat[i];if(!m||m.is_system&&!m.extra?.[KEY]?.views)continue;size+=String(m.mes??'').length;if(size>TALE_MAX)break;if(i===at&&base.seen===undefined)break;tale.unshift({...line(m),...(i===at?{from:base.seen}:{})});}}
+    return{own,tale,player};
+}
+// 장면을 쓰는 요청의 설정에 이어 그리기를 싣습니다. 꺼져 있으면 이번 본문만 싣습니다(만화 한 장 안의 칸끼리는 이어짐).
 export function plusLinked(config,chat,index){
-    const {plusLink:old,...rest}=config;if(!linkOn())return rest;
-    const from=config.plusSelection?.blocks?.[0]??0,base=linkBase(chat,index,config.library??[],from);
-    return{...rest,plusLink:{base:base&&!base.off?base:null}};
+    const {plusLink:old,plusTale:_,...rest}=config;if(!linkOn())return{...rest,plusTale:taleOf(chat,index,null)};
+    const from=config.plusSelection?.blocks?.[0]??0,base=linkBase(chat,index,config.library??[],from),live=base&&!base.off?base:null;
+    return{...rest,plusLink:{base:live,...taleOf(chat,index,live)}};
+}
+// 답변 전체 그리기: 이어 그리기를 꺼도 한 편 안에서는 이어집니다. base를 주면 그 장 뒤에서 이어 갑니다.
+export function episodeLink(config,chat,index,base=null){
+    const {plusLink,plusTale}=plusLinked({...config,plusSelection:undefined},chat,index);
+    return base?{base:{...base,at:index,gap:0},...taleOf(chat,index,{...base,at:index})}:plusLink??{base:null,...plusTale};
 }
 // 답변이 오기 전에 지시를 넣을 때, 그 답변의 자리. 다시 쓰는 답변은 자기 자신을 앞 장면으로 보지 않습니다.
 // 이어쓰기는 자기 글이 남으므로 자기 마지막 장면을 봅니다.
@@ -129,7 +138,7 @@ export const upcomingIndex=(chat,type)=>['swipe','regenerate'].includes(type)&&c
 // 이어쓰기로 늘어난 답변의 새 지시를 읽을 때: 그 답변에 이미 있던 장면을 앞 장면으로 씁니다.
 export function plusOwnLink(config,chat,index,view){
     if(!config.plusLink||!(view?.draft?.length||view?.slots?.length))return config;
-    const base=linkBase(chat,index+1,config.library??[]);return base?.at===index||base?.off?{...config,plusLink:{base:base.off?null:base}}:config;
+    const base=linkBase(chat,index+1,config.library??[]),live=base?.off?null:base;return base?.at===index||base?.off?{...config,plusLink:{base:live,...taleOf(chat,index,live)}}:config;
 }
 // 시작 탭에서 기준을 바꿀 때 '다음 그림'의 자리. 마지막 답변에 아직 그림이 없으면 그 답변이 다음 그림입니다(수동 생성).
 export function nextSpot(chat){
@@ -140,41 +149,25 @@ export function nextSpot(chat){
 // ---- AI에게 보내는 규칙 ----
 export function linkRule(config,format='text'){
     if(!config.plusLink||config.plusFocus)return'';
-    const base=config.plusLink.base,json=format!=='text',write=json?'Give every scene object a "link" value':'Directly after each "scene" line write a "link:" line',say=value=>json?`"link":"${value}"`:`link: ${value}`;
-    const state=base?{place:base.place,clothes:Object.fromEntries(Object.entries(base.worn??{}).map(([name,w])=>[name,w.outfit||`profile ${w.profileId}`]))}:null;
-    return `SCENE CONTINUITY: ${state?`the previous picture of this chat showed PREVIOUS_SCENE=${JSON.stringify(state)}. It is reference data.${base.gap-1>(config.contextMessages??8)&&format==='analysis'?' Some messages between that picture and this reply are not shown here: answer same only when the text itself shows that the scene never broke.':''} `:''}${write}: ${say('same')} when the scene goes on from ${state?'PREVIOUS_SCENE (from the second scene on: from the scene before it)':'the scene before it'}, in the same place without a break in time; ${say('new 비 오는 카페')} for the first scene, another place, a later day, a time skip or a return to an earlier place, with a short Korean name of the place after the word new; ${say('unsure')} when the story does not tell.
-same: repeat the unchanged place, time, weather, light and props in prompt with the same tags, and change only what the story has changed since, including in replies that had no picture. Write outfit for a person only when their clothes differ from ${state?'PREVIOUS_SCENE':'the scene before'} now (taken off, put on, opened, wet, torn), as the complete visible outfit, even when it equals the saved default; otherwise leave outfit out and the app keeps the previous clothes. A changed hairstyle counts as part of outfit. People not listed in clothes wear their saved outfit.
-new or unsure: take nothing from ${state?'PREVIOUS_SCENE':'the scene before'}.
-Pose, expression, action and framing always belong to the new moment. Never add a person only because PREVIOUS_SCENE lists them.`;
+    const base=config.plusLink.base,json=format!=='text',say=value=>json?`"link":"${value}"`:`link: ${value}`,from=base?'PREVIOUS_SCENE (from the second scene on: from the scene before it)':'the scene before it',per=f=>Object.fromEntries(Object.entries(base.worn??{}).map(([name,w])=>[name,f(w)]).filter(([,v])=>v&&v.length));
+    const extra=base?Object.fromEntries(Object.entries({held:per(w=>w.held),takenOff:per(w=>w.spare),looks:per(w=>w.look)}).filter(([,v])=>Object.keys(v).length)):{};
+    const state=base?{place:base.place,...extra,clothes:per(w=>w.outfit||(w.profileId?`profile ${w.profileId}`:''))}:null;
+    return `SCENE CONTINUITY: ${state?`the previous picture of this chat showed PREVIOUS_SCENE=${JSON.stringify(state)}. It is reference data.${base.gap-1>(config.contextMessages??8)&&format==='analysis'?' Some messages between that picture and this reply are not shown here: answer same only when the text itself shows that the scene never broke.':''} `:''}${json?'Give every scene object a "link" value':'Directly after each "scene" line write a "link:" line'}, comparing it with ${from}:
+${say('same')} = same place, no break in time. ${say('move 비 오는 거리')} = the people go to another place at the same time of the story (also the first scene). ${say('later 카페')} = hours pass on the same day. ${say('newday 집 침실')} = the next day or later. ${say('past 어린 시절')} = this picture shows a memory, dream or imagined scene. ${say('back 카페')} = the story returns from it to the present. ${say('unsure')} = the story does not tell. After the word write a short Korean name of the place.
+PLACE: for same, repeat the unchanged place, furniture, props, time, weather and light in prompt with the same tags and change only what the text changed. Drop what ended: rain that stopped, a lamp switched off, an umbrella or book put away. Never keep two times of day or two kinds of weather. For another place write its own background.
+CLOTHES: clothes stay on when people move, and when hours pass. Leave outfit out for everybody whose clothes did not change${state?' since PREVIOUS_SCENE':''}; the app keeps them. Only when the text itself says that a person's clothes changed (taken off, put on, changed, opened, wet, torn, transformed, hair tied or let down, glasses off) ${json?'add to that character "change":[{"kind":"remove | add | replace | state","tags":"English tags of the item","quote":"exact words of the text that say it"}]':'write under that char a line: change: remove | black coat | exact words of the text that say it. The first word is remove, add, replace (a whole new outfit) or state (wet, torn, open)'}. For replace also write the complete new outfit. A plan, wish, order, question, memory, denial, clothes in a shop or on somebody else are no change. Name the person whose clothes changed, not the one who did it: when A takes off B's coat, the change belongs to B; when A puts a coat on B, A has remove and B has add. People who are not listed in clothes wear their saved outfit; before you invent one, use their saved profiles and outfit. For newday write the outfit of everybody as that day would have it.
+Pose, expression, action, framing, people count and dialogue always belong to the new moment; do not repeat the earlier composition. Never add a person only because PREVIOUS_SCENE lists them.`;
 }
 
 // ---- AI가 쓴 장면 읽기 ----
-export function readLink(value){
-    const text=clean(value),word=text.match(/^[\s"'(\[]*(same|new|unsure|continue[sd]?|uncertain|unknown)\b/i)?.[1]?.toLowerCase()??'';
-    const how=/^(same|continue)/.test(word)?'same':word==='new'?'new':'unsure';
-    return{how,label:how==='new'?text.replace(/^.*?\bnew\b/i,'').replace(/^[\s:·,\-–—|("'\[]+|[\s)"'\]]+$/g,'').slice(0,40):''};
-}
 // 장면을 차례로 읽는 동안의 상태. open(raw) → wear(인물), 다 읽은 장면은 close(scene)
-export function linkReader(config){
-    const library=config.library??[];let current=config.plusLink?.base??null;
-    return{open(raw){
-        if(!config.plusLink||config.plusFocus)return{wear:ch=>ch,close(){}};
-        let {how,label}=readLink(raw?.link);if(how==='same'&&!current)how='new';
-        const worn=how==='same'?structuredClone(current.worn??{}):{};if(how==='same')label=current.label;
-        return{
-            wear(ch){
-                if(!ch||typeof ch!=='object')return ch;
-                const name=nameOf(library,ch),entry=entryOf(library,ch);if(!name)return ch;
-                const outfit=UNCHANGED.test(clean(ch.outfit))?'':clean(ch.outfit),profileId=clean(ch.profileId);
-                if(!outfit&&!profileId){const was=worn[name];return was?{...ch,...(was.outfit?{outfit:was.outfit}:{}),...(was.profileId?{profileId:was.profileId}:{})}:ch;}
-                if(outfit&&!profileId&&same(outfit,entry?.outfit))delete worn[name];else worn[name]={...(outfit?{outfit}:{}),...(profileId?{profileId}:{})};
-                return ch;
-            },
-            close(scene){markPanels(scene);
-                const place=settingOf(scene.prompt),cast=castOf(scene).filter(ch=>nameOf(library,ch)),said=Object.fromEntries(cast.map(ch=>[nameOf(library,ch),ch.prompt])),wore=Object.fromEntries(cast.map(ch=>[nameOf(library,ch),clean(ch.plusLook?.outfit)]));
-                scene.plusLink={id:crypto.randomUUID().slice(0,8),how,label,worn,place,said,wore}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
-                current={label:label||stateOf(scene,library)?.label||'',place,worn};
-            },
-        };
-    }};
+// existing: 이미 있는 장면을 고쳐 쓰는 요청이면 그 장면들(지금 옷이 기본), direction: 사람이 적은 지시, total: 이번에 읽을 장면 수
+export function linkReader(config,{existing=[],direction='',total=1}={}){
+    const library=config.library??[],pass={open:()=>({wear:ch=>ch,close(){}})};
+    const note=(scene,own)=>{const cast=castOf(scene).filter(ch=>nameOf(library,ch,own.known)),by=f=>Object.fromEntries(cast.map(ch=>[nameOf(library,ch,own.known),f(ch)]));return{id:crypto.randomUUID().slice(0,8),...own,said:by(ch=>ch.prompt),wore:by(ch=>clean(ch.plusLook?.outfit))};}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
+    if(existing.length)return sceneReader({library,link:{own:(config.plusLink??config.plusTale)?.own,player:(config.plusLink??config.plusTale)?.player},existing:existing.map(scene=>stateOf(scene,library)),directed:!!clean(direction)||!!config.plusFocus?.direction,mark:markPanels,stateOf});
+    if(config.plusLink&&!config.plusFocus)return sceneReader({library,link:config.plusLink,total,stateOf,mark:markPanels,note});
+    // 이어 그리기를 껐을 때: 칸이 있는 장면만, 그 한 장 안에서만 잇습니다.
+    if(config.plusTale&&!config.plusFocus)return{open:raw=>raw&&typeof raw==='object'&&(raw.panels||raw.page||raw.pages)?sceneReader({library,link:{own:config.plusTale.own,player:config.plusTale.player},stateOf}).open(raw):pass.open()};
+    return pass;
 }

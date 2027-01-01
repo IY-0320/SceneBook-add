@@ -44,3 +44,6 @@ export function onlyWear(tag){
 export function wearBefore(tag){const own=String(tag).match(/^(.+?)[ _]+(?:[a-z-]+ing|blown)\b/i)?.[1]??'';return own&&tagKind(own)==='wear'?own:'';}
 // 무엇인지(마지막 낱말): red ribbon → ribbon. 머리 모양끼리, 안경끼리는 같은 것으로 봅니다.
 export const headWord=tag=>{const text=plain(tag);return HAIR.test(text)?'#hair':LENS.test(text)?'#lens':text.split(' ').at(-1)??'';};
+
+// 이야기에서 벗은 것(지금은 안경)을 외형 태그에서 뺍니다. what: ['eyes']
+export const plusBare=(look,what)=>what?.includes?.('eyes')?String(look??'').split(',').map(x=>x.trim()).filter(x=>x&&!LENS.test(plain(x))).join(', '):look;

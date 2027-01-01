@@ -198,7 +198,7 @@ export function readStoredInjection(saved,source) {
 export function injectedScenes(value, source, config, {onInvalid,plusNotice} = {}) {
     if(!onInvalid)config=asStored(config); // [add] 씬북+ 저장된 지시는 지금 장수와 상관없이 그 안의 장면 그대로
     if (!Array.isArray(value?.scenes) || value.scenes.length>64 || (!onInvalid && value.scenes.length > config.maxScenes)) throw new Error('주입 장면의 수가 설정과 맞지 않습니다.');
-    const blocks = illustrationBlocks(source),scenes=[],errors=[],plusLink=linkReader(config)/* [add] 씬북+ 이어 그리기 */;
+    const blocks = illustrationBlocks(source),scenes=[],errors=[],plusLink=linkReader(config,{total:value.scenes.length})/* [add] 씬북+ 이어 그리기 */;
     const compile=raw=>{
         if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('장면 객체가 필요합니다.');
         if(!Array.isArray(raw.characters??[]))throw new Error('인물 목록을 읽을 수 없습니다.');

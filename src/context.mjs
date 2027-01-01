@@ -2,6 +2,7 @@ import { renderAnalysis } from './prompts.mjs';
 import { wantedTags, unfeminize } from './gender.mjs';
 import { autoPosition } from './addon/auto-placement.mjs'; // [add]
 import { quoteContinues, plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 문단 나누기 보정
+import { plusBare } from './addon/outfit-words.mjs'; // [add] 씬북+ 벗은 안경
 import { plusHiddenReply } from './addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변
 // Story data is kept separate from render settings and from generated observations.
 export function normalized(value) { return String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim(); }
@@ -146,7 +147,7 @@ function looseEntry(library,name){
     return library.find(x=>x.name&&words(x.name).length&&words(x.name).every(w=>wanted.includes(w)))??null;
 }
 export function compileCharacter(character, library, playerMode = 'auto') {
-    const entry = /* [add] 씬북+ id와 이름이 서로 다른 인물을 가리키면 이름을 믿음 */(character.name?library.find(x => x.name === character.name):null) ?? library.find(x => x.id === character.id) ?? looseEntry(library, character.name);
+    const entry = /* [add] 씬북+ id와 이름이 서로 다른 인물을 가리키면 이름을 믿음 */(character.name?library.find(x => x.name === character.name && x.id === character.id) ?? library.find(x => x.name === character.name):null) ?? library.find(x => x.id === character.id) ?? looseEntry(library, character.name);
     if (entry?.player && playerMode === 'pov') return null;
     // A model may write a profile's name instead of its id; a profile it cannot find leaves the saved look.
     const profile = entry?.profiles?.find(x => x.id === (character.profileId || entry.defaultProfileId)) ?? (character.profileId ? entry?.profiles?.find(x => x.name === character.profileId) : undefined);
@@ -158,6 +159,7 @@ export function compileCharacter(character, library, playerMode = 'auto') {
     // NovelAI expects a character prompt to open with girl, boy or other, without
     // a number. Whichever part states it, it is written once, at the front; else the card's pronouns decide.
     let [stated, look] = leadingKind(identity), [acted, action] = leadingKind(character.action ?? character.prompt);
+    look = plusBare(look, character.plusBare); /* [add] 씬북+ 이야기에서 벗은 안경 */
     const kind = stated || acted || cardKinds.of(entry?.name ?? character.name) || '';
     // A man keeps a man's face, hair and body: what the model wrote loses feminizing tags
     // (like female, feminine, androgynous...) unless his own library entry has them.

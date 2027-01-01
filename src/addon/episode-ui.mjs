@@ -8,7 +8,7 @@ import { withLook } from '../framing.mjs';
 import { writeInFormat } from './regen-format.mjs';
 import { plusAccountLine } from './account-usage.mjs';
 import { plusLinkLine } from './scene-link-ui.mjs';
-import { plusLinked, stateOf } from './scene-link.mjs';
+import { episodeLink, stateOf } from './scene-link.mjs';
 import { countBatch } from './scene-count.mjs';
 import { EPISODE_MAX, PANELS_MAX, checkEpisode, settleSpans, runs, spanOf, placeOf, pageBefore, panelSpan, spanText, beatsOf, canMove, movePanel, dropPanel, canSplit, splitPage, canJoin, joinPage, insertPages, splitLine, joinLine, tagChange, hasTags, swapTags, slotOfPage, pageSig, changedSince } from './episode.mjs';
 
@@ -66,8 +66,7 @@ const blocksOf=deps=>deps.target.snapshot.blocks,alive=deps=>{if(!deps.current(d
 // ---- AI에 콘티 부탁하기 (누를 때마다 1번) ----
 async function ask(deps,choice,{from=1,to=blocksOf(deps).at(-1).index,count=choice.count,base=null,part=''}={}){
     alive(deps);const {target}=deps,own={...target,config:target.config};
-    let linked=plusLinked(target.config,store().chat,deps.index).plusLink??{base:null}; /* 이어 그리기를 꺼도 한 편 안에서는 이어짐 */
-    if(base)linked={base:{...base,gap:0}};
+    const linked=episodeLink(target.config,store().chat,deps.index,base); /* 이어 그리기를 꺼도 한 편 안에서는 이어짐 */
     const config={...target.config,plusLink:linked,plusSelection:undefined,placement:'end',basePlacement:undefined,analysisMode:'quick'/* 약속한 AI 요청 1번만 */,fixedScenes:0,maxScenes:count||EPISODE_MAX,panelCount:choice.panelCount,speechBubbles:choice.bubbles,plusEpisode:{count,from,to}};
     const plan={...cleanEpisodeChoice(choice),id:crypto.randomUUID(),pages:[]},build=scenes=>{for(const scene of scenes){if(scene.page?.panels?.length)plan.pages.push(scene);}plan.pages.forEach((page,i)=>{page.plusEp={id:plan.id,no:i+1};});return plan;};
     own.plusEpisodeKeep=scenes=>{if(!build(scenes).pages.length)return false;kept.set(keyOf(target),part?{id:part,pages:plan.pages}:{plan});return true;};
@@ -129,7 +128,7 @@ function storyboard(deps,plan){
 
     async function again(text,run){if(!await confirmAction('AI에 다시 부탁하기',`${text} AI 요청 1번을 씁니다. 그림은 아직 그리지 않습니다.${plan.pages.some(page=>slotOfPage(view(),plan,page))?' 이미 그린 그림은 채팅에 그대로 남습니다.':''}`,'부탁하기'))return;await run();if(dialog.open)draw();}
     const replan=()=>async()=>{const next=await ask(deps,plan);if(!next.pages.length)throw new Error('AI가 콘티를 쓰지 못했습니다. 지금 콘티는 그대로입니다.');await adopt(deps,next);};
-    const addRange=(from,to)=>async()=>{const before=pageBefore(plan,from),next=await ask(deps,plan,{from,to,count:0,base:before?stateOf(before,target.config.library):null,part:plan.id});if(!next.pages.length)throw new Error('AI가 빠진 문단의 콘티를 쓰지 못했습니다. 지금 콘티는 그대로입니다.');
+    const addRange=(from,to)=>async()=>{const before=pageBefore(plan,from),next=await ask(deps,plan,{from,to,count:0,base:before?{...stateOf(before,target.config.library),seen:from-1}:null,part:plan.id});if(!next.pages.length)throw new Error('AI가 빠진 문단의 콘티를 쓰지 못했습니다. 지금 콘티는 그대로입니다.');
         const now=dialog.open?plan:view().plusEpisode;if(now?.id!==plan.id)throw new Error('그사이 콘티가 새것으로 바뀌어, 새로 나눈 장을 넣지 않았습니다.');insertPages(now,next.pages);alive(deps);view().plusEpisode=now;await deps.saveMessage(target);tell(target,now);if(!dialog.open)say('빠진 문단을 새 장으로 넣었습니다.');};
     function drawReport(){
         const check=checkEpisode(plan,blocks,MODELS[target.config.model].characters);report.replaceChildren();

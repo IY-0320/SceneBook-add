@@ -65,7 +65,7 @@ export function openLinkEdit({before=nextSpot(ctx().chat),job=null}={}){
         form.append(label.wrap,place.wrap);
         for(const name of state.people){
             const worn=field(`${name}의 옷 · 머리 모양`,state.worn[name]?.outfit??'',{multiline:true,rows:2,placeholder:state.worn[name]?.profileId?'등록한 다른 외형을 입고 있습니다':'비워 두면 등록된 기본 복장'});
-            worn.input.addEventListener('input',()=>{const value=worn.read().trim();if(value)state.worn[name]={outfit:value.slice(0,4000)};else delete state.worn[name];});form.append(worn.wrap);
+            worn.input.addEventListener('input',()=>{const value=worn.read().trim();const {outfit:_,profileId:__,...rest}=state.worn[name]??{};if(value)state.worn[name]={...rest,outfit:value.slice(0,4000)};else if(Object.keys(rest).length)state.worn[name]=rest;else delete state.worn[name];});form.append(worn.wrap);
         }
         form.append(el('p','ap2-muted','표정 · 자세 · 구도는 이어 쓰지 않습니다. 이야기에서 옷을 벗거나 장소를 옮기면 그때부터 자동으로 바뀝니다.'));
     }
@@ -98,7 +98,7 @@ function statusRow(before){
 }
 // 시작 탭 → 자동 삽화 안
 export function plusLinkCard(listen){
-    css();const box=el('div','ap2-plus-link'),f=field('같은 장면 자동 이어 그리기',linkOn(),{type:'checkbox',help:'같은 장면이면 다음 답변의 그림도 배경과 옷을 이어 그립니다. 다른 장소나 다음 날로 넘어가면 자동으로 끝납니다. 수동 생성에도 적용되고, AI 요청은 늘지 않습니다.'});
+    css();const box=el('div','ap2-plus-link'),f=field('같은 장면 자동 이어 그리기',linkOn(),{type:'checkbox',help:'같은 장면이면 다음 답변의 그림도 배경과 옷을 이어 그립니다. 장소를 옮기면 옷만 이어지고, 다음 날이면 새로 시작합니다. 수동 생성에도 적용되고, AI 요청은 늘지 않습니다.'});
     const {row,paint}=statusRow(()=>nextSpot(ctx().chat??[])),refresh=()=>{const on=linkOn(),has=!!ctx().getCurrentChatId?.();if(f.input.checked!==on)f.input.checked=on;if(row.hidden!==(!on||!has))row.hidden=!on||!has;if(on&&has)paint();};
     f.input.addEventListener('change',()=>{const c=ctx();c.extensionSettings[LINK_KEY]=f.input.checked;c.saveSettingsDebounced();changed();refresh();});
     box.append(f.wrap,row);listen(['scenebook-workflow-status','scenebook-context-changed'],()=>{if(box.isConnected)refresh();});refresh();
