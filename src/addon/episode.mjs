@@ -129,7 +129,7 @@ export const canJoin=(plan,at)=>at>0&&plan.pages[at].page.panels.length+plan.pag
 export function joinPage(plan,at){
     if(!canJoin(plan,at))return false;const a=plan.pages[at-1],b=plan.pages[at];
     plan.used=usedNos(plan);a.negative=[...new Set([...tagList(a.negative),...tagList(b.negative)])].join(', ');
-    if(a.plusLink&&b.plusLink)a.plusLink={...b.plusLink,label:a.plusLink.label,place:a.plusLink.place,known:[...new Set([...(a.plusLink.known??[]),...(b.plusLink.known??[])])],said:{...a.plusLink.said,...b.plusLink.said},wore:{...a.plusLink.wore,...b.plusLink.wore}}; /* 합친 장의 끝은 뒤 장의 끝 */
+    if(a.plusLink&&b.plusLink)a.plusLink={...b.plusLink,from:[...(a.plusLink.from??[]),...(a.plusLink.raw&&a.plusLink.id!==b.plusLink.id?[{id:a.plusLink.id,raw:a.plusLink.raw}]:[]),...(b.plusLink.from??[])]/* 처음 쓴 두 장의 구성(link-rebase) */,label:a.plusLink.label,place:a.plusLink.place,known:[...new Set([...(a.plusLink.known??[]),...(b.plusLink.known??[])])],said:{...a.plusLink.said,...b.plusLink.said},wore:{...a.plusLink.wore,...b.plusLink.wore}}; /* 합친 장의 끝은 뒤 장의 끝 */
     set(a,[...a.page.panels,...b.page.panels.map(panel=>carry(panel,b,a))],[...spans(a),...spans(b)]);plan.pages.splice(at,1);return true;
 }
 // 장 번호: 그린 그림과 짝을 잃지 않게 바꾸지 않고, 사이에 넣을 때는 두 번호의 가운데를 씁니다. 한 번 쓴 번호는 다시 쓰지 않습니다.

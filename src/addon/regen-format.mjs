@@ -11,7 +11,7 @@ import { PAGE_FORMATS, pagesAllowed, withCuts, cutMode, pageFormat } from '../co
 import { sizeFor } from '../framing.mjs';
 import { el, field } from '../ui.mjs';
 import { openFlat } from './nai-bubbles.mjs';
-import { plusBeforePick } from './format-memory.mjs';
+import { plusByPencil } from './format-memory.mjs';
 
 export const formatLabel=id=>PAGE_FORMATS.find(([x])=>x===id)?.[1]??id;
 // 그림이 그려진 형식: 'single' | 'cuts' | 'manga' | 'comic' | 'webtoon'
@@ -36,21 +36,21 @@ export function latestOf(slot,format,except=null,of=except){
     const family=of?familyOf(of):'';
     return[...(slot?.versions??[])].reverse().find(v=>v!==except&&v?.id!==except?.id&&jobFormat(v)===format&&sceneOf(v)&&(!family||familyOf(v)===family))??null;
 }
-// 이 자리에 다음에 도착할 그림이 어느 묶음인지 (자리 id → 처음 그림 id · 처음 그린 때)
-const pending=new Map(),kin=job=>({family:familyOf(job),born:job?.plusBorn||job?.created});
+// 이 자리에 다음에 도착할 그림이 어느 묶음인지 (자리 id → 처음 그림 id)
+const pending=new Map();
 // 원본 enqueue에서 그림이 자리에 붙기 직전에 부릅니다.
 export function plusLanding(job,slotId){
     if(!slotId||!pending.has(slotId))return;
-    const {family,born}=pending.get(slotId);pending.delete(slotId);
-    if(family&&family!==job.id){job.plusFrom=family;if(born)job.plusBorn=born;}
+    const family=pending.get(slotId);pending.delete(slotId);
+    if(family&&family!==job.id)job.plusFrom=family;
 }
 // 손보기로 그릴 그림도 원래 그림과 같은 묶음 (51차)
-export const plusFollow=(slotId,job)=>{pending.set(slotId,kin(job));};
+export const plusFollow=(slotId,job)=>{pending.set(slotId,familyOf(job));};
 // 연필 → 인물 배치 · 설정: AI가 새 형식으로 써 준 장면을 기억합니다. 창을 그냥 닫았다가 같은 장면으로 다시 열면 AI에 또 묻지 않습니다(51차).
 const converted=new Map();
 export async function convertScenes(args){
     const {job,scene,want,render,slot,analyze,notice}=args,key=JSON.stringify([job.id,want,render.model,scene]),old=converted.get(key);
-    if(old){if(slot?.id)pending.set(slot.id,kin(job));notice?.('방금 새 형식으로 써 둔 장면을 불러왔습니다(AI 요청 없음).');return structuredClone(old);}
+    if(old){if(slot?.id)pending.set(slot.id,familyOf(job));notice?.('방금 새 형식으로 써 둔 장면을 불러왔습니다(AI 요청 없음).');return structuredClone(old);}
     let asked=false;const made=await formatScenes({...args,analyze:(...x)=>{asked=true;return analyze(...x);}});
     if(asked){converted.set(key,structuredClone(made));if(converted.size>8)converted.delete(converted.keys().next().value);}
     return made;
@@ -147,7 +147,7 @@ const GRID=['manga','comic'];
 // target: capture() 결과, render: 그릴 설정, analyze: 원본 analyze, notice: 알림
 export async function formatScenes({job,scene,want,target,render,analyze,notice,settings,slot=null,shape='',busy=null}){
     const have=jobFormat(job);
-    if(slot?.id)pending.set(slot.id,kin(job)); /* 이번에 그릴 그림은 이 그림과 같은 묶음 */
+    if(slot?.id)pending.set(slot.id,familyOf(job)); /* 이번에 그릴 그림은 이 그림과 같은 묶음 */
     // 같은 형식: 그대로. 웹툰 컷은 장면에 컷 표시가 없어(그림에만 있음) 붙여 줍니다. 안 붙이면 세로 웹툰으로 바뀌었습니다.
     // 연필에서 다른 형식으로 고쳐 쓴 뒤 형식을 되돌리면, 창의 장면은 아직 그 다른 형식입니다. 이 그림의 원래 지시로 그립니다(51차).
     if((!want||want===have)&&formOf(scene)!==formOf(sceneOf(job))){notice?.('형식을 되돌려, 이 그림의 원래 지시로 그립니다.');scene=structuredClone(sceneOf(job));}
@@ -188,8 +188,8 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
 }
 
 // 재생성이 따를 형식: 연필에서 이 그림 자리의 형식을 골랐으면 그것, 아니면 그림 설정의 형식
-// 설정이 다른 그림의 연필 때문에 바뀐 것이면, 그 전에 그린 그림은 원래 형식 그대로(format-memory.mjs)
-export const pickedFormat=(slot,config,job=null)=>{if(slot?.plusFormat&&PAGE_FORMATS.some(([id])=>id===slot.plusFormat))return slot.plusFormat;const want=wantedFormat(config);return plusBeforePick(job,want)?jobFormat(job):want;};
+// 설정이 다른 그림의 연필 때문에 바뀐 것이면, 이 그림은 제 형식 그대로(format-memory.mjs). V5가 아닌 모델이면 늘 삽화
+export const pickedFormat=(slot,config,job=null)=>{if(slot?.plusFormat&&PAGE_FORMATS.some(([id])=>id===slot.plusFormat))return slot.plusFormat;const want=wantedFormat(config);return job&&pagesAllowed(config)&&plusByPencil(want)?jobFormat(job):want;};
 
 // 그림 고치기(연필) 창의 '그림 형식' 칸. 처음 값은 이 그림의 형식. 바꿔서 다시 그리면 다음 답변의 형식도 됩니다.
 // initial: 처음 고른 값(예전 지시를 불러와 다시 연 경우), onPick(형식): 칸을 바꿀 때

@@ -121,7 +121,7 @@ export function twinGuard(){
     return(sent,config,scene)=>{
         if(config.seed===-1||scene.photo||scene.edit||scene.plusEp)return false;
         const cast=(sent.characters??[]).map(c=>{const at=positionPoint(c.x??.5,c.y??.5,config.model);return[c.prompt,c.negative,at.x,at.y];}); /* 보내는 것만: V4.5는 위치를 5 × 5 격자로 맞춰 보냄 */
-        const key=JSON.stringify([sent.prompt,sent.negative,cast,config.width,config.height,scene.page?.panels]);
+        const key=JSON.stringify([sent.prompt,sent.negative,cast,config.width,config.height,scene.page?.panels],(name,value)=>name==='plusLook'?undefined:value); /* 이어 그리기 기록은 그림과 상관없음 */
         if(seen.has(key))return true;seen.add(key);return false;
     };
 }

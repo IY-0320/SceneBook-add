@@ -21,7 +21,7 @@ function room(o={}){
 const R=await import('../../src/addon/link-rebase.mjs'),BASES=[['red hoodie, black skirt','black suit, blue necktie'],['white shirt, gray cardigan, black coat, white gloves, red scarf','black jacket, white shirt, jeans, glasses'],null];let same=0;const differ=[];
 function rebaseSame(r,mes,plan){
     const at=r.chat.length-1,own=structuredClone(r.chat[at].view.draft),people=[...new Set(own.flatMap(s=>L.castOf(s).map(c=>c.name)).concat(own.flatMap(s=>s.plusLink?.known??[])))];if(!own.some(s=>s.plusLink))return;
-    if(process.env.LEGACY)for(const s of own){if(s.plusLink)for(const k of ['had','ask','asked'])delete s.plusLink[k];for(const c of L.castOf(s))delete c.plusLook?.ask;}
+    if(process.env.LEGACY)for(const s of own){if(s.plusLink)for(const k of ['raw','from'])delete s.plusLink[k];for(const c of L.castOf(s))delete c.plusLook?.ask;}
     for(const [k,pair] of BASES.entries()){
         const chat=structuredClone(r.chat);chat[at].extra.autopic2.plusBase={id:'same'+k,...(pair?{state:{label:'기준',place:'park, bench',people,worn:Object.fromEntries(people.map((name,i)=>[name,{outfit:pair[i%2],...(LIB.some(x=>x.name===name)?{}:{look:L.castOf(own[0]).find(c=>c.name===name)?.plusLook?.look??''})}]))}}:{off:true})};
         const cfg=L.plusLinked(r.config,chat,at);let fresh;try{fresh=I.injectedScenes(typeof plan==='string'?T.parsePlanText(plan).value:structuredClone(plan),mes,cfg,{onInvalid(){}});}catch{continue;}

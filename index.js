@@ -31,7 +31,7 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
-import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink, plusRedo, plusRevised } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
+import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink, plusRedo, plusRevised, plusSlim } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
 import { plusRescue, apartWear } from './src/addon/page-rescue.mjs'; // [add] 씬북+ 칸 되살리기
 import { talkFiller } from './src/addon/dialogue-fill.mjs'; // [add] 씬북+ 빠진 대사 채우기
 import { readSpan, episodeSlot, orderEpisode, markFigure, sortFigures } from './src/addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
@@ -328,7 +328,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
                 plusTalk(scene,input); // [add] 씬북+ 빠진 대사
                 if(cutMode(target.config))scene.cut=true;
                 if(target.config.plusEpisode)scene.plusSpan=readSpan(input,target.snapshot.blocks); // [add] 씬북+ 답변 전체: 칸마다 원문 문단
-                link.close(scene);if(existing[i]?.plusLink)scene.plusLink=plusRedo(existing[i].plusLink,scene); // [add] 씬북+ 이어 그리기
+                link.close(scene);if(existing[i]?.plusLink)scene.plusLink=plusRedo(existing[i].plusLink,scene,existing[i]); // [add] 씬북+ 이어 그리기
                 accepted.push(existing.length?plusRevised(mergeRevision(existing[i],scene,revisionScope),scene,revisionScope)/* [add] 씬북+ 이어 그리기 */:scene);
             }catch(e){errors.push(`${i+1}번: ${e.message}`);if(existing[i])accepted.push(plusKept(structuredClone(existing[i]))/* [add] 씬북+ 못 읽어 원래 장면을 돌려준 표시 */);}
         }
@@ -455,7 +455,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             sessionRequests++;
             const label=sceneLabel(scene);
             progress=progressNotice(`삽화 생성 중${checked.length>1?` (${position+1}/${checked.length})`:''}${label?` · ${label}`:''}`);
-            const job=await plusGenerate(request,{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})},scenes[position].plusTry);/* [add] 씬북+ 연결이 끊기면 서버에서 찾음 */arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene??=scenes[position].plusScene??null/* [add] 씬북+ 손본 그림도 원래 장면을 이어받음 */)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(scenes[position].plusEp)job.episode=scenes[position].plusEp;if(scenes[position].plusLink)job.plusLink=scenes[position].plusLink;/* [add] 씬북+ 답변 전체 · 이어 그리기 */if(photo)job.photo=photo;markOpen(job);plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
+            const job=await plusGenerate(request,{id,scene:sent,config:frozen,...(scenes[position].edit?{edit:scenes[position].edit}:{})},scenes[position].plusTry);/* [add] 씬북+ 연결이 끊기면 서버에서 찾음 */arrival.landed=true;freshJobs.add(job.id);if(presetName)job.preset=presetName;if(pageScene){job.pageScene=pageScene;if(pageScene.letter)await letterNew(job,pageScene);}else if(scenes[position].edit)await plusRetouchLetters(job,scenes[position].edit,{writeBubbles,setStatus:setWorkflowStatus,notice});/* [add] 씬북+ 손본 그림에도 대사 */if(plainScene??=scenes[position].plusScene??null/* [add] 씬북+ 손본 그림도 원래 장면을 이어받음 */)job.plainScene=plainScene;if(scenes[position].cut)job.cut=true;if(scenes[position].plusEp)job.episode=scenes[position].plusEp;if(scenes[position].plusLink)job.plusLink=plusSlim(scenes[position].plusLink);/* [add] 씬북+ 답변 전체 · 이어 그리기 */if(photo)job.photo=photo;markOpen(job);plusLanding(job,slotId);/* [add] 씬북+ 그림 묶음 */const inserted=await attach(target,job,slotId);rememberFormats([job]);/* [add] 갤러리 그림 형식 기록 */setWorkflowStatus('삽화 생성 완료');
             // Several pictures of one reply report once, when the last is in.
             plusTold(scenes[position].plusAt??position,inserted?'done':'away',label); /* [add] 씬북+ 몇 장 중 몇 장이 됐는지(전에는 마지막 장이 되면 모두 됐다고 알림) */
             }catch(e){plusTold(scenes[position].plusAt??position,e.cancelled?'away':'failed');/* [add] 씬북+ */if(e.plusLostId){plusLost=e.plusLostId;const own=queue.items.find(x=>x.arrival===arrival);if(own)own.plusLost=plusLost;}/* [add] 씬북+ */if(['NAI_429','COOLDOWN'].includes(e.code))pauseForLimit();else if(['NO_KEY','NAI_401','NAI_402','NAI_403'].includes(e.code))queue.paused=true;setWorkflowStatus(e.message);notice(`삽화 생성 실패 · ${e.message}`,true);throw e;}
