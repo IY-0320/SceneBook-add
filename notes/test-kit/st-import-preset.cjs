@@ -20,13 +20,13 @@ const {chromium}=require('playwright');
  await d.getByRole('button',{name:'프리셋 빠른 저장'}).click();await p.waitForTimeout(400);
  const q=p.locator('dialog',{has:p.locator('h2',{hasText:'프리셋 빠른 저장'})}).last();
  await q.screenshot({path:process.argv[3].replace('.png','-ask.png')});
- console.log('체크 기본',await q.locator('input[type=checkbox]').isChecked(),'이름칸 보임',await q.locator('label',{hasText:'프리셋 이름'}).last().isVisible());
+ console.log('체크 기본',await q.getByRole('switch',{name:/파일 이름 그대로/}).isChecked(),'이름칸 보임',await q.locator('label',{hasText:'프리셋 이름'}).last().isVisible());
  await q.getByRole('button',{name:'예',exact:true}).click();await p.waitForTimeout(500);
  const presets=()=>p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2.presets.map(x=>({name:x.name,style:x.config.style,negative:x.config.negative,steps:x.config.steps,model:x.config.model})));
  console.log('저장 1',JSON.stringify(await presets()));
  // 직접 이름
  await d.getByRole('button',{name:'프리셋 빠른 저장'}).click();await p.waitForTimeout(400);
- await q.locator('input[type=checkbox]').evaluate(n=>n.click());await p.waitForTimeout(200);console.log('체크 끈 뒤 이름칸 보임',await q.locator('label',{hasText:'프리셋 이름'}).last().isVisible());await q.locator('label',{hasText:'프리셋 이름'}).last().locator('input').fill('내 오렌지');
+ await q.getByRole('switch',{name:/파일 이름 그대로/}).evaluate(n=>n.click());await p.waitForTimeout(200);console.log('체크 끈 뒤 이름칸 보임',await q.locator('label',{hasText:'프리셋 이름'}).last().isVisible());await q.locator('label',{hasText:'프리셋 이름'}).last().locator('input').fill('내 오렌지');
  await q.getByRole('button',{name:'예',exact:true}).click();await p.waitForTimeout(500);
  // 아니오
  await d.getByRole('button',{name:'프리셋 빠른 저장'}).click();await p.waitForTimeout(400);await q.getByRole('button',{name:'아니오'}).click();await p.waitForTimeout(300);

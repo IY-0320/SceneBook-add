@@ -51,10 +51,13 @@ async function run() {
         await evaluate(async () => { await draw('old scene'); await w(1300); });
         check('새 그림 도착 뒤 검색 · 범위 · 쪽 · 선택한 그림', await snapshot(), before);
         check('새 그림도 표시', await page.locator('.ap2-gallery-item').count(), 4);
-        await evaluate(() => {
-            view().slots.splice(24,1);
+        // 만든 시각이 1ms라도 다르면 순서가 바뀌므로, 몇 번째인지 대신 실제로 고른 그림을 지웁니다.
+        await p.evaluate(src => {
+            const at = view().slots.findIndex(slot => slot.versions?.some(job => src.endsWith(job.url)));
+            if (at < 0) throw Error('고른 그림을 채팅에서 못 찾음');
+            view().slots.splice(at,1);
             document.dispatchEvent(new Event('scenebook-workflow-status'));
-        });
+        }, before[3]);
         await p.waitForFunction(() => document.querySelectorAll('dialog.ap2-studio .ap2-gallery-item').length === 3);
         check('사라진 그림만 선택 해제', await snapshot(), [...before.slice(0,3), undefined]);
         check('선택 개수도 갱신', await page.locator('.ap2-gallery-tray-count').innerText(), '그림을 눌러 고르세요');
