@@ -54,10 +54,15 @@ const open=s=>[...s].map(c=>jong(c)===8?`${c}L`:jong(c)===4&&!/[은는던]/.test
 // ---- 사람 ----
 // people: [{key, names:[본문에서 부르는 이름], kind:'girl'|'boy'|''}]
 const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-const nameRe=name=>/[가-힣]/.test(name)?`(?<![가-힣])(?:[가-힣](?=${esc(name)}))?${esc(name)}(?:이(?=[는가를의랑와도에]))?`:/^[\x00-\x7f]+$/.test(name)?`(?<![A-Za-z])${esc(name)}(?![A-Za-z])`:esc(name);
+// 한 글자 한자 이름(蓮)은 일본어 조사·호칭이 이어질 때만 본다. 木蓮이나 蓮子의 일부는 제외한다.
+const singleKanji=name=>/^[\u3400-\u9fff]$/.test(name);
+export const usableName=name=>name.length>1||singleKanji(name);
+const JA_SUFFIX='(?:さん|ちゃん|くん|君|様|先輩|先生)',JA_PARTICLE='[はがものにへをと]';
+const JA_TITLE=new RegExp(`^${JA_SUFFIX}(?=${JA_PARTICLE})`);
+const nameRe=name=>singleKanji(name)?`(?<![一-鿿々])${name}(?=${JA_SUFFIX}?${JA_PARTICLE})`:/[가-힣]/.test(name)?`(?<![가-힣])(?:[가-힣](?=${esc(name)}))?${esc(name)}(?:이(?=[는가를의랑와도에]))?`:/^[\x00-\x7f]+$/.test(name)?`(?<![A-Za-z])${esc(name)}(?![A-Za-z])`:esc(name);
 // 둘 이상이 같이 쓰는 이름은 쓰지 않습니다.
 export function peopleOf(list){
-    const count=new Map(),all=list.map(p=>({...p,names:[...new Set((p.names??[p.key]).map(x=>text(x).trim()).filter(x=>x.length>1))]}));
+    const count=new Map(),all=list.map(p=>({...p,names:[...new Set((p.names??[p.key]).map(x=>text(x).trim()).filter(usableName))]}));
     for(const p of all)for(const n of p.names)count.set(n.toLowerCase(),(count.get(n.toLowerCase())??0)+1);
     return all.map(p=>({...p,names:p.names.filter(n=>count.get(n.toLowerCase())===1).sort((a,b)=>b.length-a.length)})).map(p=>({...p,re:p.names.length?new RegExp(p.names.map(nameRe).join('|'),'gi'):null}));
 }
@@ -90,8 +95,9 @@ const JA_VERBS=[
 ['off',/脱が(?:せ|し)(?=た|て)/g,'cause'],
 ['off',/脱(?:いだ|いで|ぎ(?:捨て|、|なが|ま[しす])|ぐ(?![なま]|つも|べき|こと))/g,''],
 ['off',/(?:外し|はずし|ほどい|解い)(?=た|て)|(?:外し|はずし|ほどき|解き)(?=ま[しす])|取っ(?=た|て)/g,'tie|scarf|waist|eyes|face|jewel|hands|head'],
-['on',/着せ(?=た|て)|かぶせ(?=た|て)|羽織らせ(?=た|て)|(?:掛け|かけ|巻い)て(?:やっ|あげ|くれ)/g,'give'],
-['on',/(?<![\u4e00-\u9fff])着(?:け)?(?=た|て|ま[しす])|羽織(?=っ|り)|履い(?=た|て)|(?:履き|被り|かぶり|巻き)(?=ま[しす])|被っ(?=た|て)|かぶっ(?=た|て)|巻い(?=た|て)|締め(?=た|て|ま[しす])|(?:掛け|かけ)(?=た|て|ま[しす])|嵌め(?=た|て)|姿(?=で|だっ|の)/g,'*'],
+['on',/着せ(?=た|て)|かぶせ(?=た|て)|羽織らせ(?=た|て)|(?<!出|見|話し|呼び|追い)(?:掛け|かけ|巻い)て(?:やっ|あげ|くれ)/g,'give'],
+['on',/はめ(?=た|て|ま[しす])/g,'hands|jewel'],
+['on',/(?<![\u4e00-\u9fff])着(?:け)?(?=た|て|ま[しす])|羽織(?=っ|り)|履い(?=た|て)|(?:履き|被り|かぶり|巻き)(?=ま[しす])|被っ(?=た|て)|かぶっ(?=た|て)|巻い(?=た|て)|締め(?=た|て|ま[しす])|(?<!出|見|話し|呼び|追い)(?:掛け|かけ)(?=た|て|ま[しす])|嵌め(?=た|て)|姿(?=で|だっ|の)/g,'*'],
 ['state',/濡れ(?=た|て)|びしょ|破れ(?=た|て)|汚れ(?=た|て)|はだけ(?=た|て)|ボタンを外/g,''],
 ];
 const JA_HAIR=/髪を?[^、。]{0,10}?(結[っいわ]|束ね|まとめ|編[みん]|ほど|解|下ろ|切っ)/g;
@@ -102,8 +108,8 @@ const KO_WATCH=/^\S*\s+(?!(?:채|뒤|다음|후|상태|것|손|옷|그|자신)(?
 const KO_NOT=/^[^\s,]{0,4}?(?:지\s?(?:는|도|조차)?\s?(?:않|못|말|마)|L까|려(?:고|다|는|던|\s|하|했)|(?:으|어|아)?(?:라|자|냐|다)(?:고|는\s?(?:말|명|부탁|이야|소리|지시|요구)|며|던)|(?:으)?면N?(?!N?서)|더라면|어도|아도|[어아여]\s?(?:달L?라|주세요|줄L?래|줘[.?!]|보고\s?싶|보고\s?파|볼L?까)|는\s대신|L (?:시간|틈|기회|여유|기분|마음|힘|수|것|생각|예정|작정|필요|뻔|일|리|까|용기|준비)|L지|L게|L걸|L래|[어아]야|고\s?싶|기로|기(?:는커녕|\s?전|\s?싫|를 (?:거부|망설|꺼)|만을?\s?기다)|(?:은|는|N|L) 적(?:이|은|도|조차)?\s?(?:없|있)|(?:은|는|N|L) 줄L?(?:로|만|은)?\s?(?:알|아N|모르|몰|착각)|다는\s?(?:소문|얘기|이야기|거짓|착각|오해)|는 (?:게|것이|편이) (?:좋|나[을L았]|어떻|어떠)|고 (?:오|나오|들어오|가|앉으)라|으(?:세요|십시오|시오|시죠)|L 때(?:마다|면N?)|\s?[가-힣]{0,3}곤N? ?(?:했|하)|[었았S]던|던\s|는 (?:상상|꿈|생각|척|시늉|법|것을 (?:상상|떠올)))/;
 const KO_NOT2=/^[^\s,]{0,6}\s?(?:있|계)?[^\s,]{0,3}(?:는|N|던|L|은) [^,.]{0,24}(?:상상|떠올|떠올랐|기억|꿈|그리워|생각(?:이\s?났|났|했|하며|에)|회상)/;
 const KO_BEFORE=/(?:^|\s)(?:안|못|덜)\s$|(?:어제|그제|지난\s?\S+|예전|옛날|작년|그날(?!\s?(?:밤|저녁|오후|오전|아침|새벽|낮|점심))|한때|내일|모레|나중에|언젠가|다음에|이따가?|훗날)(?!와 달리|와는|처럼 |부터|까지)[^,]*$/;
-const JA_NOT=/^[^、。]{0,3}?(?:な(?:い|かった|く)|ず|よう(?:と|か)|たい|たら|れば|ば|ても|なさい|てくれ|てください|と(?:言|思|命|頼)|つもり|べき|はず|夢|姿を(?:想像|思い出))/;
-const JA_BEFORE=/(?:昨日|以前|昔|あの時|明日|後で|いつか)[^、]*$/;
+const JA_NOT=/^[^、。]{0,3}?(?:な(?:い|かった|く)|ず|よう(?:と|か)|たい|たら|れば|ば|ても|なさい|てくれ|てください|てほし|て欲し|と(?:言|思|命|頼)|つもり|べき|はず|夢|姿を(?:想像|思い出))/;
+const JA_BEFORE=/(?:昨日|以前|昔|あの時|明日|後で|いつか)\s*、?[^、]*$/;
 const KO_ORDER=/^어[.!?~]*$/;
 // 문장 전체가 지금 일이 아님: 습관 · 오래전 · 사진이나 꿈속
 const KO_HABIT=/(?:^|\s)(?:항상|늘|언제나|매일(?:같이)?|매번|날마다|밤마다)\s(?!.*(?:던|듯|처럼|대로|결국|마침내|오늘))|(?<=[가-힣])\s?때마다\s(?!.*(?:결국|마침내|오늘))/,KO_AGO=/(?:^|\s)(?:(?:\d+|몇|수십?|십|일|이|삼|사|오|한|두|세|네)\s?(?:년|달|개월|주|주일)\s?전에?|어릴\s?(?:적|때)에?|어렸을\s?(?:적|때)에?|(?:어린|학창)\s?시절에?|처음 만난 날)(?=[\s,])([^]*)/,KO_FRAME=/(?:사진|그림|화면|꿈|영상|액자|잡지|포스터|텔레비전|TV|영화|드라마|앨범|기억|추억|상상|환상)\s?속(?:의|에서|에서는|에)?\s(?!(?:자신|얼굴|모습|\S*(?:사람|남자|여자|인물|아이))[을를]\s)/,KO_RECALL=/떠올렸|떠올랐|기억(?:했|났|이 났|하)|회상|생각났|년 전|시절/;
@@ -150,7 +156,7 @@ function pick(kind,ctx,not=null){
 }
 // 문장 안에 나온 사람(이름 · 대명사 · 나 · 너)과 그 구실
 function actors(s,lang,ctx){
-    const out=mentions(s,ctx.people).map(m=>{const t=lang==='ko'?s.slice(m.end).match(KO_TITLE)?.[0]:'';return{...m,end:m.end+(t&&t.trim().length&&t.trim()!=='이'?t.length:0)};}),role=a=>{const rest=s.slice(a.end);a.body=BODY[lang].test(rest);a.role??=ROLE[lang].find(([,re])=>re.test(rest))?.[0]??'';a.topic=(lang==='ko'?/^(?:이)?(?:은|는|도|만|께서는)(?=[\s,])/:/^は/).test(rest);return a;};
+    const out=mentions(s,ctx.people).map(m=>{const t=lang==='ko'?s.slice(m.end).match(KO_TITLE)?.[0]:s.slice(m.end).match(JA_TITLE)?.[0];return{...m,end:m.end+(t&&t.trim().length&&t.trim()!=='이'?t.length:0)};}),role=a=>{const rest=s.slice(a.end);a.body=BODY[lang].test(rest);a.role??=ROLE[lang].find(([,re])=>re.test(rest))?.[0]??'';a.topic=(lang==='ko'?/^(?:이)?(?:은|는|도|만|께서는)(?=[\s,])/:/^は/).test(rest);return a;};
     out.forEach(role);
     for(const [kind,re] of PRON[lang])for(const m of s.matchAll(re)){const a=role({pron:kind,at:m.index,end:m.index+m[0].length});out.push(Object.assign(a,pick(kind,ctx,a.role==='subject'?null:out.find(x=>x.role==='subject'&&x.at<a.at)?.key)));}
     for(const m of s.matchAll(FIRST[lang])){const mine=/^[내제]$/.test(m[0])&&!/^가/.test(s.slice(m.index+m[0].length));if(m[0]==='제'&&mine&&out.some(a=>a.role==='subject'&&a.at<m.index))continue;out.push(role({key:ctx.me??null,...(ctx.me?{}:{far:'no'}),at:m.index,end:m.index+m[0].length,...(mine?{role:'owner'}:{})}));}
@@ -372,7 +378,7 @@ function denied(s,lang){
             if(KO_NOT.test(tail)||KO_NOT2.test(tail)||KO_ORDER.test(tail)||/^(?:은|는|N)/.test(tail)&&KO_WATCH.test(s.slice(m.index+m[0].length)))return true;
         }
     }else if(lang==='en')return EN_AFTER.test(s)||/\b(?:not|never|would|could|should|will|if|unless|mannequin|display|wish\w*|plan\w*|imagin\w*|remember\w*|recalled|dream\w*|wanted|considered|asked|told)\b|n't\b/i.test(s);
-    else if(lang==='ja')return JA_BEFORE.test(s)||/マネキン|想像|思い出|つもり|予定|なかった|ない|たい|たら|ようと|てほしい|てください/.test(s);
+    else if(lang==='ja')return JA_BEFORE.test(s)||/マネキン|想像|思い出|つもり|予定|なかった|ない|たい|たら|ようと|て(?:ほし|欲し|ください)|はめ[ずぬろ]/.test(s);
     return false;
 }
 function sameWearer(row,key){
@@ -406,7 +412,7 @@ function supportedChange(ch,row,key,items){
     if(kind==='remove')return /벗[었어고겨]|풀[었어]|빼냈|벗어던|벗겨|脱い|外し|\b(?:removed|took off|shed)\b/i.test(s);
     if(kind==='state')return /젖|찢|축축|흠뻑|濡れ|破れ|\b(?:wet|soaked|torn)\b/i.test(s);
     // 드문 옷·동사는 사전에 양쪽이 모두 있을 필요가 없습니다. 진열·소지·바라보기 등은 입은 것이 아닙니다.
-    if(/(?:벽|의자|옷장|옷걸이|바닥|진열대|탁자)(?:에|에서|\s)|구매|샀다|쓰다듬|매만|만졌|쥐었|걸려|갖고|찾았|필요|바라|구경|쳐다|골랐|손에 (?:들|든)|사고 싶|읽었|준비|세탁|고르|내려놓|개어|벗었|벗어|벗고|脱い|飾っ|\b(?:bought|held|saw|took off|removed|looking at)\b/i.test(s))return false;
+    if(/(?:벽|의자|옷장|옷걸이|바닥|진열대|탁자)(?:에|에서|\s)|구매|샀다|쓰다듬|매만|만졌|쥐었|걸려|갖고|찾았|필요|바라|구경|쳐다|골랐|손에 (?:들|든)|사고 싶|읽었|준비|세탁|고르|내려놓|개어|벗었|벗어|벗고|脱い|飾っ|買っ|購入|手に持|見つめ|眺め|手に取|選ん|探し|売り場|陳列|\b(?:bought|held|saw|took off|removed|looking at)\b/i.test(s))return false;
     // 인용한 지문에 같은 옷이 있고 모순이 없으면, 낯선 착용 표현이어도 받습니다.
     if(pieces.length&&items.every(x=>pieces.some(g=>matches(x,g))))return true;
     return /차림|복장|뒤집어[쓰썼]|입었|입고|착용|걸쳤|걸치고|둘렀|두른|끼웠|꼈다|장착|변신|환복|갈아입|身に[付つ]け|姿で|着た|着替え|\b(?:clad|wore|wearing|dressed|donned|put on|changed into)\b/i.test(s);

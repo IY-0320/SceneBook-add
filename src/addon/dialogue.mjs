@@ -151,9 +151,9 @@ export function spokenIn(blocks){
         for(const m of text.matchAll(SPEECH)){
             const line=m.slice(1).find(Boolean).trim();if(!/[\p{L}\p{N}]/u.test(line))continue;
             const after=text.slice(m.index+m[0].length),before=text.slice(0,m.index),near=after.slice(0,40).split(/\n/)[0],starts=!before.trim()||/[\n\r]\s*$/.test(before),alone=starts&&(!after.trim()||/^\s*\n/.test(after)),title=m[0][0]==='『';
-            const think=THOUGHT.test(near)&&!/말|물|said|asked|言/.test(after.slice(0,20)),sign=SIGN.test(near.slice(0,30))||/(?:간판|편지|쪽지|표지판|메모|문자|제목|책|sign|note|letter|title)(?:에는|에|은|는|이|가|의|:)?\s*$/i.test(before);
+            const think=/^と[^。！？「『]{0,10}(?:思っ|思い|考え|心の中)/.test(near)||THOUGHT.test(near)&&!/말|물|said|asked|言/.test(after.slice(0,20)),sign=SIGN.test(near.slice(0,30))||/(?:간판|편지|쪽지|표지판|메모|문자|제목|책|sign|note|letter|title)(?:에는|에|은|는|이|가|의|:)?\s*$/i.test(before);
             const lead=sentenceBefore(quoteless(before.slice(before.lastIndexOf('\n')+1))),tail=quoteless(near0(after)),told=saysIn(tail)&&!THOUGHT.test(tail),silent=!told&&(THOUGHT.test(lead)||MEMORY.test(lead)||NOTE.test(lead)||MEMORY.test(tail)||NOTE.test(tail)); /* 앞 문장이 생각 · 떠올린 말 · 읽은 글이면 소리 낸 말이 아님 */
-            out.push({block:block.index,text:line,at:m.index,end:m.index+m[0].length,sure:!think&&!sign&&!silent&&(SAID.test(after)||!TERM.test(after)&&(END.test(line)||alone||starts&&!title)||/[가-힣A-Za-z]\s*[:：]\s*$/.test(before))});
+            out.push({block:block.index,text:line,at:m.index,end:m.index+m[0].length,sure:!think&&!sign&&!silent&&(SAID.test(after)||!TERM.test(after)&&(/^と/.test(tail)&&told||END.test(line)||alone||starts&&!title)||/[가-힣A-Za-z一-鿿ァ-ヿぁ-ん]\s*[:：]\s*$/.test(before))});
         }
     }
     return out;
@@ -186,7 +186,7 @@ const GAVE=/^\s*(?:[가-힣]*[^이가은는\s]\s)?(?:건넨|건네준|준|내민
 const PLACE='(?:이|가|은|는|도|께서)',CALLED='(?:\\s?(?:씨|님|양|군|선배|형|누나|언니|오빠|대리|과장|팀장|선생님?|공작|왕자|공주))?';
 const made=new Map(),nameRule=(name,lang)=>{
     const key=`${lang} ${name}`,n=esc(name);if(!made.has(key)){if(made.size>400)made.clear();made.set(key,
-        lang==='ko'?new RegExp(`(?<!\\p{L})${n}이?${CALLED}${PLACE}(?![가-힣])`,'gu'):lang==='ja'?new RegExp(`${n}(?:さん|くん|君|ちゃん|様|先輩)?[はがも]`,'g'):lang==='zh'?new RegExp(`(?<![对對向着著和跟给給把被朝与與])${n}(?![的和与與])`,'g')
+        lang==='ko'?new RegExp(`(?<!\\p{L})${n}이?${CALLED}${PLACE}(?![가-힣])`,'gu'):lang==='ja'?new RegExp(`${name.length===1?'(?<![一-鿿々])':''}${n}(?:さん|くん|君|ちゃん|様|先輩|先生)?[はがも]`,'g'):lang==='zh'?new RegExp(`(?<![对對向着著和跟给給把被朝与與])${n}(?![的和与與])`,'g')
         :new RegExp(`(?<!\\p{L})(?<!\\b(?:behind|beside|near|with|at|to|of|from|for|by|past|towards?|like) )${n}(?!['’]s|\\p{L})(?:(?=\\s+(?:[a-z]+ly\\s+)?(?:said|says|asks|told|[a-z]+ed|[a-z]+s)\\b)|(?<=(?:^[\\s,]*|[,;]\\s*|\\b(?:[Aa]nd|[Aa]s|[Ww]hile|[Ww]hen|but|then|before|[Aa]fter)\\s+)${n})(?=\\s*,|\\s+(?!(?:and|or|of|in|at|with|to|from)\\b)[a-z]))`,'gu'));}
     return made.get(key);
 };

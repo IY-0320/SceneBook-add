@@ -1,4 +1,4 @@
-// 65차: 장면 이어 가기 계산(옷 · 배경 · 여러 명 · 기준 그림). node notes/test-kit/unit-link.mjs [-v]   (AI · 안라스 없음)
+// 65차: 장면 이어 가기 계산(옷 · 배경 · 여러 명 · 기준 그림). node notes/test-kit/unit-link.mjs [--ja] [-v]   (AI · 안라스 없음)
 globalThis.document??={addEventListener(){},createElement:()=>({style:{},classList:{add(){}},append(){},setAttribute(){},dataset:{}}),head:{append(){}},querySelector:()=>null,querySelectorAll:()=>[],getElementById:()=>null,hidden:false,visibilityState:'visible'};globalThis.window??=globalThis;
 const X={autopic2_scene_link:true};globalThis.SillyTavern={getContext:()=>({extensionSettings:X,name1:'나리',chat:[]})};
 const L=await import('../../src/addon/scene-link.mjs'),I=await import('../../src/injection.mjs'),C=await import('../../src/context.mjs'),K=await import('../../plugin/core.mjs'),T=await import('../../src/plan-text.mjs');
@@ -20,6 +20,8 @@ function room(o={}){
 const P=(link,prompt,people,quote='')=>`scene\n${link?`link: ${link}\n`:''}camera: from side\nprompt: ${prompt}\n${quote?`quote: ${quote}\n`:''}${people.map(([name,o={}])=>`char: ${name}\n${o.look?`appearance: ${o.look}\n`:''}${o.outfit?`outfit: ${o.outfit}\n`:''}${o.profile?`profile: ${o.profile}\n`:''}${(o.change??[]).map(c=>`change: ${c}\n`).join('')}action: ${o.action??'girl, smiling'}\n`).join('')}`;
 const wear=(s,name)=>s.characters.find(c=>c.name===name)?.prompt??'(없음)',has=(s,name,...x)=>x.every(t=>wear(s,name).includes(t)),hasnt=(s,name,...x)=>!x.some(t=>wear(s,name).includes(t));
 
+// --ja는 일본어 추가 검사만 실행한다. 기본 실행에는 두 묶음이 모두 포함된다.
+if(!process.argv.includes('--ja')){
 { // 2 · 3번: 근거 없는 옷, 근거 있는 변화
  const r=room();let [s]=r.reply('서연이 카페에 들어왔다.',P('move 카페','1girl, cafe, sunset, window seat, lamp',[['서연',{outfit:'white shirt, black necktie, black skirt'}]]));ok('첫 그림은 AI가 쓴 옷',has(s,'서연','black necktie'));
  [s]=r.reply('서연은 자리에 앉아 웃었다.',P('same','1girl, cafe',[['서연',{outfit:'blue dress'}]]));ok('앉기만 하면 옷 유지',has(s,'서연','white shirt, black necktie, black skirt')&&hasnt(s,'서연','blue dress'),wear(s,'서연'));ok('빠진 배경을 채움',/sunset/.test(s.prompt)&&/window seat/.test(s.prompt)&&/lamp/.test(s.prompt),s.prompt);
@@ -175,4 +177,6 @@ const wear=(s,name)=>s.characters.find(c=>c.name===name)?.prompt??'(없음)',has
  ok('생소한 옷도 실제 문장으로 확인',has(poncho,'서연','school uniform','mint poncho'),wear(poncho,'서연'));
 }
 (await import('./outfit-cases.mjs')).checkOutfitStories({room,P,ok});
+}
+(await import('./japanese-cases.mjs')).checkJapanese({room,P,wear,ok});
 console.log(bad?`실패 ${bad} / ${n}`:`PASS ${n}`);process.exit(bad?1:0);

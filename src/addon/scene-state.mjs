@@ -6,7 +6,7 @@
 import { illustrationBlocks, matchParagraph, cardKinds } from '../context.mjs';
 import { splitTags } from '../prompt-order.mjs';
 import { tagKind, headWord } from './outfit-words.mjs';
-import { peopleOf, readEvents, readChange, decideOutfit, applyEvents, standing, unseenIn, narration, unknownTongue, confirmsChange, onlyAccessories, plainOutfit, wearsIt, packEvent, unpackEvent } from './outfit-proof.mjs';
+import { usableName, peopleOf, readEvents, readChange, decideOutfit, applyEvents, standing, unseenIn, narration, unknownTongue, confirmsChange, onlyAccessories, plainOutfit, wearsIt, packEvent, unpackEvent } from './outfit-proof.mjs';
 import { mergePlace, settingTags, movedPlace, sharePlace, placesOf, clockOf, passed, heldIn, canHold, putDown } from './place-words.mjs';
 import { plusPageShape } from './page-shape.mjs';
 import { ofSomeone } from './dialogue.mjs';
@@ -24,7 +24,7 @@ const HANGUL=/^[가-힣]+$/;
 export function aliases(name){
     const whole=clean(name),parts=whole.split(/[\s()\[\]/|·,]+/).filter(x=>x.length>1&&!TITLE.test(x)),out=new Set([whole.replace(/\s*[([].*$/,''),...parts]);
     for(const x of [...out])if(HANGUL.test(x)&&x.length===3)out.add(x.slice(1));
-    return[...out].filter(x=>x.length>1);
+    return[...out].filter(usableName);
 }
 const one=list=>list.length===1?list[0]:null;
 // 적힌 이름이 아는 사람 가운데 누구인지. 둘 이상이 맞으면 묶지 않습니다.
