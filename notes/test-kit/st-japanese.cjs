@@ -35,13 +35,15 @@ const check=(label,result,detail='')=>{
    const who=(s,n)=>s.characters.find(c=>c.name===n)?.prompt??'';
    const first=await draw('美咲と蓮は屋上にいた。','move 屋上',', sunset');
    check('두 명 모두 교복과 노을',first.prompt.includes('sunset')&&library.slice(0,2).every(c=>who(first,c.name).includes('school uniform')));
+   const pretend=await draw('蓮は白い手袋をはめたふりをした。','same','','outfit: white gloves\nchange: add | white gloves | 蓮は白い手袋をはめた');
+   check('낀 척한 문장을 잘라 인용해도 장갑 없음',library.slice(0,2).every(c=>who(pretend,c.name).includes('school uniform')&&!who(pretend,c.name).includes('gloves')));
    const next=await draw('蓮は白い手袋をはめた。美咲は微笑んだ。','same','','outfit: white gloves\nchange: add | white gloves | 蓮は白い手袋をはめた');
    check('렌만 장갑 착용',who(next,'蓮').includes('white gloves')&&!who(next,'美咲').includes('gloves'),next.characters.map(c=>c.prompt));
    check('두 명 모두 교복 유지',library.slice(0,2).every(c=>who(next,c.name).includes('school uniform')));
-   const night=await draw('空に星が一つ、また一つと輝き始めた。','same','','outfit: red dress');
+   const night=await draw('空に星がぽつぽつと出始めていた。','same','','outfit: red dress');
    check('별밤에 노을 없음',night.prompt.includes('night')&&!night.prompt.includes('sunset'),night.prompt);
    check('근거 없는 변경 무시',who(night,'蓮').includes('white gloves')&&who(night,'美咲').includes('school uniform')&&!night.characters.some(c=>c.prompt.includes('red dress')));
-   check('AI 재요청 없음',await p.evaluate(()=>asks.length)===0&&st.gens.length===3);
+   check('AI 재요청 없음',await p.evaluate(()=>asks.length)===0&&st.gens.length===4);
   }else if(part==='episode'){
    const rows=[['蓮','もう着いた？'],['美咲','今着いたよ。'],['ハル','二人とも、こっち！'],['蓮','待って！'],['美咲','いい景色だね。'],['ハル','写真を撮ろう。']];
    const source=rows.map(([name,line])=>'屋上の風が頬を撫で、遠くの街の音がかすかに聞こえた。「'+line+'」と'+name+'が言った。').join('\n\n');

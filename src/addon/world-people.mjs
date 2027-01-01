@@ -17,12 +17,38 @@ UC: glasses
 
 // ---- 블록 읽기 ----
 const MARK=/<(\/?)\s*se?cenebook_add\s*>/gi; /* 처음 제안된 표기 <SeceneBook_add>도 읽음 */
-const FIELDS={이름:'name',name:'name',외형:'appearance',appearance:'appearance',복장:'outfit',outfit:'outfit',uc:'negative','제외 요소':'negative',제외요소:'negative',negative:'negative'};
+const FIELDS={
+    이름:'name',name:'name',名前:'name',
+    외형:'appearance',appearance:'appearance',外見:'appearance',
+    복장:'outfit',outfit:'outfit',服装:'outfit',
+    uc:'negative','제외 요소':'negative',제외요소:'negative',negative:'negative',除外要素:'negative',
+};
+function readField(line){
+    const plain=line.trimStart().replace(/^(?:[-•]|\*\s)\s*/,'');
+    const pair=plain.match(/^(\*\*|__|\*)?([^:：]{1,16})[:：](.*)$/);
+    if(!pair)return null;
+    const [,mark,raw,tail]=pair;
+    let label=raw.trim().toLowerCase(),value=tail.trim();
+    // **이름**: / **이름:** / **이름: 서연**. 태그 자체의 강조와 가중치는 건드리지 않음.
+    if(mark){
+        if(label.endsWith(mark))label=label.slice(0,-mark.length).trimEnd();
+        else if(value.startsWith(mark))value=value.slice(mark.length).trimStart();
+        else if(value.endsWith(mark))value=value.slice(0,-mark.length).trimEnd();
+    }
+    return Object.hasOwn(FIELDS,label)?{key:FIELDS[label],value}:null;
+}
 function readBlock(text){
-    const person={name:'',appearance:'',outfit:'',negative:''};let key='';
+    const person={name:'',appearance:'',outfit:'',negative:''};let key='',hasName=false;
     for(const line of text.split(/\r?\n/)){
-        const found=line.match(/^[\s*\-•]*([^:：]{1,12}?)[\s*]*[:：]\s*(.*)$/),next=found&&FIELDS[found[1].trim().toLowerCase()];
-        if(next){key=next;person[key]=found[2];}else if(key&&key!=='name'&&line.trim())person[key]+=(person[key].trim()?', ':'')+line.trim(); /* 여러 줄로 적은 태그 */
+        const field=readField(line);
+        if(field){
+            key=field.key;
+            if(key==='name'){
+                if(hasName)return null; // 다른 인물의 복장·UC가 섞이는 것을 막음
+                hasName=true;
+            }
+            person[key]=field.value;
+        }else if(key&&key!=='name'&&line.trim())person[key]+=(person[key].trim()?', ':'')+line.trim(); /* 여러 줄로 적은 태그 */
     }
     for(const k of Object.keys(person))person[k]=person[k].replace(/\s+/g,' ').replace(/(,\s*)+,/g,',').replace(/^[,\s]+|[,\s]+$/g,'').slice(0,k==='name'?100:4000);
     return person;
@@ -34,8 +60,10 @@ export function readPeople(text,title=''){
     for(let i=0;i<marks.length;i++){
         const mark=marks[i],next=marks[i+1];if(mark[1]){bad('여는 태그 <SceneBook_add>가 없습니다.');continue;}
         const person=readBlock(text.slice(mark.index+mark[0].length,next?.index??text.length));
-        if(!next||!next[1]){bad('닫는 태그 </SceneBook_add>가 없습니다.',person.name);continue;}
-        i++;if(!person.name){bad('이름이 없습니다.');continue;}if(!person.appearance){bad('외형이 없습니다.',person.name);continue;}
+        if(!next||!next[1]){bad('닫는 태그 </SceneBook_add>가 없습니다.',person?.name);continue;}
+        i++;
+        if(!person){bad('이름이 두 번 나옵니다. 인물마다 <SceneBook_add>와 </SceneBook_add>로 따로 감싸 주세요.');continue;}
+        if(!person.name){bad('이름이 없습니다.');continue;}if(!person.appearance){bad('외형이 없습니다.',person.name);continue;}
         people.push({...person,title});
     }
     return{people,problems};

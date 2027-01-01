@@ -109,6 +109,10 @@ const KO_NOT=/^[^\s,]{0,4}?(?:지\s?(?:는|도|조차)?\s?(?:않|못|말|마)|L�
 const KO_NOT2=/^[^\s,]{0,6}\s?(?:있|계)?[^\s,]{0,3}(?:는|N|던|L|은) [^,.]{0,24}(?:상상|떠올|떠올랐|기억|꿈|그리워|생각(?:이\s?났|났|했|하며|에)|회상)/;
 const KO_BEFORE=/(?:^|\s)(?:안|못|덜)\s$|(?:어제|그제|지난\s?\S+|예전|옛날|작년|그날(?!\s?(?:밤|저녁|오후|오전|아침|새벽|낮|점심))|한때|내일|모레|나중에|언젠가|다음에|이따가?|훗날)(?!와 달리|와는|처럼 |부터|까지)[^,]*$/;
 const JA_NOT=/^[^、。]{0,3}?(?:な(?:い|かった|く)|ず|よう(?:と|か)|たい|たら|れば|ば|ても|なさい|てくれ|てください|てほし|て欲し|と(?:言|思|命|頼)|つもり|べき|はず|夢|姿を(?:想像|思い出))/;
+// 동사 뒤에 붙는 표현을 살핀다. 脱いだ의 だ는 동사에 포함되지만 はめた의 た는 뒤에 남는다.
+// AI가 긍정 부분만 잘라서 인용해도 아래의 근거 확인에서 같은 표현을 다시 검사한다.
+const JA_UNREAL=/(?:わけ|訳|の)(?:では|じゃ)(?:ない|なかった|なく|ありません)|(?:こと|事|時|とき|頃|姿|の)(?:を|が)(?:ふと)?(?:思い出|思い返|回想|想像)|(?:ふり|振り)(?:を?(?:し|する)|で)|かどうか|(?:て|で)は(?:いけな|ならな|だめ|ダメ)/;
+const JA_UNREAL_TAIL=new RegExp(`^(?:た|だ|る|ていた|ている|ました)?(?:${JA_UNREAL.source})`);
 const JA_BEFORE=/(?:昨日|以前|昔|あの時|明日|後で|いつか)\s*、?[^、]*$/;
 const KO_ORDER=/^어[.!?~]*$/;
 // 문장 전체가 지금 일이 아님: 습관 · 오래전 · 사진이나 꿈속
@@ -213,7 +217,7 @@ function readLeft(s,lang,ctx,emit){
         if(!ko&&f.kind==='state'&&!own.length&&/(?:目|瞳|頬|声|唇)[がはを]$/.test(clause))continue;
         const start=from;from=f.end;if(here)carry=own;
         // 부정 · 계획 · 명령 · 가정 · 회상
-        const not=ko?KO_NOT.test(tail)||KO_NOT2.test(tail)||KO_ORDER.test(tail)||KO_BEFORE.test(clause)&&!got(clause.match(/(?:어제|그제|지난\s?\S+|예전|옛날|작년)에?(\s[^,]*)$/)?.[1]??'',ctx):JA_NOT.test(rest)||JA_BEFORE.test(clause);
+        const not=ko?KO_NOT.test(tail)||KO_NOT2.test(tail)||KO_ORDER.test(tail)||KO_BEFORE.test(clause)&&!got(clause.match(/(?:어제|그제|지난\s?\S+|예전|옛날|작년)에?(\s[^,]*)$/)?.[1]??'',ctx):JA_NOT.test(rest)||JA_UNREAL_TAIL.test(rest)||JA_BEFORE.test(clause);
         if(not||ko&&KO_INDIRECT.test(s.slice(f.end-1).split(/[,;]/,1)[0])){prev=null;continue;}
         const adnominal=ko?!KO_TIME.test(rest)&&(/^(?:은|는|N|고 있(?:는|던)|의)\s/.test(tail)||/[은는ㄴ]$/.test(f.verb)&&/^\s/.test(rest))||/^N?\s/.test(tail)&&/[친른쓴맨낀찬푼멘]$/.test(f.verb)&&!KO_TIME.test(rest):/^(?:た|ている|ていた)[\u4e00-\u9fff\u30a0-\u30ff]/.test(rest);
         const before=all.filter(a=>a.at<f.at),shoulder=f.kind==='on'&&before.some(a=>a.body&&a.at>=start);
@@ -405,6 +409,7 @@ function supportedChange(ch,row,key,items){
             /정장|양복|교복|제복|スーツ|制服|suit|uniform/i.test(g.raw)&&['top','bottom','mid','tie'].includes(x.c.slot)))));
     }
     if(!sameWearer(row,key))return false;
+    if(lang==='ja'&&JA_UNREAL.test(s))return false;
     // 대사·무관한 문장(“웃었다”)을 근거로 제출해도 새 옷이 되지 않습니다.
     if(!lang)return true;
     const pieces=lang==='en'?enItems(s):garmentsIn(s,lang);

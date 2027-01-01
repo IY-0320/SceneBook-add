@@ -21,6 +21,12 @@ const block=(n,look,o='',u='',tag='SceneBook_add')=>`<${tag}>\n이름: ${n}\n외
   g=await r(`<SceneBook_add>\n이름: 가\n외형: girl\n${block('나','boy')}\n<SceneBook_add>\n외형: girl\n</SceneBook_add>\n<SceneBook_add>\n이름: 다\n</SceneBook_add>\n</SceneBook_add>`);ok('잘못된 블록은 까닭, 정상은 그대로',g.people.map(x=>x.name).join()==='나'&&g.problems.length===4,g.problems.map(x=>`${x.name}:${x.why}`));
   g=await r('외형: 이건 블록이 아님');ok('블록 밖은 안 읽음',!g.people.length&&!g.problems.length);g=await r(block('라','girl, (smile:1.2), artist: someone'));ok('태그 속 쌍점은 그대로',g.people[0]?.appearance==='girl, (smile:1.2), artist: someone',g.people[0]?.appearance);
   g=await r(block('마','x'.repeat(9000)));ok('길이 제한',g.people[0].appearance.length===4000);const t=Date.now();await r('<SceneBook_add>\n이름: a\n'.repeat(3000));ok('아주 긴 글도 금방',Date.now()-t<1500,Date.now()-t);
+  g=await r('<SceneBook_add>\n- **이름:** 美咲\n• **외형**: girl, 1.2::black hair::\n服装： red hoodie\n除外要素: glasses\n</SceneBook_add>');
+  ok('굵은 항목명과 일본어 복장 · 제외 요소',g.people[0]?.name==='美咲'&&g.people[0].appearance==='girl, 1.2::black hair::'&&g.people[0].outfit==='red hoodie'&&g.people[0].negative==='glasses',g);
+  g=await r('<SceneBook_add>\n**名前：蓮**\n__Appearance:__ boy\nUC: **hat**\n</SceneBook_add>');
+  ok('줄 전체 강조와 태그 자체 강조 구분',g.people[0]?.name==='蓮'&&g.people[0].appearance==='boy'&&g.people[0].negative==='**hat**',g);
+  g=await r(block('가','girl','coat','hat\n名前: 나\n외형: boy')+block('다','girl'));
+  ok('한 묶음에 이름 두 개면 그 묶음만 건너뜀',g.people.length===1&&g.people[0].name==='다'&&!g.people[0].outfit&&!g.people[0].negative&&g.problems.length===1&&g.problems[0].why.includes('이름이 두 번'),g);
   const f=await p.evaluate(async()=>{const m=await import(X+'src/addon/world-people.mjs');return m.readPeople(m.FORMAT);});ok('복사하는 양식이 그대로 읽힘',f.people.length===1&&!f.problems.length);
  }
  if(part==='pick'){
@@ -54,8 +60,8 @@ const block=(n,look,o='',u='',tag='SceneBook_add')=>`<${tag}>\n이름: ${n}\n외
   await book('편집책',[['유진 항목',block('유진','girl, blonde hair')],['설명','그냥 글']]);await p.evaluate(()=>{document.querySelector('#WIDrawerIcon').click();});await wait(700);
   await p.evaluate(()=>{const s=document.querySelector('#world_editor_select'),o=[...s.options].find(x=>x.textContent==='편집책');s.value=o.value;$(s).trigger('change');});await wait(1200);await p.evaluate(()=>document.querySelectorAll('#world_popup_entries_list .world_entry .inline-drawer-toggle').forEach(x=>x.click()));await wait(1500);
   const n=await p.locator('.scenebook_add_entry').count();ok('양식이 있는 항목에만 버튼',n===1,n);await p.locator('.scenebook_add_entry').scrollIntoViewIfNeeded();await p.screenshot({path:`${out}/world-editor.png`});
-  const second=p.locator('#world_popup_entries_list textarea[name=content]').nth(1);await second.fill(block('하준','boy, black hair'));await wait(500);ok('적으면 버튼이 생김',await p.locator('.scenebook_add_entry').count()===2);
-  await p.locator('.scenebook_add_entry').nth(1).click();await p.waitForSelector(D);await wait(300);ok('그 항목의 인물만',/1명 선택/.test(await p.locator(D).innerText())&&!/유진/.test(await p.locator(D).innerText()));await p.locator(`${D} footer button`,{hasText:'1명 인물에 저장'}).click();await wait(400);if(await p.locator('dialog[open]',{hasText:'새 목록'}).count())await top().locator('button',{hasText:'더하기'}).click();await wait(500);ok('저장됨',/하준/.test(await names('character')),await lib('character'));
+  const second=p.locator('#world_popup_entries_list textarea[name=content]').nth(1);await second.fill(block('가','girl\n이름: 나')+'\n<SceneBook_add>\n**名前：** 하준\n外見: boy, black hair\n服装: blue coat\nUC: hat\n</SceneBook_add>');await wait(500);ok('적으면 버튼이 생김',await p.locator('.scenebook_add_entry').count()===2);
+  await p.locator('.scenebook_add_entry').nth(1).click();await p.waitForSelector(D);await wait(300);ok('이름 중복 안내',/이름이 두 번/.test(await p.locator(D).innerText()));ok('그 항목의 인물만',/1명 선택/.test(await p.locator(D).innerText())&&!/유진/.test(await p.locator(D).innerText()));await p.locator(`${D} footer button`,{hasText:'1명 인물에 저장'}).click();await wait(400);if(await p.locator('dialog[open]',{hasText:'새 목록'}).count())await top().locator('button',{hasText:'더하기'}).click();await wait(500);ok('일본어 항목으로 저장됨',(await lib('character')).some(x=>x.name==='하준'&&x.appearance==='boy, black hair'&&x.outfit==='blue coat'&&x.negative==='hat'),await lib('character'));
   await second.fill('글만');await wait(500);ok('지우면 버튼도 사라짐',await p.locator('.scenebook_add_entry').count()===1);
  }
  ok('AI · 그림 요청 0',await p.evaluate(()=>window.asks.length)===0&&st.gens.length===0);

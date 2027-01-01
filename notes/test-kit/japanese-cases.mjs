@@ -33,6 +33,10 @@ export function checkJapanese({room,P,wear,ok}){
   ['星がぽつぽつと出始めた。','','',base,base,null,'night'],
   ['夜になった。','','',base,base,null,'night'],
   ['星が見えたらいいのに、と美咲は思った。','','',base,base,null,'sunset'],
+  ['美咲は白い手袋をはめている。','add','white gloves',base,base+', white gloves'],
+  ['美咲は白い手袋をはめていた。','add','white gloves',base,base+', white gloves'],
+  ['美咲は白い手袋をはめるかどうか迷ったが、結局はめた。','add','white gloves',base,base+', white gloves'],
+  ['美咲はコートを脱いで、昨日のことを思い出した。','remove','black coat',base+', black coat',base],
   ['美咲は白い手袋をはめようとした。','add','white gloves',base,base],
   ['美咲は白い手袋をはめる予定だ。','add','white gloves',base,base],
   ['白い手袋をはめてほしいと蓮は言った。','add','white gloves',base,base],
@@ -57,6 +61,24 @@ export function checkJapanese({room,P,wear,ok}){
   const got=wear(s,'美咲').replace(/^girl, black hair, /,'').replace(/, smiling$/,'');
   ok(body,expected===got&&(!clock||s.prompt.includes(clock)&&!s.prompt.includes(clock==='night'?'sunset':'night')),{expected,got,place:s.prompt});
  }
+ // AI가 잘못된 change를 붙여도, 변화를 아예 생략해도 실제로 일어나지 않은 일은 그대로 둔다.
+ const coat=base+', black coat';
+ for(const [text,initial,kind,tag,quote] of [
+  ['美咲は白い手袋をはめてはいけない。',base,'add','white gloves','手袋をはめて'],
+  ['美咲は白い手袋をはめるかどうか迷った。',base,'add','white gloves','手袋をはめる'],
+  ['美咲は白い手袋をはめたふりをした。',base,'add','white gloves','手袋をはめた'],
+  ['美咲はコートを脱いだことを思い出した。',coat,'remove','black coat','コートを脱いだ'],
+  ['美咲はコートを脱いだわけではない。',coat,'remove','black coat','コートを脱いだ'],
+  ['美咲はコートを脱いだわけじゃなかった。',coat,'remove','black coat','コートを脱いだ'],
+  ['美咲はコートを脱いだ振りをした。',coat,'remove','black coat','コートを脱いだ'],
+  ['美咲はコートを脱ぐかどうか考えた。',coat,'remove','black coat','コートを脱ぐ']
+ ]){
+  for(const evidence of [null,quote,text]){
+   const ask=evidence?{outfit:kind==='remove'?base:tag,change:[kind+' | '+tag+' | '+evidence]}:{};
+   const [s]=start(initial).reply(text,P('same','1girl, rooftop',[['美咲',ask]]),{name:'美咲'});
+   ok('변경 없음 · '+text+' / '+(evidence||'지시 없음'),s.characters[0].plusLook?.outfit===initial,wear(s,'美咲'));
+  }
+ }
  // 같은 인물에게만 장갑을 더한다. 다른 사람의 변경 지시는 같은 인용문을 내도 무시한다.
  for(const subject of ['蓮','蓮くん','ハル','蓮子']){
   const name=subject.replace(/くん$/,''),r=room({library}),cast=[name,'美咲'];
@@ -76,8 +98,8 @@ export function checkJapanese({room,P,wear,ok}){
   }
  }
  for(const [time,rows] of [
-  ['night',['夜空に星が輝き始めた。','空に星が一つ、また一つと瞬き始めた。','星が出てきた。','星がちらほらと見え始めた。','星がぽつりぽつりと輝きだした。','いつの間にか夜になっていた。']],
-  ['sunset',['昨日は星が見え始めた。','星が見え始めたら帰ろう。','星が出始めた頃を思い出した。','星が出ていない。','「星が出てきた」と蓮が嘘をついた。','一番星が出たら教えて。','この映画のスターは人気だ。','流れ星が一つ光った。','星が出始めたわけではない。','星が見えてきたらいいな。']]
+  ['night',['空に星がぽつぽつと出始めていた。','美咲はベランダに出た。もう夜だ。','もう夜だ。','空に星が輝き始めている。','夜空に星が輝き始めた。','空に星が一つ、また一つと瞬き始めた。','星が出てきた。','星がちらほらと見え始めた。','星がぽつりぽつりと輝きだした。','いつの間にか夜になっていた。']],
+  ['sunset',['もう夜だったらいいのに。','星が出始めていたら教えて。','星が出始めていたことを思い出した。','もう夜だと思ったが、まだ夕方だった。','昨日は星が見え始めた。','星が見え始めたら帰ろう。','星が出始めた頃を思い出した。','星が出ていない。','「星が出てきた」と蓮が嘘をついた。','一番星が出たら教えて。','この映画のスターは人気だ。','流れ星が一つ光った。','星が出始めたわけではない。','星が見えてきたらいいな。']]
  ]){
   for(const body of rows){
    const [s]=start().reply(body,P('same','1girl, rooftop',[['美咲']]),{name:'美咲'});
