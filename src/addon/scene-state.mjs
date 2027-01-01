@@ -10,7 +10,7 @@ import { usableName, peopleOf, readEvents, readChange, decideOutfit, applyEvents
 import { mergePlace, settingTags, movedPlace, sharePlace, placesOf, clockOf, passed, heldIn, canHold, putDown } from './place-words.mjs';
 import { plusPageShape } from './page-shape.mjs';
 import { ofSomeone } from './dialogue.mjs';
-import { bathScenes, bathOf, bathWear, BATH_TOWEL } from './bath.mjs';
+import { bathScenes, bathOf, bathWear, washing, dressed, BATH_TOWEL } from './bath.mjs';
 
 const clean=value=>typeof value==='string'?value.trim():'',low=value=>clean(value).toLowerCase().replace(/\s+/g,' ');
 export const UNCHANGED=/^(?:same(?: as (?:before|usual|default|always))?|unchanged|default|usual|as before|as usual|기본|그대로|평소|원래)$/i;
@@ -147,7 +147,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
         return{
             wear(ch){
                 if(!ch||typeof ch!=='object')return ch;
-                const {plusAt,change,plusDay,...rest}=ch;let out=rest;
+                const {plusAt,change,plusDay,plusWash,...rest}=ch;let out=rest;
                 if(panels.length&&plusAt!==undefined&&plusAt>panelAt){for(let i=panelAt+1;i<=plusAt;i++)settle(walk(upto(i)));panelAt=plusAt;}
                 if(twins.has(low(ch.name)))return out;
                 const who=personOf(library,[...knownList],out);if(!who)return out;const {entry,key}=who,quiet=panels.length>0&&plusAt===undefined;
@@ -158,24 +158,25 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 const w=worn[key]??{},first=anew&&!opened.has(key)||!knownList.has(key),outfit=UNCHANGED.test(clean(out.outfit))?'':clean(out.outfit),events=mine(key);
                 const changed=events.some(e=>e.kind==='all');
                 // 다른 외형(프로필)
-                let profileId=clean(out.profileId);const wanted=profileOf(entry,profileId),wearing=clean(w.profileId)||clean(entry?.defaultProfileId);
-                if(wanted&&wanted.id!==wearing&&!first&&!directed&&!quiet&&!(changed||clean(wanted.name).length>1&&narration(window).toLowerCase().includes(low(wanted.name))||decideOutfit(wornBy(key),{outfit:wanted.outfit},events).outfit===clean(wanted.outfit)))profileId='';
+                const bath=quiet?'':bathing(key);let profileId=clean(out.profileId);const wanted=profileOf(entry,profileId),wearing=clean(w.profileId)||clean(entry?.defaultProfileId);
+                if(wanted&&wanted.id!==wearing&&!first&&!directed&&!quiet&&!(changed||bath||w.bath!==undefined||clean(wanted.name).length>1&&narration(window).toLowerCase().includes(low(wanted.name))||decideOutfit(wornBy(key),{outfit:wanted.outfit},events).outfit===clean(wanted.outfit)))profileId='';
                 if(!wanted)profileId='';
-                const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=swap||first&&!(anew&&knownList.has(key)&&!outfit&&!ownOutfit(entry))?null:wornBy(key)||null;/* 다음 날인데 정해 둔 옷도 적힌 옷도 없으면 입던 옷 */
-                const ask={outfit,change:readChange(change)};if(note&&!quiet){if(!(key in had))had[key]=first?null:start[key]??null;const own=clean(out.plusOwn);asks.push({name:clean(out.name),p:plusAt??-1,...(outfit?{outfit}:{}),...(change?{change:structuredClone(change)}:{}),...(clean(ch.profileId)?{profileId:clean(ch.profileId)}:{}),...(own?{own}:{}),...(plusDay?{day:true}:{})});}
+                const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=swap||first&&!(anew&&knownList.has(key)&&!outfit&&!ownOutfit(entry))?null:(anew&&w.bath||wornBy(key))||null;/* 다음 날인데 정해 둔 옷도 적힌 옷도 없으면 입던 옷 */
+                const ask={outfit,change:readChange(change)};if(note&&!quiet){if(!(key in had))had[key]=first?null:start[key]??null;const own=clean(out.plusOwn);asks.push({name:clean(out.name),...(out.id?{id:out.id}:{}),p:plusAt??-1,...(outfit?{outfit}:{}),...(change?{change:structuredClone(change)}:{}),...(clean(ch.profileId)?{profileId:clean(ch.profileId)}:{}),...(own?{own}:{}),...(plusDay?{day:true}:{})});}
                 const initial=first&&!swap&&ownOutfit(entry)&&onlyAccessories(ask)?ownOutfit(entry):prev;
                 let r=quiet&&!first?{outfit:prev}:directed&&outfit?{outfit}:decideOutfit(initial,ask,events,{confirm:ch=>confirmsChange(ch,proofs,key)});
                 // '잠옷으로 갈아입었다'가 분명한데 AI가 옷을 빠뜨림(또는 앞 옷을 그대로 적음): 그 옷으로. 자세한 옷은 AI가 적을 때 받습니다.
                 if(!quiet&&!first&&!directed&&!existing&&r.by!=='all'&&prev!==null&&low(r.outfit)===low(prev)){const e=events.findLast(x=>x.kind==='all'&&x.who===key),plainly=e&&!wearsIt(prev,e)&&!(e.weak&&/모습|차림/.test(e.src))?plainOutfit(e,[ownOutfit(entry),...(entry?.profiles??[]).map(x=>clean(x.outfit))]):'';if(plainly)r.outfit=plainly;}
-                // 씻는 중이면 '옷을 벗었다'가 없어도 씻을 때 차림을, 씻고 나왔으면 AI가 적은 새 옷을 받습니다(bath.mjs).
-                const shown=r.outfit??(first?ownOutfit(entry):prev)??'';
-                if(!quiet&&!directed){
-                    const {state,named}=bathing(key),wrote=outfit||ask.change.filter(c=>c.kind==='replace'||c.kind==='add').map(c=>c.tags).join(', ');
-                    if(state==='in'&&bathWear(wrote))r={outfit:wrote,use:new Set(events)};
-                    else if(state==='in'&&named&&!existing&&shown&&!bathWear(shown))r={outfit:BATH_TOWEL,use:new Set(events)};
-                    else if(state!=='in'&&outfit&&prev!==null&&(state==='out'||w.bath!==undefined))r={outfit,use:new Set(events)};
-                    else if(!state&&w.bath&&!outfit&&['move','later'].includes(how)&&bathWear(shown))r={outfit:w.bath}; /* 씻고 나온 말도 옷 이야기도 없이 다른 곳: 씻기 전 옷 */
+                // 씻는 장면: '옷을 벗었다'가 없어도 AI가 적은 씻을 때 차림을, 그 뒤에는 AI가 적은 새 옷을 받습니다(bath.mjs).
+                const shown=clean(r.outfit)||(first||swap?clean(wanted?.outfit)||ownOutfit(entry):'');let wash=false;
+                if(!quiet&&!directed&&(bath||w.bath!==undefined)){
+                    const wrote=outfit||ask.change.filter(c=>c.kind==='replace'||c.kind==='add').map(c=>c.tags).join(', '),was=w.bath,take=x=>{r={outfit:x,use:new Set(events)};};
+                    if(bathWear(wrote))take(wrote);
+                    else if(bath==='in'&&!existing&&shown&&!bathWear(shown)&&(!outfit||low(outfit)===low(prev))&&(ch.plusWash||washing(ch.action??ch.prompt)||events.some(e=>e.kind==='off'&&e.clothes&&e.who===key)/* 옷을 벗고 욕조에 */)){take(BATH_TOWEL);wash=true;}
+                    else if(outfit&&prev!==null&&!(how==='same'&&!bath&&low(outfit)===low(was)))take(outfit);
+                    else if(was&&!outfit&&!swap&&bathWear(shown)&&(how!=='same'||dressed(window)))r={outfit:was}; /* 씻고 다른 곳으로 갔거나 옷을 입었는데 AI가 옷을 안 적음: 씻기 전 옷 */
                 }
+                if(wash&&asks.length)asks.at(-1).wash=true;
                 if((first||swap)&&outfit&&!quiet)r.use=new Set(events); /* 첫 그림의 옷에는 그때까지의 일이 이미 들어 있음 */
                 if(r.use)for(const e of r.use)spent.set(e,(spent.get(e)??new Set()).add(key));
                 const next={...w};if(first){delete next.outfit;delete next.profileId;delete next.spare;if(anew){delete next.bare;delete next.held;}}
@@ -183,7 +184,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 let now_=r.outfit??(first?ask.change.filter(c=>c.kind!=='remove').map(c=>c.tags).filter(Boolean).at(-1)??null:null),day_=plusDay&&!quiet&&!existing&&!directed?clean(out.plusOwn):'';if(day_){now_=day_;delete next.spare;delete next.held;delete next.bare;}/* 앞 장면과 한 장이 된 다음 날 칸(page-rescue): 그 옷이 뒤로도 이어짐 */
                 if(now_!==null&&now_!==undefined){const base=clean(profileOf(entry,next.profileId)?.outfit)||ownOutfit(entry);if(low(now_)===low(base)&&now_)delete next.outfit;else next.outfit=now_;out={...out,outfit:now_||out.outfit};}
                 else delete out.outfit;
-                if(!quiet){if(!bathWear(now_??''))delete next.bath;else if(next.bath===undefined&&bathing(key).state==='in')next.bath=first?ownOutfit(entry):prev??'';}
+                if(!quiet){if(!bathWear(now_||(swap?wanted?.outfit:'')||''))delete next.bath;else if(next.bath===undefined&&bath)next.bath=first||swap?wornBy(key)||ownOutfit(entry):prev??'';}
                 if(next.profileId)out={...out,profileId:next.profileId};else if(out.profileId)out={...out,profileId:''};
                 // 등록하지 않은 사람의 생김새는 처음 정한 대로
                 if(!entry){const look=first&&how==='day'&&passed(said).years?clean(out.appearance)||w.look:changed||events.some(e=>e.kind==='hair')?clean(out.appearance)||w.look:keepLook(w.look,out.appearance);if(look){next.look=look;out={...out,appearance:look};}}
@@ -203,7 +204,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 // raw: AI가 처음 쓴 장 구성 그대로. 그 뒤에 콘티의 칸을 옮기거나 지워도 이 구성으로 다시 읽습니다. 칸의 인물에는 어느 칸이었는지(ask)만 적습니다.
                 const cast=[],find=(ch,i)=>{const at=asks.findIndex(x=>!x.used&&x.name===clean(ch.name)&&x.p>=i);if(at<0)return null;asks[at].used=true;asks[at].wore=clean(ch.plusLook?.outfit);return asks[at];};
                 if(scene.page?.panels?.length)for(const [i,panel] of scene.page.panels.entries())for(const ch of panel.characters??[]){const own=ch.plusLook&&find(ch,i);if(own)cast.push([ch,own.p]);}else for(const ch of scene.characters??[])find(ch,-1);
-                const head=n=>clean(blocks.find(b=>b.index===n)?.content).slice(0,40),rawLink={link:clean(raw.link).slice(0,80),prompt:settingOf(prompt),n:panels.length,to:(panels.length?panels.map((_,i)=>i):[0]).map(i=>[upto(i),head(upto(i))]),had,cast:asks.map(({used,...x})=>x)};
+                const head=n=>clean(blocks.find(b=>b.index===n)?.content).slice(0,40),rawLink={link:clean(raw.link).slice(0,80),prompt:settingOf(prompt),n:panels.length,len:blocks.length,to:(panels.length?panels.map((_,i)=>i):[0]).map(i=>[upto(i),head(upto(i))]),had,cast:asks.map(({used,...x})=>x)};
                 const was=how==='back'?before?.hold?.place:from||how==='move'&&before?.place;/* 회상에서 돌아오면 두고 온 현재의 배경 */
                 if(was)scene.prompt=mergePlace(was,scene.prompt,window,{how})||scene.prompt;
                 const place=settingOf(scene.prompt),seen=Math.max(...spot);

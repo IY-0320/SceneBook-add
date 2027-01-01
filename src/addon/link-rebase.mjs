@@ -8,6 +8,7 @@
 import { compileCharacter, illustrationBlocks, matchParagraph } from '../context.mjs';
 import { castOf, nameOf, tagsOf, spoken, linkBase, linkReader } from './scene-link.mjs';
 import { personOf } from './scene-state.mjs';
+import { dressed } from './bath.mjs';
 
 const clean=value=>typeof value==='string'?value.trim():'',low=value=>tagsOf(value).join(', ').toLowerCase();
 const profileOf=(entry,id)=>entry?.profiles?.find(x=>x.id===id)??null;
@@ -20,11 +21,11 @@ export function wornText(library,name,worn={}){
 const headOf=ch=>[clean(ch.plusLook?.look),clean(ch.plusLook?.outfit)].filter(Boolean).join(', '),tailOf=(head,text)=>String(text??'').startsWith(head)?String(text).slice(head.length).replace(/^[\s,]+/,''):null;
 const WORD={same:'same',move:'move',later:'later',day:'newday',past:'past',back:'back'},keyOf=(id,panel,name)=>JSON.stringify([id,panel,name]);
 // 기록(raw)이 생기기 전에 저장한 장면: 지금 적힌 옷에서 물려받은 태그를 빼고 새로 생긴 것만 AI가 적은 것으로 봅니다.
-function guessRaw(scene,hadOf){
-    const old=scene.plusLink,panels=scene.page?.panels??[],lists=panels.length?panels.map(x=>x.characters??[]):[scene.characters??[]],cast=[],had={},now={};
+function guessRaw(scene,hadOf,text=''){
+    const old=scene.plusLink,panels=scene.page?.panels??[],lists=panels.length?panels.map(x=>x.characters??[]):[scene.characters??[]],cast=[],had={},now={},swapped=dressed(text);
     for(const [i,list] of lists.entries())for(const ch of list){
         const name=clean(ch.name),wore=clean(ch.plusLook?.outfit),was=now[name]??(had[name]=hadOf(name)||null),own=new Set(tagsOf(was).map(x=>x.toLowerCase())),come=tagsOf(wore).filter(x=>!own.has(x.toLowerCase()));
-        cast.push({name,p:panels.length?i:-1,wore,...(come.length?{outfit:come.length<tagsOf(wore).length?come.join(', '):wore}:{})});now[name]=wore;
+        cast.push({name,p:panels.length?i:-1,wore,...(come.length?{outfit:old.how==='day'||come.length<tagsOf(wore).length&&swapped?wore:come.length<tagsOf(wore).length?come.join(', '):wore}:{})});now[name]=wore;
     }
     const spans=scene.plusSpan?.panels??[],to=panels.map((_,i)=>Math.max(0,...(spans[i]?.blocks??[]),...(spans[i]?.range??[])));
     return{link:`${WORD[old.how]??''} ${old.label??''}`.trim(),prompt:scene.prompt,n:panels.length,to:panels.length?to.map(n=>[n,'']):[[old.seen??0,'']],had,cast};
@@ -38,13 +39,14 @@ export function plusRebase(scenes,link,library=[],{chat=null,index=0,playerMode=
     const base=link.base,known=[...new Set([...(base?.known??[]),...(base?.people??[]),...Object.keys(base?.worn??{}),...scenes.flatMap(scene=>scene?.plusLink?.known??[])])],follows=name=>{const key=nameOf(library,{name},known);return base?!!(base.worn?.[key]||base.people?.includes(key)||base.known?.includes(key)):library.some(x=>x.name===key);};
     let auto;const prior={},before=name=>{if(name in prior)return prior[name];auto??=(chat?linkBase(chat.map((m,i)=>i===index?null:m),index,library):null)??{};return wornText(library,nameOf(library,{name},known),auto.worn);};
     // 글을 고쳐 문단이 밀렸으면, 적어 둔 문단 첫머리로 자리를 다시 찾습니다.
-    const blocks=link.own?illustrationBlocks(link.own.text):[],lastAt={n:0},whereIs=([n,head])=>{if(!head)return n;const at=blocks.filter(b=>clean(b.content).startsWith(head)).sort((a,b)=>Math.abs(a.index-n)-Math.abs(b.index-n))[0]?.index??matchParagraph(head,blocks)?.index;return lastAt.n=at??(lastAt.n||1);/* 지워진 문단이면 바로 앞 칸의 자리 */};
+    const blocks=link.own?illustrationBlocks(link.own.text):[],lastAt={n:0},whereIs=([n,head],size)=>{if(!head)return n;const at=blocks.filter(b=>clean(b.content).startsWith(head)).sort((a,b)=>Math.abs(a.index-n)-Math.abs(b.index-n))[0]?.index??matchParagraph(head,blocks)?.index;return lastAt.n=at??(size===blocks.length?n:lastAt.n||1);/* 고쳐 쓴 문단이면 그 번호, 지워진 문단이면 바로 앞 칸의 자리 */};
     // 1. 처음 쓴 장들을 차례대로
     const next=scenes.map(scene=>live(scene)?structuredClone(scene):scene),plans=new Map();
     for(const scene of next)if(live(scene)){
         const old=scene.plusLink;old.id??=crypto.randomUUID().slice(0,8);for(const own of old.from??[])if(!plans.has(own.id))plans.set(own.id,{raw:own.raw,scene:null});
+        if(!old.raw&&plans.has(old.id))old.id=crypto.randomUUID().slice(0,8); /* 기록이 생기기 전에 둘로 나눈 장 */
         if(plans.has(old.id)){plans.get(old.id).scene??=scene;continue;}
-        const raw=old.raw??guessRaw(scene,before);if(!old.raw)for(const x of raw.cast)prior[x.name]=x.wore;plans.set(old.id,{raw,scene});
+        const raw=old.raw??guessRaw(scene,before,link.own?.text);if(!old.raw)for(const x of raw.cast)prior[x.name]=x.wore;plans.set(old.id,{raw,scene});
     }
     // 2. 지금 칸의 인물이 처음 어느 칸에서 왔는지
     const jobs=new Map(),actions=new Map();
@@ -62,11 +64,11 @@ export function plusRebase(scenes,link,library=[],{chat=null,index=0,playerMode=
     const reader=linkReader({library,plusLink:link},{total:plans.size}),results=new Map(),ends=new Map();
     for(const [id,{raw,scene}] of plans){
         const had=raw.had??{},rawCh=x=>{
-            const stays=!follows(x.name),key=keyOf(id,x.p,x.name),mate=castOf(scene).find(ch=>clean(ch.name)===x.name),entry=personOf(library,known,{name:x.name})?.entry??null;let outfit=stays?clean(x.wore):clean(x.outfit);const was=had[entry?.name??nameOf(library,{name:x.name},known)]??had[x.name];
+            const stays=!follows(x.name),key=keyOf(id,x.p,x.name),mate=castOf(scene).find(ch=>clean(ch.name)===x.name),entry=personOf(library,known,{name:x.name,id:x.id})?.entry??null;let outfit=stays?clean(x.wore):clean(x.outfit);const was=had[entry?.name??nameOf(library,{name:x.name},known)]??had[x.name];
             if(!stays&&was&&low(outfit)===low(was)&&![x.change].flat().some(c=>c?.kind==='replace'))outfit=''; /* 앞 옷을 그대로 옮겨 적은 것 */
-            return{name:x.name,...(entry?{id:entry.id}:{}),outfit,...(x.change?{change:structuredClone(x.change)}:{}),profileId:x.profileId??'',...(x.own?{plusOwn:x.own}:{}),...(x.day?{plusDay:true}:{}),appearance:clean(mate?.plusLook?.look),action:actions.get(key)??'',plusKey:key};
+            return{name:x.name,...(entry?{id:entry.id}:{}),outfit,...(x.change?{change:structuredClone(x.change)}:{}),profileId:x.profileId??'',...(x.own?{plusOwn:x.own}:{}),...(x.day?{plusDay:true}:{}),...(x.wash?{plusWash:true}:{}),appearance:clean(mate?.plusLook?.look),action:actions.get(key)??'',plusKey:key};
         };
-        const places=raw.to.map(whereIs),at=i=>places[i]?{to:places[i]}:{},solo=raw.cast.filter(x=>x.p<0).map(rawCh),quiet=raw.n?(jobs.get(scene)??[]).filter(x=>x.quiet&&x.ch.plusLook).map(x=>({name:x.name,outfit:'',appearance:clean(x.ch.plusLook.look),action:'',plusKey:x.key})):[];
+        const places=raw.to.map(x=>whereIs(x,raw.len)),at=i=>places[i]?{to:places[i]}:{},solo=raw.cast.filter(x=>x.p<0).map(rawCh),quiet=raw.n?(jobs.get(scene)??[]).filter(x=>x.quiet&&x.ch.plusLook).map(x=>({name:x.name,outfit:'',appearance:clean(x.ch.plusLook.look),action:'',plusKey:x.key})):[];
         const input={link:raw.link,prompt:raw.prompt,...(raw.n?{panels:Array.from({length:raw.n},(_,i)=>({text:'panel',...at(i),characters:raw.cast.filter(x=>x.p===i).map(rawCh)}))}:at(0)),characters:raw.n?quiet:solo};
         const pass=reader.open(input);for(const ch of [...(input.panels??[]).flatMap(panel=>panel.characters),...input.characters])results.set(ch.plusKey,pass.wear(ch));
         const dummy={prompt:raw.prompt,characters:[]};pass.close(dummy);ends.set(id,dummy.plusLink);
@@ -93,3 +95,5 @@ export function plusRebase(scenes,link,library=[],{chat=null,index=0,playerMode=
     });
     return Object.assign(out,{plusChanged:changed,plusPinned:true});
 }
+// 편집 창에서 장면을 지울 때: 그 장면에서 갈아입은 옷을 뒤 장면이 이어받았으므로, 처음 쓴 구성을 다음 장면에 넘깁니다.
+export function plusHandOver(list,at){const gone=list[at]?.plusLink,next=list[at+1]?.plusLink;if(gone?.raw&&next&&gone.id!==next.id)next.from=[...(gone.from??[]),{id:gone.id,raw:gone.raw},...(next.from??[])];}

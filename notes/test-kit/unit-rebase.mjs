@@ -1,6 +1,6 @@
 // 65차 후속: 기준을 바꿔 맞춘 만화 · 콘티가, 그 기준에서 새로 읽은 것과 같은지. 칸 옮기기 · 지우기 · 나누기 · 합치기, 기준 두 번 바꾸기, 글 고치기 포함.
 // node unit-rebase.mjs [시드=1] [무작위 횟수=250] [links]
-import {room,show,sc,pn,E,L,C,LIB,read} from './rebase-kit.mjs';
+import {room,show,sc,pn,E,L,C,RB,LIB,read} from './rebase-kit.mjs';
 import { twinGuard } from '../../src/addon/scene-count.mjs';
 import { adoptEditedView } from '../../src/edited-view.mjs';
 let n=0,fail=0;const ok=(name,good,more='')=>{n++;if(!good){fail++;console.log('FAIL',name,more);}};
@@ -34,6 +34,21 @@ for(const pf of ['single','comic']){
 }
 { // 이어 그리기 기록이 달라도 똑같이 보내는 그림은 한 번만
  const guard=twinGuard(),config={seed:7,width:1,height:1,model:'nai-diffusion-5-full'},page=p=>({page:{panels:[{text:'a',characters:[{name:'서연',prompt:'girl',plusLook:{ask:{s:'x',p}}}]}]}});ok('첫 장',!guard({prompt:'a'},config,page(0)));ok('겹친 장을 가려냄',guard({prompt:'a'},config,page(1)));
+}
+{ // 편집 창에서 앞 장면을 지워도, 뒤 장면은 거기서 갈아입은 옷을 지킴
+ const r=room({pageFormat:'single'});first(r,'blue dress');const q='서연은 분홍색 잠옷으로 갈아입었다';
+ r.reply('서연은 분홍색 잠옷으로 갈아입었다.\n\n서연은 침대에 누웠다.',[{link:'same',prompt:'bedroom',after:1,characters:[sc('서연','light pink frilled pajamas',{change:[{kind:'replace',tags:'light pink frilled pajamas',quote:q}]})]},{link:'same',prompt:'bedroom',after:2,characters:[sc('서연')]}],false);
+ const d=r.chat[1].view.draft;RB.plusHandOver(d,0);d.splice(0,1);r.pin(1,RED);same('지운 장면의 옷',wears(r.stored(1)),['light pink frilled pajamas']);
+}
+const old=list=>{for(const s of list){delete s.plusLink.raw;for(const c of L.castOf(s))delete c.plusLook.ask;}};
+{ // 기록이 없던 초안: 다음 날 옷 전체 · 둘로 나눈 장
+ let r=room({pageFormat:'single'});first(r,'white shirt, blue jeans');r.reply('다음 날 아침, 서연은 역으로 향했다.',[{link:'newday 역',prompt:'station',after:1,characters:[sc('서연','white shirt, gray skirt')]}],false);old(r.chat[1].view.draft);r.pin(1,RED);same('옛 초안의 다음 날 옷',wears(r.stored(1)),['white shirt, gray skirt']);
+ r=room();r.add('첫 답변');const p=r.episode('서연은 앉았다.\n\n서연은 웃었다.\n\n서연은 노란 원피스로 갈아입었다.\n\n서연은 걸었다.',[{link:'same',prompt:'cafe',panels:[pn(1,sc('서연','blue dress')),pn(2,sc('서연')),pn(3,sc('서연','yellow sundress',{change:[{kind:'replace',tags:'yellow sundress',quote:'서연은 노란 원피스로 갈아입었다'}]})),pn(4,sc('서연'))]}]);
+ old(p.pages);E.splitPage(p,0);r.pin(1,RED);r.open(1);same('옛 콘티를 둘로 나눔',wears(p.pages).slice(2),['yellow sundress','yellow sundress']);
+}
+{ // 장면의 문단을 통째로 고쳐 씀: 앞에서 벗은 코트가 돌아오지 않음
+ const r=room({pageFormat:'single'});first(r,'blue dress, black coat');r.reply('서연은 카페에 들어갔다.\n\n서연은 코트를 벗었다.\n\n서연은 창가 자리에 앉았다.\n\n점원이 웃었다.',[{link:'same',prompt:'cafe',after:3,characters:[sc('서연')]}],false);
+ const m=r.chat[1];m.mes=m.mes.replace('서연은 창가 자리에 앉았다.','그녀는 카운터에서 카푸치노를 주문했다.');adoptEditedView(m.extra.autopic2,m);r.pin(1,COAT);same('문단을 고쳐 쓴 뒤',wears(r.stored(1)),['red hoodie, black skirt']);
 }
 let seed=Number(process.argv[2]??1);const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;},pick=a=>a[Math.floor(rnd()*a.length)];
 const EV=[
