@@ -12,10 +12,25 @@ function room(o={}){
             const m={is_user:false,name,mes,swipe_id:0,extra:{}};chat.push(m);if(!plan)return[];
             const index=chat.length-1,cfg=L.plusLinked(config,chat,index),scenes=I.injectedScenes(typeof plan==='string'?T.parsePlanText(plan).value:plan,mes,cfg,{onInvalid:e=>console.log('  읽기 오류',e)});
             const view={source:mes,draft:scenes,slots:[]};m.extra.autopic2={views:{[K.sourceKey(mes,0)]:view}};
-            scenes.forEach((s,i)=>{if(draw===true||Array.isArray(draw)&&draw.includes(i))this.draw(view,s);});m.view=view;if(process.env.DBG)console.log(mes.slice(0,30),JSON.stringify(scenes.at(-1)?.plusLink?.worn));return scenes;
+            scenes.forEach((s,i)=>{if(draw===true||Array.isArray(draw)&&draw.includes(i))this.draw(view,s);});m.view=view;rebaseSame(this,mes,plan);if(process.env.DBG)console.log(mes.slice(0,30),JSON.stringify(scenes.at(-1)?.plusLink?.worn));return scenes;
         },
         draw(view,s,o={}){const slot={id:crypto.randomUUID(),anchor:{index:s.after??0},versions:[{id:crypto.randomUUID(),url:'/user/images/x.png',plusLink:structuredClone(s.plusLink),plainScene:structuredClone({...s,plusLink:undefined}),...(s.page?{pageScene:structuredClone({...s,plusLink:undefined})}:{}),...o.job}],selected:0,...o.slot};view.slots.push(slot);return slot;},
         rule(f='text'){return L.linkRule(L.plusLinked(config,chat,chat.length),f);},base(){return L.linkBase(chat,chat.length,LIB);}};
+}
+// 65차 후속: 모든 답변에서, 기준을 직접 정한 뒤 '저장된 장면을 맞춘 것'과 '같은 지시를 새 기준에서 처음부터 읽은 것'의 옷이 같은지
+const R=await import('../../src/addon/link-rebase.mjs'),BASES=[['red hoodie, black skirt','black suit, blue necktie'],['white shirt, gray cardigan, black coat, white gloves, red scarf','black jacket, white shirt, jeans, glasses'],null];let same=0;const differ=[];
+function rebaseSame(r,mes,plan){
+    const at=r.chat.length-1,own=structuredClone(r.chat[at].view.draft),people=[...new Set(own.flatMap(s=>L.castOf(s).map(c=>c.name)).concat(own.flatMap(s=>s.plusLink?.known??[])))];if(!own.some(s=>s.plusLink))return;
+    if(process.env.LEGACY)for(const s of own){if(s.plusLink)for(const k of ['had','ask','asked'])delete s.plusLink[k];for(const c of L.castOf(s))delete c.plusLook?.ask;}
+    for(const [k,pair] of BASES.entries()){
+        const chat=structuredClone(r.chat);chat[at].extra.autopic2.plusBase={id:'same'+k,...(pair?{state:{label:'기준',place:'park, bench',people,worn:Object.fromEntries(people.map((name,i)=>[name,{outfit:pair[i%2],...(LIB.some(x=>x.name===name)?{}:{look:L.castOf(own[0]).find(c=>c.name===name)?.plusLook?.look??''})}]))}}:{off:true})};
+        const cfg=L.plusLinked(r.config,chat,at);let fresh;try{fresh=I.injectedScenes(typeof plan==='string'?T.parsePlanText(plan).value:structuredClone(plan),mes,cfg,{onInvalid(){}});}catch{continue;}
+        const made=R.plusRebase(own,cfg.plusLink,r.config.library,{chat,index:at}),hold=new Set(own.flatMap(s=>[s.characters??[],...(s.page?.panels??[]).map(p=>p.characters??[])].flatMap(list=>list.map(c=>c.name).filter((name,i,all)=>all.indexOf(name)!==i||!pair&&!LIB.some(x=>x.name===name))))),
+            worn=list=>list.map(s=>L.castOf(s).filter(c=>!hold.has(c.name)&&(pair||LIB.some(x=>x.name===c.name))).map(c=>`${c.name}: ${c.plusLook?.outfit??''}`)); /* 같은 이름이 둘이거나, 끊었을 때 등록 안 된 사람은 일부러 그대로 둠 */
+        
+        const sort=x=>Object.fromEntries(Object.entries(x??{}).filter(([name,w])=>!hold.has(name)&&(pair||LIB.some(x=>x.name===name))&&(w.outfit||w.profileId||w.spare)).sort(([a],[b])=>a<b?-1:1).map(([name,w])=>[name,{outfit:w.outfit,profileId:w.profileId,spare:w.spare}])),state=list=>list.map(s=>({worn:sort(s.plusLink?.worn),hold:sort(s.plusLink?.hold?.worn),pin:s.plusLink?.pin}));
+        if(JSON.stringify(worn(made))===JSON.stringify(worn(fresh))&&JSON.stringify(state(made))===JSON.stringify(state(fresh)))same++;else differ.push({k,mes:mes.slice(0,60),was:worn(own),made:worn(made),fresh:worn(fresh),ms:state(made),fs:state(fresh)});
+    }
 }
 const P=(link,prompt,people,quote='')=>`scene\n${link?`link: ${link}\n`:''}camera: from side\nprompt: ${prompt}\n${quote?`quote: ${quote}\n`:''}${people.map(([name,o={}])=>`char: ${name}\n${o.look?`appearance: ${o.look}\n`:''}${o.outfit?`outfit: ${o.outfit}\n`:''}${o.profile?`profile: ${o.profile}\n`:''}${(o.change??[]).map(c=>`change: ${c}\n`).join('')}action: ${o.action??'girl, smiling'}\n`).join('')}`;
 const wear=(s,name)=>s.characters.find(c=>c.name===name)?.prompt??'(없음)',has=(s,name,...x)=>x.every(t=>wear(s,name).includes(t)),hasnt=(s,name,...x)=>!x.some(t=>wear(s,name).includes(t));
@@ -177,13 +192,17 @@ if(!process.argv.includes('--ja')){
  ok('생소한 옷도 실제 문장으로 확인',has(poncho,'서연','school uniform','mint poncho'),wear(poncho,'서연'));
 }
 { // 65차 후속: 직접 정한 기준 · 저장된 장면 맞추기
- const R=await import('../../src/addon/link-rebase.mjs'),choose=(r,state,at=r.chat.length-1)=>{r.chat[at].extra.autopic2.plusBase={id:'p'+Math.random(),...state};},redo=(r,i=r.chat.length-1)=>R.plusRebase(r.chat[i].view.draft,L.plusLinked(r.config,r.chat,i).plusLink,LIB,{chat:r.chat,index:i}),red={state:{label:'카페',place:'cafe',people:['서연'],worn:{서연:{outfit:'red hoodie, black skirt'}}}};
+ const choose=(r,state,at=r.chat.length-1)=>{r.chat[at].extra.autopic2.plusBase={id:'p'+Math.random(),...state};},redo=(r,i=r.chat.length-1)=>R.plusRebase(r.chat[i].view.draft,L.plusLinked(r.config,r.chat,i).plusLink,LIB,{chat:r.chat,index:i}),red={state:{label:'카페',place:'cafe',people:['서연'],worn:{서연:{outfit:'red hoodie, black skirt'}}}};
  const wrong=(mes,plan)=>{const r=room();r.reply('서연이 들어왔다.',P('move 카페','1girl, cafe',[['서연',{outfit:'blue dress, white ribbon'}]]));const s=r.reply(mes,plan);return[r,s];};
  let [r,s]=wrong('서연은 웃었다.',P('same','1girl, cafe',[['서연']]));ok('기준을 안 정했으면 저장된 장면 그대로',redo(r)===r.chat.at(-1).view.draft);choose(r,red);let m=redo(r);ok('이어받은 옷만 새 기준으로',wear(m[0],'서연')==='girl, black hair, red hoodie, black skirt, smiling',wear(m[0],'서연'));ok('저장된 초안은 안 바뀜',has(s[0],'서연','blue dress'));ok('맞춘 장면에서도 사람이 고친 것을 알아봄',L.stateOf(m[0],LIB).worn.서연.outfit==='red hoodie, black skirt');
  choose(r,{off:true});m=redo(r);ok('연결을 끊으면 등록된 옷',has(m[0],'서연','school uniform')&&hasnt(m[0],'서연','blue dress'));
  s[0].characters[0].prompt='girl, black hair, green kimono, smiling';choose(r,red);ok('사람이 고친 인물은 그대로',has(redo(r)[0],'서연','green kimono'));
  [r,s]=wrong('서연은 하얀 리본을 풀었다.\n\n서연은 잠옷으로 갈아입었다.\n\n서연은 누웠다.',P('same','1girl, cafe',[['서연',{change:['remove | white ribbon | 하얀 리본을 풀었다']}]],'하얀 리본을 풀었다.')+P('same','1girl, cafe',[['서연',{outfit:'pink pajamas',change:['replace | pink pajamas | 잠옷으로 갈아입었다']}]],'잠옷으로 갈아입었다.')+P('same','1girl, cafe',[['서연']],'서연은 누웠다.'));choose(r,{state:{...red.state,worn:{서연:{outfit:'red hoodie, white ribbon'}}}});m=redo(r);ok('글에서 푼 리본은 새 옷에서도 빠지고, 갈아입은 뒤는 갈아입은 옷',has(m[0],'서연','red hoodie')&&hasnt(m[0],'서연','ribbon')&&has(m[1],'서연','pink pajamas')&&hasnt(m[1],'서연','red hoodie')&&has(m[2],'서연','pink pajamas'),m.map(x=>wear(x,'서연')));
  [r,s]=wrong('다음 날 아침, 서연은 학교에 갔다.',P('newday 교실','1girl, classroom',[['서연']]));choose(r,red);ok('다음 날로 쓴 장면은 그대로',has(redo(r)[0],'서연','school uniform'));
+ // 재검토에서 나온 경우
+ {const r=room();r.reply('서연과 민준이 카페에 들어왔다.',P('move 카페','1girl, 1boy, cafe',[['서연',{outfit:'blue dress'}],['민준',{outfit:'green jacket, jeans'}]]));r.reply('서연은 차를 마셨다.',P('same','1girl, cafe',[['서연']]),{draw:false});choose(r,{state:{label:'카페',place:'cafe',people:['서연','민준'],worn:{서연:{outfit:'red hoodie'},민준:{outfit:'black suit'}}}});const view=r.chat.at(-1).view;r.draw(view,redo(r)[0]);const [x]=r.reply('민준이 웃었다.',P('same','1boy, cafe',[['민준']]));ok('그림에 안 나온 사람도 다음 답변에서 기준의 옷',has(x,'민준','black suit')&&hasnt(x,'민준','green jacket'),wear(x,'민준'));}
+ {const r=room();r.reply('서연이 앉았다.',P('move 카페','1girl, cafe',[['서연',{outfit:'blue dress'}]]));r.reply('서연은 하얀 원피스로 갈아입었다.',P('same','1girl, cafe',[['서연',{outfit:'white sundress',change:['replace | white sundress | 하얀 원피스로 갈아입었다']}]]),{draw:false});choose(r,red);const made=redo(r);ok('옷이 그대로여도 기준 표시는 적힘(콘티)',!made.plusChanged&&made.plusPinned&&!!made[0].plusLink.pin);r.draw(r.chat.at(-1).view,made[0]);const [x]=r.reply('서연이 웃었다.',P('same','1girl, cafe',[['서연']]));ok('갈아입은 뒤의 다음 답변',has(x,'서연','white sundress'),wear(x,'서연'));}
+ {const r=room();r.reply('서연이 앉았다.',P('move 카페','1girl, cafe',[['서연',{outfit:'blue dress'}]]));r.reply('서연은 웃었다.',P('same','1girl, cafe',[['서연']]));choose(r,red);const at=r.chat.length-1;ok('스와이프: AI에게 말한 기준 = 읽는 기준',L.plusLinked(r.config,r.chat,L.upcomingIndex(r.chat,'swipe'),false).plusLink.pin===L.plusLinked(r.config,r.chat,at).plusLink.pin);ok('재생성(답변이 지워짐)은 적힌 기준을 안 봄',!L.plusLinked(r.config,r.chat,L.upcomingIndex(r.chat,'regenerate'),true).plusLink.chosen);}
  // 그 기준으로 그린 그림이 생기면 그다음은 그 그림에서
  [r,s]=wrong('서연은 웃었다.',P('same','1girl, cafe',[['서연']]));choose(r,red);m=redo(r);ok('그리기 전에는 직접 정한 기준',r.base().pinned===true);const slot=r.draw(r.chat.at(-1).view,m[0]);ok('그린 뒤에는 그 그림에서 자동',!r.base().pinned&&r.base().worn.서연.outfit==='red hoodie, black skirt');slot.deleted=true;ok('그 그림을 지우면 다시 직접 정한 기준',r.base().pinned===true);
  s=r.reply('서연은 걸었다.',P('same','1girl, cafe',[['서연']]))[0];ok('다음 답변도 직접 정한 옷',has(s,'서연','red hoodie'));delete r.chat[1].extra.autopic2.plusBase;ok('자동으로 되돌리면 저장된 장면도 자동 기준으로',has(redo(r)[0],'서연','blue dress'),wear(redo(r)[0],'서연'));
@@ -191,4 +210,5 @@ if(!process.argv.includes('--ja')){
 (await import('./outfit-cases.mjs')).checkOutfitStories({room,P,ok});
 }
 (await import('./japanese-cases.mjs')).checkJapanese({room,P,wear,ok});
+if(v||process.env.DIFF)for(const d of differ)console.log('다름',JSON.stringify(d));ok(`기준을 바꿔 맞춘 옷 = 새로 읽은 옷 (${same}/${same+differ.length})`,!differ.length);
 console.log(bad?`실패 ${bad} / ${n}`:`PASS ${n}`);process.exit(bad?1:0);

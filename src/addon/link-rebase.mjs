@@ -1,61 +1,73 @@
 // 씬북+ · 저장된 장면 · 콘티를 지금 기준에 맞추기 (65차 후속). AI 요청 없음.
 // 저장된 장면은 그때의 기준으로 쓴 것이라, 그 뒤에 사용자가 기준을 직접 정하면 옷이 서로 달라집니다.
-// - 바꾸는 것: 앞 그림에서 '이어받기만 한' 옷. 그 장면의 글에서 벗거나 더 입은 것은 새 옷 위에 그대로 얹습니다.
-// - 그대로 두는 것: 사람이 고친 인물, 글에서 갈아입은 옷, 회상 · 다음 날, 배경 · 구도 · 동작.
+// AI가 처음 적은 옷 · 변화(ask)와 그 답변의 본문을, 새 기준 위에서 장면을 읽는 부품(scene-state)으로 처음부터 다시 읽습니다.
+// 그래서 지금 AI로 새로 쓸 때와 옷 규칙이 같습니다(벗기 · 갈아입기 · 젖음 · 회상 · 다음 날 · 프로필 · 안 나온 사람의 옷).
+// - 그대로 두는 것: 사람이 고친 인물, 기준에 없는 사람, 배경 · 구도 · 동작 · 대사.
 // - 저장된 초안은 바꾸지 않습니다(맞춘 사본을 그림). 사람이 기준을 정하지 않았으면 아무것도 하지 않습니다.
 import { compileCharacter } from '../context.mjs';
-import { headWord } from './outfit-words.mjs';
-import { castOf, nameOf, tagsOf, linkBase } from './scene-link.mjs';
+import { castOf, nameOf, tagsOf, linkBase, linkReader } from './scene-link.mjs';
 import { personOf } from './scene-state.mjs';
 
-const clean=value=>typeof value==='string'?value.trim():'',low=value=>tagsOf(value).join(', ').toLowerCase(),key=tag=>tag.toLowerCase();
+const clean=value=>typeof value==='string'?value.trim():'',low=value=>tagsOf(value).join(', ').toLowerCase();
 const profileOf=(entry,id)=>entry?.profiles?.find(x=>x.id===id)??null;
 // 기준에서 이 사람이 입고 있는 옷. worn에 없으면 등록된 기본 복장
 export function wornText(library,name,worn={}){
     const entry=personOf(library??[],[name],{name})?.entry??null,w=worn[name]??{};
     return clean(w.outfit)||(w.outfit===''?'':clean(profileOf(entry,w.profileId)?.outfit)||clean(profileOf(entry,entry?.defaultProfileId)?.outfit)||clean(entry?.outfit));
 }
-// 예전 옷 was → 지금 cur 로 바뀐 만큼을 새 옷 now에 얹습니다. 통째로 바뀐 옷이면 cur
-function carry(was,cur,now){
-    if(low(was)===low(cur))return now;
-    const a=tagsOf(was),b=tagsOf(cur),had=new Set(a.map(key)),has=new Set(b.map(key)),gone=a.filter(t=>!has.has(key(t))),come=b.filter(t=>!had.has(key(t)));
-    if(a.length&&gone.length===a.length)return cur;
-    const heads=new Set(gone.map(headWord)),out=tagsOf(now).filter(t=>!heads.has(headWord(t))),own=new Set(out.map(key));
-    return[...out,...come.filter(t=>!own.has(key(t)))].join(', ');
-}
-// link: plusLinked가 만든 {base, pin, chosen}. keep(scene): 손대지 않을 장면(이미 그린 장). 바뀐 것이 없으면 받은 목록 그대로
+// 외형 · 복장 뒤의 글(표정 · 동작 · 대사)
+const headOf=ch=>[clean(ch.plusLook?.look),clean(ch.plusLook?.outfit)].filter(Boolean).join(', '),restOf=ch=>String(ch.prompt??'').startsWith(headOf(ch))?ch.prompt.slice(headOf(ch).length).replace(/^[\s,]+/,''):'';
+// 이 업데이트 전에 저장한 장면에는 AI가 적은 link가 없어, 읽은 결과를 씁니다.
+const WORD={same:'same',move:'move',later:'later',day:'newday',past:'past',back:'back'};
+// link: plusLinked가 만든 {base, pin, chosen, own, tale}. keep(scene): 손대지 않을 장면(이미 그린 장).
+// 바뀐 것이 없으면 받은 목록 그대로. plusChanged: 옷이 바뀐 장면이 있는지, plusPinned: 기록만이라도 바뀌었는지
 export function plusRebase(scenes,link,library=[],{chat=null,index=0,playerMode='auto',keep=()=>false}={}){
     if(!link||!scenes?.some(scene=>scene?.plusLink))return scenes;
     const pin=link.pin??'',stale=scene=>!!scene?.plusLink&&!scene.finalPrompt&&(link.chosen?scene.plusLink.pin!==pin:!!scene.plusLink.pin&&scene.plusLink.pin!==pin);
-    if(!scenes.some(stale))return scenes;
-    const base=link.base,track=new Map();let changed=false;
-    // 기준에 나온 사람만. 연결을 끊었으면 등록된 사람은 기본 복장으로
-    const target=name=>base?(base.worn?.[name]||base.people?.includes(name)||base.known?.includes(name)?wornText(library,name,base.worn):null):wornText(library,name)||null;
-    // 이 업데이트 전에 저장한 장면에는 '들어올 때의 옷'이 없어, 그때의 자동 기준에서 찾습니다.
-    let auto;const before=name=>{auto??=(chat?linkBase(chat.map((m,i)=>i===index?null:m),index,library):null)??{};return wornText(library,name,auto.worn);};
+    if(!scenes.some(scene=>stale(scene)&&!keep(scene)))return scenes;
+    const base=link.base,inBase=name=>!!base&&!!(base.worn?.[name]||base.people?.includes(name)||base.known?.includes(name));
+    // '들어올 때의 옷'이 없는 예전 기록은 그때의 자동 기준에서 찾습니다.
+    let auto;const prior=new Map(),before=name=>{auto??=(chat?linkBase(chat.map((m,i)=>i===index?null:m),index,library):null)??{};return wornText(library,name,auto.worn);};
+    const reader=linkReader({library,plusLink:link},{total:scenes.length});let changed=false;
     const out=scenes.map(scene=>{
-        const old=scene?.plusLink;if(!stale(scene)||old.how==='past')return scene;
-        const next=structuredClone(scene),made=next.plusLink,known=old.known??[],anew=old.how==='day'&&!track.size;let touched=false;
-        for(const ch of castOf(next)){
-            const name=nameOf(library,ch,known),look=clean(ch.plusLook?.look),cur=clean(ch.plusLook?.outfit),said=ch.plusLook?.said??old.said?.[name];
-            if(!name||!ch.plusLook)continue;
-            if(said===undefined||said!==ch.prompt)continue; /* 사람이 고친 인물 */
-            if(!track.has(name)){
-                const now=target(name);if(now===null)continue;
-                const had=old.had?old.had[name]:before(name),told=anew||old.told?.includes(name)&&!had;
-                track.set(name,told?{was:cur,now:cur}:{was:had??cur,now});
-            }
-            const t=track.get(name),outfit=old.how==='day'&&!anew?cur:carry(t.was,cur,t.now);t.was=cur;t.now=outfit;if(low(outfit)===low(cur))continue;
-            const head=[look,cur].filter(Boolean).join(', ');if(!ch.prompt.startsWith(head))continue;
-            const action=ch.prompt.slice(head.length).replace(/^[\s,]+/,''),profileId=clean(base?.worn?.[name]?.profileId)||ch.profileId,entry=personOf(library,known,ch)?.entry??null;
-            const again=compileCharacter({...(entry?{id:entry.id}:{}),name:ch.name,profileId,outfit,appearance:look,action},library,playerMode);if(!again)continue;
-            const prompt=outfit?again.prompt:[look,action].filter(Boolean).join(', ');
-            ch.prompt=prompt;ch.plusLook={...ch.plusLook,...(outfit?again.plusLook:{outfit:''}),...(ch.plusLook.said!==undefined?{said:prompt}:{})};if(profileId)ch.profileId=profileId;
-            const w={...made.worn?.[name]};if(low(outfit)===low(wornText(library,name)))delete w.outfit;else w.outfit=outfit;made.worn={...made.worn,[name]:w};if(!Object.keys(w).length)delete made.worn[name];
-            made.said={...made.said,[name]:prompt};made.wore={...made.wore,[name]:clean(ch.plusLook.outfit)};touched=true;
+        const old=scene?.plusLink;if(!old||scene.finalPrompt)return scene;
+        const next=structuredClone(scene),panels=next.page?.panels??[],paged=panels.length>0,jobs=[];
+        const names=[...(old.known??[]),...(base?.known??[])];
+        // AI가 처음 적은 그대로의 인물. 물려받은 옷은 비워 두어 새 기준의 옷을 입게 합니다.
+        const rawOf=(ch,twin)=>{
+            const name=nameOf(library,ch,names),cur=clean(ch.plusLook?.outfit),said=ch.plusLook?.said??old.redo?.[clean(ch.name)]??old.said?.[name];
+            const entry=personOf(library,names,ch)?.entry??null,known=base?inBase(name):!!entry;
+            // 사람이 고친 인물: 글을 고쳤거나, 지시를 적어 옷까지 다시 쓴 것
+            const mine=!ch.plusLook||said===undefined||said!==ch.prompt||!paged&&old.redo&&low(cur)!==low(old.wore?.[name]);
+            const ask=(paged?ch.plusLook?.ask:old.ask?.[clean(ch.name)])??null,had=old.had?old.had[name]:prior.has(name)?prior.get(name):before(name);let outfit=ask?clean(ask.outfit):cur;prior.set(name,cur);
+            if(had&&low(outfit)===low(had))outfit='';
+            else if(had&&!ask){const was=new Set(tagsOf(had).map(x=>x.toLowerCase())),come=tagsOf(cur).filter(x=>!was.has(x.toLowerCase()));if(come.length<tagsOf(cur).length)outfit=come.join(', ');} /* 예전 기록: 물려받은 태그는 빼고 새로 생긴 것만 */if(!known)outfit=cur; /* 새 기준에 없는 사람은 적혀 있던 옷 */
+            const raw={name:ch.name,...(entry?{id:entry.id}:{}),outfit,...(ask?.change?{change:structuredClone(ask.change)}:{}),profileId:ask?.profileId??'',...(ask?.own?{plusOwn:ask.own}:{}),...(ask?.day?{plusDay:true}:{}),appearance:clean(ch.plusLook?.look),action:restOf(ch)};
+            jobs.push({ch,name,cur,mine:mine||twin});return raw;
+        };
+        const cast=list=>{const all=(list??[]).map(ch=>clean(ch.name));return(list??[]).map(ch=>rawOf(ch,all.filter(x=>x===clean(ch.name)).length>1));};
+        const spans=scene.plusSpan?.panels??[],far=list=>Math.max(0,...list.filter(Number.isFinite));
+        const raw={link:old.asked??`${WORD[old.how]??''} ${old.label??''}`.trim(),prompt:scene.prompt,...(paged?{panels:panels.map((panel,i)=>{const blocks=[...(spans[i]?.blocks??[]),...(spans[i]?.range??[]),far((panel.characters??[]).map(ch=>ch.plusLook?.ask?.to))].filter(n=>n>0);return{text:panel.text,...(blocks.length?{blocks}:{}),characters:cast(panel.characters)};})}:{}),
+            ...(()=>{const to=paged?0:far(Object.values(old.ask??{}).map(x=>x?.to))||old.seen;return to?{to}:{};})(),characters:cast(next.characters)};
+        const pass=reader.open(raw),wore=[...(raw.panels??[]).flatMap(panel=>panel.characters),...raw.characters].map(ch=>pass.wear(ch));
+        for(const [i,job] of jobs.entries()){
+            const {ch,name,cur,mine}=job,got=wore[i];if(mine)continue;
+            const again=compileCharacter({...got,...(got.plusOwn?{outfit:got.plusOwn}:{}),action:''},library,playerMode),outfit=clean(again?.plusLook.outfit),head=headOf(ch),rest=restOf(ch);
+            if(!again||low(outfit)===low(cur)&&clean(got.profileId)===clean(old.worn?.[name]?.profileId)||!ch.prompt.startsWith(head))continue;
+            ch.prompt=[again.prompt,rest].filter(Boolean).join(', ');ch.plusLook={...ch.plusLook,...again.plusLook,...(ch.plusLook.said!==undefined?{said:ch.prompt}:{})};
+            if('profileId' in ch)ch.profileId=clean(got.profileId);if('outfit' in ch)ch.outfit=outfit;job.moved=true;
         }
-        if(keep(scene))return scene;
-        if(pin)made.pin=pin;else delete made.pin;if(touched)changed=true;return next;
+        const was=next.prompt,held=jobs.map(({ch})=>({said:ch.plusLook?.said,ask:ch.plusLook?.ask}));pass.close(next);next.prompt=was;
+        if(keep(scene)||!stale(scene))return scene;
+        // 사람이 고친 인물은 기록도 예전 그대로 두어야, 고친 옷으로 읽힙니다.
+        const made=Object.assign(next.plusLink,{id:old.id,label:old.label,place:old.place,seen:old.seen,...(old.asked!==undefined?{asked:old.asked}:{}),...(old.ask?{ask:old.ask}:{})});
+        for(const [i,{ch,name,mine}] of jobs.entries()){
+            if(ch.plusLook){if(mine){if(held[i].said===undefined)delete ch.plusLook.said;else ch.plusLook.said=held[i].said;}if(held[i].ask)ch.plusLook.ask=held[i].ask;else delete ch.plusLook.ask;}
+            if(!mine||jobs.some(x=>x.name===name&&!x.mine))continue;
+            for(const key of ['said','wore','worn'])if(old[key]&&name in old[key])made[key][name]=structuredClone(old[key][name]);else delete made[key]?.[name];
+        }
+        if(old.redo)made.redo=Object.fromEntries(Object.entries(old.redo).map(([name,text])=>[name,castOf(next).find((ch,i)=>clean(ch.name)===name&&jobs.some(x=>x.ch===ch&&x.moved))?.prompt??text]));
+        if(jobs.some(x=>x.moved))changed=true;return next;
     });
-    return Object.assign(out,{plusChanged:changed});
+    return Object.assign(out,{plusChanged:changed,plusPinned:true});
 }

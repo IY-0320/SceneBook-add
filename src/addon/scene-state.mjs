@@ -139,7 +139,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
         const settle=events=>{pool.push(...events);if(anew||existing)return;for(const e of events){if(!e.who&&!e.far&&e.kind==='off'&&e.items.length){const own=[...knownList].filter(k=>{const s={[k]:{outfit:wornBy(k)}};return applyEvents(s,[{...e,who:k}]).has(k)&&s[k].outfit!==wornBy(k);});if(own.length===1)e.guess=own[0];}}
             const list=standingOnly(events).map(e=>({...e,who:e.who??e.guess??null})).filter(e=>e.who&&knownList.has(e.who)||e.give);
             for(const key of applyEvents(worn,list,key=>wornBy(key)))knownList.add(key);};
-        const start=note?Object.fromEntries([...knownList].map(k=>[k,ownBy(k)])):{},had={},told=new Set();settle(fresh);let panelAt=0; /* 이 장면에 들어올 때의 옷 · 글에서 갈아입은 사람: 나중에 기준을 바꿔 저장된 장면을 그릴 때 씀 */
+        const start=note?Object.fromEntries([...knownList].map(k=>[k,ownBy(k)])):{},had={},asks=[];settle(fresh);let panelAt=0; /* had: 이 장면에 들어올 때의 옷, asks: AI가 처음 적은 옷 · 변화. 나중에 기준을 바꾸면 이것으로 본문을 다시 읽음(link-rebase) */
         const mine=key=>standing(pool.filter(e=>(e.who?e.who===key:e.not!==key&&(e.far!=='named'||story.unseen.has(key)&&script(key)!==script(e.src)))&&!spent.get(e)?.has(key)));
         const opened=new Set();
         return{
@@ -157,7 +157,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 if(wanted&&wanted.id!==wearing&&!first&&!directed&&!quiet&&!(changed||clean(wanted.name).length>1&&narration(window).toLowerCase().includes(low(wanted.name))||decideOutfit(wornBy(key),{outfit:wanted.outfit},events).outfit===clean(wanted.outfit)))profileId='';
                 if(!wanted)profileId='';
                 const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=swap||first&&!(anew&&knownList.has(key)&&!outfit&&!ownOutfit(entry))?null:wornBy(key)||null;/* 다음 날인데 정해 둔 옷도 적힌 옷도 없으면 입던 옷 */
-                const ask={outfit,change:readChange(change)};if(!quiet&&!(key in had))had[key]=first?null:start[key]??null;if(!quiet&&(changed||swap))told.add(key);
+                const ask={outfit,change:readChange(change)};if(note&&!quiet){if(!(key in had))had[key]=first?null:start[key]??null;const own=clean(out.plusOwn),wrote={...(outfit?{outfit}:{}),...(change?{change:structuredClone(change)}:{}),...(clean(ch.profileId)?{profileId:clean(ch.profileId)}:{}),...(own?{own}:{}),...(plusDay?{day:true}:{}),to:upto(plusAt??0)};asks.push({name:clean(out.name),at:plusAt??-1,wrote});}
                 const initial=first&&!swap&&ownOutfit(entry)&&onlyAccessories(ask)?ownOutfit(entry):prev;
                 const r=quiet&&!first?{outfit:prev}:directed&&outfit?{outfit}:decideOutfit(initial,ask,events,{confirm:ch=>confirmsChange(ch,proofs,key)});
                 // '잠옷으로 갈아입었다'가 분명한데 AI가 옷을 빠뜨림(또는 앞 옷을 그대로 적음): 그 옷으로. 자세한 옷은 AI가 적을 때 받습니다.
@@ -184,11 +184,14 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
             close(scene){
                 mark?.(scene);for(let i=panelAt+1;i<panels.length;i++)settle(walk(upto(i)));
                 if(existing||!note)return;saveDue(knownList);
+                const wrote=(ch,at)=>{const i=asks.findIndex(x=>x.name===clean(ch.name)&&x.at>=at);return i<0?null:asks.splice(i,1)[0].wrote;};
+                for(const [i,panel] of (scene.page?.panels??[]).entries())for(const ch of panel.characters??[]){const own=ch.plusLook&&wrote(ch,i);if(own)ch.plusLook.ask=own;}
+                const ask=scene.page?.panels?.length?{}:Object.fromEntries((scene.characters??[]).map(ch=>[clean(ch.name),wrote(ch,-1)]).filter(x=>x[0]&&x[1]));
                 const was=how==='back'?before?.hold?.place:from||how==='move'&&before?.place;/* 회상에서 돌아오면 두고 온 현재의 배경 */
                 if(was)scene.prompt=mergePlace(was,scene.prompt,window,{how})||scene.prompt;
                 const place=settingOf(scene.prompt),seen=Math.max(...spot);
                 now={label,place,worn,known:[...knownList].slice(-40),hold:now.hold};
-                scene.plusLink=note(scene,{how,label,worn:structuredClone(worn),place,known:now.known,seen,had,...(told.size?{told:[...told]}:{}),...(now.hold?{hold:structuredClone(now.hold)}:{})});
+                scene.plusLink=note(scene,{how,label,worn:structuredClone(worn),place,known:now.known,seen,had,asked:clean(raw.link).slice(0,80),ask,...(now.hold?{hold:structuredClone(now.hold)}:{})});
                 if(!now.label)now.label=stateOf(scene,library)?.label||'';
             },
         };

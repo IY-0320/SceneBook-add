@@ -91,7 +91,7 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
   await p.evaluate(async()=>{const c=SillyTavern.getContext(),m=c.chat.at(-1);m.swipe_info[1].extra=structuredClone(m.extra);m.swipe_id=0;m.mes=m.swipes[0];m.extra=structuredClone(m.swipe_info[0].extra);await c.saveChat();await c.reloadCurrentChat();});await wait(1300);
   t=await flat(await manual());ok('돌아오면 고른 기준이 그대로',/직접 정한 기준/.test(t),t);g=await draw();ok('돌아온 스와이프는 고른 옷',red(g),g);await close();
   // 다시 쓰는 답변(스와이프)에 넣는 지시에는 그 답변 자신의 기준이 안 들어감(답이 오면 기준도 새 스와이프에는 없으므로)
-  const r=await p.evaluate(async()=>{const L=await import(X+'src/addon/scene-link.mjs'),m=await import(X+'src/addon/host.mjs'),c=SillyTavern.getContext(),lib=m.host.settings().library;return{inject:L.plusLinked({library:lib},c.chat,L.upcomingIndex(c.chat,'swipe'),true).plusLink.base?.worn?.서연?.outfit,own:L.plusLinked({library:lib},c.chat,c.chat.length-1).plusLink.base?.worn?.서연?.outfit};});ok('스와이프 지시와 읽기의 기준이 같음',BLUE.test(r.inject)&&RED.test(r.own),r);
+  const r=await p.evaluate(async()=>{const L=await import(X+'src/addon/scene-link.mjs'),m=await import(X+'src/addon/host.mjs'),c=SillyTavern.getContext(),lib=m.host.settings().library;return{inject:L.plusLinked({library:lib},c.chat,L.upcomingIndex(c.chat,'swipe'),false).plusLink.base?.worn?.서연?.outfit,own:L.plusLinked({library:lib},c.chat,c.chat.length-1).plusLink.base?.worn?.서연?.outfit};});ok('스와이프 지시와 읽기의 기준이 같음',RED.test(r.inject)&&RED.test(r.own),r);
   // 다른 채팅
   await p.evaluate(()=>load([pic('서연이 집에 있다.','blue dress')]));t=await flat(await home());ok('다른 대화에는 기준이 안 따라감',/자동 연결 중/.test(t),t);
  }

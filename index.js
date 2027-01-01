@@ -999,7 +999,7 @@ function injectPrompt(type,options,dryRun){
     const elsewhere=c.planSource==='separate'||photos==='photo',scenes=!elsewhere&&dueReply(upcomingOrder(type),c.every);
     if(!scenes&&photos==='off'){if(!elsewhere)setWorkflowStatus(`답변 간격 ${c.every} · 이번 답변에는 삽화 지시를 넣지 않음`);return;}
     if(!context().setExtensionPrompt){setWorkflowStatus('현재 SillyTavern에서 프롬프트 주입을 지원하지 않습니다.');return;}
-    setIllustrationPrompt([scenes?renderInjection(plusLinked(withCuts(withFixed({...c,playerName:context().name1??''})),context().chat,upcomingIndex(context().chat,type),true))/* [add] 씬북+ 정확한 장수 · 이어 그리기 */:'',photos!=='off'?photoPrompt():''].filter(Boolean).join('\n\n'));
+    setIllustrationPrompt([scenes?renderInjection(plusLinked(withCuts(withFixed({...c,playerName:context().name1??''})),context().chat,upcomingIndex(context().chat,type),type!=='swipe'))/* [add] 씬북+ 정확한 장수 · 이어 그리기(스와이프에는 직접 정한 기준이 남음) */:'',photos!=='off'?photoPrompt():''].filter(Boolean).join('\n\n'));
     setWorkflowStatus(scenes?'삽화 프롬프트 등록됨 · 깊이 0 · System · 답변 기다리는 중':'사진 주고받기 안내 등록됨 · 답변 기다리는 중');
 }
 async function processAutomatic(candidate) {

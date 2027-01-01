@@ -36,21 +36,21 @@ export function latestOf(slot,format,except=null,of=except){
     const family=of?familyOf(of):'';
     return[...(slot?.versions??[])].reverse().find(v=>v!==except&&v?.id!==except?.id&&jobFormat(v)===format&&sceneOf(v)&&(!family||familyOf(v)===family))??null;
 }
-// 이 자리에 다음에 도착할 그림이 어느 묶음인지 (자리 id → 처음 그림 id)
-const pending=new Map();
+// 이 자리에 다음에 도착할 그림이 어느 묶음인지 (자리 id → 처음 그림 id · 처음 그린 때)
+const pending=new Map(),kin=job=>({family:familyOf(job),born:job?.plusBorn||job?.created});
 // 원본 enqueue에서 그림이 자리에 붙기 직전에 부릅니다.
 export function plusLanding(job,slotId){
     if(!slotId||!pending.has(slotId))return;
-    const family=pending.get(slotId);pending.delete(slotId);
-    if(family&&family!==job.id)job.plusFrom=family;
+    const {family,born}=pending.get(slotId);pending.delete(slotId);
+    if(family&&family!==job.id){job.plusFrom=family;if(born)job.plusBorn=born;}
 }
 // 손보기로 그릴 그림도 원래 그림과 같은 묶음 (51차)
-export const plusFollow=(slotId,job)=>{pending.set(slotId,familyOf(job));};
+export const plusFollow=(slotId,job)=>{pending.set(slotId,kin(job));};
 // 연필 → 인물 배치 · 설정: AI가 새 형식으로 써 준 장면을 기억합니다. 창을 그냥 닫았다가 같은 장면으로 다시 열면 AI에 또 묻지 않습니다(51차).
 const converted=new Map();
 export async function convertScenes(args){
     const {job,scene,want,render,slot,analyze,notice}=args,key=JSON.stringify([job.id,want,render.model,scene]),old=converted.get(key);
-    if(old){if(slot?.id)pending.set(slot.id,familyOf(job));notice?.('방금 새 형식으로 써 둔 장면을 불러왔습니다(AI 요청 없음).');return structuredClone(old);}
+    if(old){if(slot?.id)pending.set(slot.id,kin(job));notice?.('방금 새 형식으로 써 둔 장면을 불러왔습니다(AI 요청 없음).');return structuredClone(old);}
     let asked=false;const made=await formatScenes({...args,analyze:(...x)=>{asked=true;return analyze(...x);}});
     if(asked){converted.set(key,structuredClone(made));if(converted.size>8)converted.delete(converted.keys().next().value);}
     return made;
@@ -147,7 +147,7 @@ const GRID=['manga','comic'];
 // target: capture() 결과, render: 그릴 설정, analyze: 원본 analyze, notice: 알림
 export async function formatScenes({job,scene,want,target,render,analyze,notice,settings,slot=null,shape='',busy=null}){
     const have=jobFormat(job);
-    if(slot?.id)pending.set(slot.id,familyOf(job)); /* 이번에 그릴 그림은 이 그림과 같은 묶음 */
+    if(slot?.id)pending.set(slot.id,kin(job)); /* 이번에 그릴 그림은 이 그림과 같은 묶음 */
     // 같은 형식: 그대로. 웹툰 컷은 장면에 컷 표시가 없어(그림에만 있음) 붙여 줍니다. 안 붙이면 세로 웹툰으로 바뀌었습니다.
     // 연필에서 다른 형식으로 고쳐 쓴 뒤 형식을 되돌리면, 창의 장면은 아직 그 다른 형식입니다. 이 그림의 원래 지시로 그립니다(51차).
     if((!want||want===have)&&formOf(scene)!==formOf(sceneOf(job))){notice?.('형식을 되돌려, 이 그림의 원래 지시로 그립니다.');scene=structuredClone(sceneOf(job));}

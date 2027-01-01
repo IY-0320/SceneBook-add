@@ -15,6 +15,6 @@ export function plusRememberFormat(format){
 // 이 그림이, 연필로 형식을 바꾸기 전에 그린 그림인지
 export function plusBeforePick(job,format){
     const pick=mark();if(!job||pick?.format!==format)return false;
-    const made=new Date(job.created??0).getTime();return!(made>=pick.at);
+    const made=new Date(job.plusBorn??job.created??0).getTime(); /* 다시 그린 그림은 처음 그린 때로(재생성을 거듭해도 원래 형식) */return!(made>=pick.at);
 }
 globalThis.document?.addEventListener?.('scenebook-settings-changed',()=>{const pick=mark();if(pick&&host.settings&&host.settings().pageFormat!==pick.format)delete context().extensionSettings[PICK];});

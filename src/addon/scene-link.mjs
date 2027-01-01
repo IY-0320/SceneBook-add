@@ -109,7 +109,7 @@ function stateIn(message,library,until=Infinity){
 // before번째 메시지를 그릴 때 이어 갈 장면. 없으면 null, 사용자가 끊었으면 {off:true}. home: 기준이 적힌 답변, pin: 직접 정한 기준의 이름
 // 화면 표시(시작 탭 · 수동 생성 · 답변 전체)와 실제 생성이 모두 이 함수 하나를 씁니다.
 // until: 고른 문단 그리기에서, 같은 답변의 그 문단보다 앞선 장면까지 봅니다.
-// fresh: 이제 새로 쓸 답변(스와이프)이라 그 자리에 있던 글 · 기준은 보지 않습니다.
+// fresh: 그 자리의 답변이 지워지고 새로 오는 재생성이라, 그 답변에 적힌 기준도 보지 않습니다. 스와이프는 기준이 메시지에 남으므로 fresh가 아닙니다.
 export function linkBase(chat,before,library=[],until=0,fresh=false){
     const here=fresh?null:chat[before],pin=here&&!here.is_user?pinOf(here):'';
     if(until>0&&here){const own=stateIn(here,library,until);if(own&&!own.pinned&&!own.off)return{...own,at:before,home:before,pin,gap:0};}
