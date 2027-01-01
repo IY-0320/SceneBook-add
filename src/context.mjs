@@ -167,6 +167,6 @@ export function compileCharacter(character, library, playerMode = 'auto') {
         if (planned) outfit = unfeminize(outfit, keep);
         action = unfeminize(action, keep);
     }
-    return { ...character, name: entry?.name ?? character.name, negative:[entry?.negative,character.negative].filter(Boolean).join(', '), prompt: [kind, look, outfit, action].filter(Boolean).join(', ') };
+    return { ...character, name: entry?.name ?? character.name, negative:[entry?.negative,character.negative].filter(Boolean).join(', '), prompt: [kind, look, outfit, action].filter(Boolean).join(', '), plusLook: { look: [kind, look].filter(Boolean).join(', ').slice(0, 4000), outfit: String(outfit ?? '').slice(0, 4000) }/* [add] 씬북+ 인물로 저장할 때 쓸 합치기 전 값 */ };
 }
 export const planInstruction = renderAnalysis;

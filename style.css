@@ -653,3 +653,9 @@ dialog.ap2-dialog.ap2-plus-news { inset: 0 !important; margin: auto !important; 
 .ap2-plus-usage-meter span { display: block; height: 100%; border-radius: inherit; background: var(--ap2-fg); }
 .ap2-plus-usage-footer > p { margin: 0; }
 @media (max-width: 600px) { .ap2-plus-account-line { padding-inline: 16px; } }
+
+/* [add] 씬북+ 인물로 저장 */
+.ap2-plus-person-form > .ap2-segmented { margin: 4px 0 8px; }
+.ap2-plus-person-tags { margin-top: 12px; }
+.ap2-plus-person-place { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 16px; }
+.ap2-plus-person-place > .ap2-field-label, .ap2-plus-person-place > p { margin: 0; }

@@ -31,6 +31,7 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
+import { plusPersonItem } from './src/addon/save-person.mjs'; // [add] 씬북+ 인물로 저장
 import { plusThumbNote } from './src/addon/preset-thumbs.mjs'; // [add] 씬북+ 삭제 안내
 import { migrateAddonSettings } from './src/addon/migrate.mjs';
 import { connect as connectAddon } from './src/addon/host.mjs';
@@ -729,6 +730,7 @@ function openIllustration(index,slot) {
             {label:'손보기',icon:'fa-paintbrush',close:true,run:()=>{const at=ensureCurrent();return openRetouch(at,slot,job);}}],
         more:[
             favoriteAction(job),
+            plusPersonItem(job), /* [add] 씬북+ 인물로 저장 */
             plusCoverItem(job), /* [add] 씬북+ 프리셋 대표 그림으로 */
             ...(settings().captions&&!slot.photo&&!slot.cut?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
             ...(!slot.photo&&(job.pageScene||job.letters)?[{label:'말풍선 · 효과음',icon:'fa-comment-dots',run:async()=>{const at=ensureCurrent();if(await editBubbles(target,slot,job)){view.dialog.close();openIllustration(at,slot);}}}]:[]),
@@ -1151,7 +1153,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     recover:async job=>{const target=capture();const copy=structuredClone(job);copy.scene.after=target.snapshot.blocks.at(-1).index;copy.scene.evidence='';await attach(target,copy);notice('마지막 답변 아래에 삽입했습니다.');},
 };
 function initialize() {
-    connectAddon({KEY,drawing:()=>plusSaving()||queue.running||!!analysisLocks.size||queue.items.some(x=>x.state==='waiting'),persistChat,settings,saveSettings,scheduleRender,notice,safeImagePath,account:()=>request('account'),queueBusy:()=>queue.running||!queue.paused&&queue.items.some(x=>x.state==='waiting')});initChatHelpers(); // [add] 씬북+
+    connectAddon({KEY,api,drawing:()=>plusSaving()||queue.running||!!analysisLocks.size||queue.items.some(x=>x.state==='waiting'),persistChat,settings,saveSettings,scheduleRender,notice,safeImagePath,account:()=>request('account'),queueBusy:()=>queue.running||!queue.paused&&queue.items.some(x=>x.state==='waiting')});initChatHelpers(); // [add] 씬북+
     {const c=context();if(c.eventTypes.CHAT_CHANGED)c.eventSource.on(c.eventTypes.CHAT_CHANGED,()=>rememberFormats(api.chatImages()));} // [add] 채팅을 열 때 그림 형식 기록
     const c=context();const moved=migrateAddonSettings(c.extensionSettings); /* [add] */if(initializeSettings(c.extensionSettings)||moved)c.saveSettingsDebounced();
     const container=document.getElementById('extensions_settings2')??document.getElementById('extensions_settings');

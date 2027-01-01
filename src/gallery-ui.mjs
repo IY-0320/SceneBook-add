@@ -3,6 +3,7 @@ import { el, button, iconButton, actionMenu, modal, inspect, confirmAction, noti
 import { openViewer } from './addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
 import { formatFilter, rememberFormats } from './addon/gallery-format.mjs'; // [add] 씬북+ 그림 형식 칸
 import { plusCoverItem } from './addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
+import { plusPersonItem } from './addon/save-person.mjs'; // [add] 씬북+ 인물로 저장
 import { plusThumbNote } from './addon/preset-thumbs.mjs'; // [add] 씬북+ 완전 삭제 안내
 import { tidyGallery } from './addon/tidy.mjs'; // [add] 씬북+ 갤러리 위쪽 정리
 import { plusGotoPicture, plusMarkImported, plusGotoLabel } from './addon/goto-picture.mjs'; // [add] 씬북+ 원래 자리로 이동
@@ -145,6 +146,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced,previous:oldPa
         ],more:[
             ...(item.plusOld?[]:[{label:plusGotoLabel(item),icon:'fa-location-crosshairs',close:true,run:()=>{ensureScope();return plusGotoPicture(item);}}]), // [add] 씬북+ 원래 자리로 이동
             favorites().has(item.id)?{label:'즐겨찾기에서 빼기',icon:'fa-heart-crack',close:true,run:()=>favorite(item,false)}:{label:'즐겨찾기',icon:'fa-heart',close:true,run:()=>favorite(item,true)},
+            plusPersonItem(item), // [add] 씬북+ 인물로 저장
             plusCoverItem(item), // [add] 씬북+ 프리셋 대표 그림으로
             ...(item.plusOld?[]:[{label:'AI 검수',icon:'fa-magnifying-glass',run:()=>api.review(item)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(item)}]),

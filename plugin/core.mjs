@@ -113,6 +113,7 @@ export function normalizeScene(input, model, paragraphCount = 10000) {
         characters: characters.map(c => ({
             name: text(c.name ?? '', 100, '인물 이름'), prompt: text(c.prompt ?? '', 4000), negative: text(c.negative ?? '', 4000),
             x: number(c.x ?? 0.5, 0, 1, 'X'), y: number(c.y ?? 0.5, 0, 1, 'Y'),
+            ...(c.plusLook ? { plusLook: { look: text(String(c.plusLook.look ?? ''), 4000), outfit: text(String(c.plusLook.outfit ?? ''), 4000) } } : {}), /* [add] 씬북+ 합치기 전 외형 · 복장 (그림에는 안 보냄) */
         })),
     };
 }

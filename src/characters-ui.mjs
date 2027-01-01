@@ -1,5 +1,6 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
 import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
+import { plusNamed } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
 
 // The people the AI may draw, with the look each one keeps between pictures.
@@ -39,10 +40,10 @@ export function charactersPage(page,{api,open,state}){
     let drafts=structuredClone(c.library);const history=[];const remember=()=>{history.push(structuredClone(drafts));if(history.length>20)history.shift();};
     const undo=button('되돌리기',()=>{if(!history.length)return;drafts=history.pop();render(true);},false,'fa-rotate-left');toolbar.append(undo);
     const render=(save=false)=>{undo.disabled=!history.length;list.replaceChildren();if(!drafts.length)list.append(el('p','ap2-empty','등록한 인물이 없습니다. 인물 추가를 눌러 이름과 외형을 적어 보세요.'));for(const [i,item]of drafts.entries()){
-        const card=el('details','ap2-character'), f={};card.open=drafts.length===1||!item.name;const title=el('summary','',item.name||'새 인물');card.append(title);
+        const card=el('details','ap2-character'), f={};card.open=drafts.length===1||!item.name;const title=el('summary','',item.name||'새 인물 · 이름을 적으면 저장됩니다'/* [add] 씬북+ */);card.append(title);
         for(const [key,label,multi,placeholder]of [['name','이름',false,'채팅에 나오는 이름'],['appearance','고정 외형',true,'예: girl, long hair, pink hair, purple eyes, petite · 남자: boy, mature male, tall male, broad shoulders'],['outfit','기본 복장',true,'예: white dress, brown boots'],['negative','인물 제외 요소',true,'예: 남자가 여성스럽게 나오면 makeup, lipstick']])addField(card,f,key,label,item[key]??'',{multiline:multi,placeholder});
         addField(card,f,'player','플레이어 캐릭터',item.player,{type:'checkbox',help:'내가 연기하는 인물이면 켜세요. 1인칭 시점 설정에 쓰입니다.'});
-        card.addEventListener('input',()=>{Object.assign(item,readFields(f));title.textContent=item.name||'새 인물';});
+        card.addEventListener('input',()=>{Object.assign(item,readFields(f));title.textContent=item.name.trim()||'새 인물 · 이름을 적으면 저장됩니다'/* [add] 씬북+ */;});
         const variants=el('details','ap2-character');variants.append(el('summary','',`다른 외형 프로필 · ${(item.profiles??[]).length}개`));
         item.profiles??=[];
         for(const [pi,profile]of item.profiles.entries()){
@@ -54,14 +55,14 @@ export function charactersPage(page,{api,open,state}){
         variants.append(button('외형 추가',()=>{if(item.profiles.length>=10)throw new Error('외형 프로필은 최대 10개입니다.');remember();item.profiles.push({id:crypto.randomUUID(),name:'새 외형',condition:'',appearance:'',outfit:''});render(true);}));card.append(variants);
         const actions=el('div','ap2-actions');const up=iconButton('위로','fa-arrow-up',()=>{if(!i)return;remember();[drafts[i-1],drafts[i]]=[drafts[i],drafts[i-1]];render(true);}),down=iconButton('아래로','fa-arrow-down',()=>{if(i>=drafts.length-1)return;remember();[drafts[i+1],drafts[i]]=[drafts[i],drafts[i+1]];render(true);});up.disabled=i===0;down.disabled=i===drafts.length-1;actions.classList.add('ap2-card-actions');actions.append(up,down,iconButton('인물 삭제','fa-trash-can',async()=>{if(!await confirmAction('인물 삭제',`“${item.name||'이 인물'}”을 라이브러리에서 삭제할까요? 인물 탭을 떠나기 전 되돌리기로 복구할 수 있습니다.`))return;remember();drafts.splice(i,1);render(true);}));card.append(actions);list.append(card);
     }if(save)page.dispatchEvent(new Event('input'));};render();
-    page._plusAdd=person=>{if(drafts.some(x=>x.name===person.name))return false;remember();drafts.push(person);render(true);return true;};page.dataset.plusScope=editingScope; // [add] 씬북+ 카드에서 가져온 인물 더하기(addon/late-person.mjs)
+    page._plusAdd=person=>{if(drafts.some(x=>x.name===person.name))return false;remember();drafts.push(person);render(true);return true;};page._plusMerge=people=>{remember();for(const person of people){const at=drafts.findIndex(x=>x.id===person.id);if(at>=0)drafts[at]=person;else drafts.push(person);}render(true);};page._plusDrafting=()=>drafts.some(x=>!String(x.name??'').trim());page.dataset.plusScope=editingScope; // [add] 씬북+ 카드에서 가져온 인물 더하기(addon/late-person.mjs)
     list._plusMove=(from,to)=>{remember();drafts.splice(to,0,...drafts.splice(from,1));render(true);}; // [add] 씬북+ 꾹 눌러 드래그로 인물 순서 바꾸기(addon/reorder.mjs)
     characterTools(page,list,{get:()=>drafts,set:(next,undo=true)=>{if(undo)remember();drafts=next;render(true);},api,scope:editingScope,choices,contextKey,toolbar}); // [add] 씬북+ 고르기 · 폴더 · 다른 범위로 보내기(addon/character-folders.mjs)
     const world=foldout(page,'세계관 · 연출 · 플레이어 시점');
     addField(world,fields,'world','세계관',c.world,{multiline:true,help:'시대·건축·문화권의 기본값. 본문에 명시된 사실을 우선합니다.'});
     addField(world,fields,'direction','연출 지시',c.direction,{multiline:true});
     addField(world,fields,'playerMode','플레이어',c.playerMode,{choices:[['auto','본문에 따라 판단'],['pov','화면 밖 · POV'],['visible','등장 가능']]});
-    const readVisual=()=>({...readFields(fields),library:structuredClone(drafts)});
+    const readVisual=()=>({...readFields(fields),library:plusNamed(structuredClone(drafts),api.visualSettings(editingScope).library)/* [add] 씬북+ */});
     saveBar(page,()=>api.saveVisual(readVisual(),editingScope,contextKey));
     const copyActions=choices.filter(([where])=>where!==editingScope).map(([where,label])=>({label:`${label}로 복사`,icon:'fa-copy',run:async()=>{
         const value=readVisual();
