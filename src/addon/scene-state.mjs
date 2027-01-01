@@ -6,7 +6,7 @@
 import { illustrationBlocks, matchParagraph, cardKinds } from '../context.mjs';
 import { splitTags } from '../prompt-order.mjs';
 import { tagKind, headWord } from './outfit-words.mjs';
-import { peopleOf, readEvents, readChange, decideOutfit, applyEvents, standing, unseenIn, narration, inStory, unknownTongue, plainOutfit, wearsIt, packEvent, unpackEvent } from './outfit-proof.mjs';
+import { peopleOf, readEvents, readChange, decideOutfit, applyEvents, standing, unseenIn, narration, unknownTongue, confirmsChange, onlyAccessories, plainOutfit, wearsIt, packEvent, unpackEvent } from './outfit-proof.mjs';
 import { mergePlace, settingTags, movedPlace, sharePlace, placesOf, clockOf, passed, heldIn, canHold, putDown } from './place-words.mjs';
 import { plusPageShape } from './page-shape.mjs';
 import { ofSomeone } from './dialogue.mjs';
@@ -58,7 +58,7 @@ function readStory(link,library,known,looks){
     const people=peopleOf([...list.values()]),all=rows.map(x=>x.text).join('\n'),unseen=new Set(people.filter(p=>(library.some(x=>x.name===p.key)||known.includes(p.key))&&unseenIn(all,[p])).map(p=>p.key)),ctx={people,me:null,you:null,carry:null,main:null,last:[],unseen:!!unseen.size,garment:null},out=[];out.unseen=unseen;
     for(const row of rows){
         const me=row.user?player:keyOf(row.name)||null;Object.assign(ctx,{me,you:row.user?undefined:player,garment:null,alien:null,off:null,recall:false});
-        for(const block of illustrationBlocks(row.text)){if(row.from!==undefined&&block.index<=row.from)continue;ctx.carry=row.user?me:null;out.push({pos:row.own?block.index:0,text:block.content,events:readEvents(block.content,{ctx})});}
+        for(const block of illustrationBlocks(row.text)){if(row.from!==undefined&&block.index<=row.from)continue;ctx.carry=row.user?me:null;const proofs=[];out.push({pos:row.own?block.index:0,text:block.content,events:readEvents(block.content,{ctx,proofs}),proofs});}
     }
     return out;
 }
@@ -123,9 +123,9 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
         const places=panels.map(locate),here=locate(raw),claims=list=>Math.max(0,...(Array.isArray(list)?list:[]).flatMap(c=>readChange(c?.change)).map(c=>matchParagraph(c.quote,blocks)?.index??0)),
             // 자리를 안 적었으면 장면 · 칸 순서로 어림하고, 옷이 바뀌었다고 적은 문장까지는 봅니다.
             share=turn++,low_=Math.floor(end*share/total),high=here??Math.ceil(end*(share+1)/total),spot=panels.length?places.map((n,i)=>Math.max(n??(places.some(Boolean)?Math.max(0,...places.slice(0,i).filter(Boolean)):low_+Math.ceil((high-low_)*(i+1)/panels.length)),claims(panels[i]?.characters))):[Math.max(here??high,claims(raw.characters))],upto=i=>spot[i]??end;
-        let window='';
+        let window='';const proofs=[];
         const twins=new Set();for(const cast of panels.length?panels.map(p=>p?.characters??[]):[raw.characters??[]]){const seen=new Set();for(const c of Array.isArray(cast)?cast:[]){const n=low(c?.name);if(n&&seen.has(n))twins.add(n);seen.add(n);}}
-        const walk=to=>{const rows=story.filter((x,i)=>i>=at&&x.pos<=to);if(!rows.length)return[];at+=rows.length;window+=`${rows.map(x=>x.text).join('\n')}\n`;return rows.flatMap(x=>x.events);};
+        const walk=to=>{const rows=story.filter((x,i)=>i>=at&&x.pos<=to);if(!rows.length)return[];at+=rows.length;for(const row of rows)proofs.push(...row.proofs);window+=`${rows.map(x=>x.text).join('\n')}\n`;return rows.flatMap(x=>x.events);};
         let fresh=walk(upto(0));const asked=readLink(raw.link),prompt=clean(raw.prompt)||clean(raw.layout),said=narration(window),how=existing?'same':relation(asked,now,said,prompt);
         const slept=SLEPT.test(said),before=now;let label=asked.label;
         if(how==='first')now={label,place:'',worn:{},known:[],hold:null};
@@ -157,8 +157,9 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 if(wanted&&wanted.id!==wearing&&!first&&!directed&&!quiet&&!(changed||clean(wanted.name).length>1&&narration(window).toLowerCase().includes(low(wanted.name))||decideOutfit(wornBy(key),{outfit:wanted.outfit},events).outfit===clean(wanted.outfit)))profileId='';
                 if(!wanted)profileId='';
                 const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=swap||first&&!(anew&&knownList.has(key)&&!outfit&&!ownOutfit(entry))?null:wornBy(key)||null;/* 다음 날인데 정해 둔 옷도 적힌 옷도 없으면 입던 옷 */
-                const ask={outfit,change:readChange(change)},story_=window;
-                const r=quiet&&!first?{outfit:prev}:directed&&outfit?{outfit}:decideOutfit(prev,ask,events,{foreign:q=>unknownTongue(q)&&inStory(q,narration(story_))});
+                const ask={outfit,change:readChange(change)};
+                const initial=first&&!swap&&ownOutfit(entry)&&onlyAccessories(ask)?ownOutfit(entry):prev;
+                const r=quiet&&!first?{outfit:prev}:directed&&outfit?{outfit}:decideOutfit(initial,ask,events,{confirm:ch=>confirmsChange(ch,proofs,key)});
                 // '잠옷으로 갈아입었다'가 분명한데 AI가 옷을 빠뜨림(또는 앞 옷을 그대로 적음): 그 옷으로. 자세한 옷은 AI가 적을 때 받습니다.
                 if(!quiet&&!first&&!directed&&!existing&&r.by!=='all'&&prev!==null&&low(r.outfit)===low(prev)){const e=events.findLast(x=>x.kind==='all'&&x.who===key),plainly=e&&!wearsIt(prev,e)&&!(e.weak&&/모습|차림/.test(e.src))?plainOutfit(e,[ownOutfit(entry),...(entry?.profiles??[]).map(x=>clean(x.outfit))]):'';if(plainly)r.outfit=plainly;}
                 if((first||swap)&&outfit&&!quiet)r.use=new Set(events); /* 첫 그림의 옷에는 그때까지의 일이 이미 들어 있음 */

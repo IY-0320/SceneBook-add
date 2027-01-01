@@ -28,8 +28,8 @@ const {chromium}=require('playwright');const path=require('path');const out=proc
  await p.waitForTimeout(1500);
  const got=await p.evaluate(()=>{const m=SillyTavern.getContext().chat[0];const slot=Object.values(m.extra.autopic2.views)[0].slots[0],j=slot.versions.at(-1);return{versions:slot.versions.length,selected:slot.selected,lettered:j.lettered??null,texts:j.letters?.texts??null,pageScene:!!j.pageScene,edit:!!j.scene};});
  console.log('보낸 edit.source',sent?.edit?.source,'| 새 버전',JSON.stringify(got));
- const src=await p.locator('#chat .mes[mesid="0"] img').first().getAttribute('src');console.log('채팅 그림',src?.slice(-44));
- await p.locator('#chat .mes[mesid="0"] img').first().scrollIntoViewIfNeeded();await p.screenshot({path:path.join(out,'retouch-chat.png')});
+ const src=await p.locator('#chat .mes[mesid="0"] .ap2-figure img').first().getAttribute('src');console.log('채팅 그림',src?.slice(-44));
+ await p.locator('#chat .mes[mesid="0"] .ap2-figure img').first().scrollIntoViewIfNeeded();await p.screenshot({path:path.join(out,'retouch-chat.png')});
  if(got.lettered){const data=await p.evaluate(async u=>{const r=await fetch(u);const b=await r.blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b);});},got.lettered);require('fs').writeFileSync(path.join(out,'retouch-lettered.png'),Buffer.from(data.split(',')[1],'base64'));
    await p.evaluate(async u=>{await fetch('/api/images/delete',{method:'POST',headers:SillyTavern.getContext().getRequestHeaders(),body:JSON.stringify({path:u.replace(/^\//,'')})});},got.lettered);}
  await p.evaluate(async v=>{const c=SillyTavern.getContext();const m=c.chat[0];m.mes=v.mes;m.extra=v.extra;await c.saveChat();await new Promise(r=>setTimeout(r,1500));},saved);

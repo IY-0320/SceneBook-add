@@ -1,4 +1,4 @@
-// 65차: 실제 실리에서 옷 · 배경 이어 가기. node st-continuity.cjs [story|manual|episode|off] <폴더> [pc]  (가짜 AI · 가짜 그림, 안라스 0)
+// 65차: 실제 실리에서 옷 · 배경 이어 가기. node st-continuity.cjs [story|proof|manual|episode|off] <폴더> [pc]  (가짜 AI · 가짜 그림, 안라스 0)
 const {open}=require('./st-lib.cjs');const part=process.argv[2]??'story',out=process.argv[3]??'.',pc=process.argv[4]==='pc';
 let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK':'FAIL'} ${name}${more!==''?` · ${typeof more==='string'?more:JSON.stringify(more)}`:''}`);};
 (async()=>{
@@ -9,6 +9,19 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
  const scene=(link,prompt,people,quote='')=>`scene\nlink: ${link}\ncamera: from side, upper body\nprompt: ${prompt}\n${quote?`quote: ${quote}\n`:''}${people.map(([n,extra='',act='girl, smiling'])=>`char: ${n}\n${extra?`${extra}\n`:''}action: ${act}\npos: 0.5, 0.5\n`).join('')}`,plan=(...x)=>`<!--scenebook\n${x.join('')}-->`;
  const reply=async mes=>{const n=st.gens.length;await p.evaluate(m=>reply(m),mes);for(let i=0;i<40&&st.gens.length===n;i++)await wait(100);await wait(350);return st.gens[n];},who=(g,name)=>g?.scene.characters.find(c=>c.name===name)?.prompt??'(없음)';
  await p.evaluate(()=>put('첫 글이다.',[]));await wait(300);
+ if(part==='proof'){
+  const next=(body,extra)=>reply(`${body}\n\n${plan(scene('same','1girl, rooftop',[['서연',extra]]))}`);
+  let g=await reply(`서연은 옥상에 올라왔다.\n\n${plan(scene('move 옥상','1girl, rooftop, sunset',[['서연','outfit: pink pajamas']]))}`);
+  ok('첫 그림은 잠옷과 노을',/pink pajamas/.test(who(g,'서연'))&&/sunset/.test(g?.scene.prompt));
+  g=await next('서연은 몸에 딱 맞는 남색 정장 차림으로 나왔다.','outfit: navy blazer, dress pants\nchange: replace | navy blazer, dress pants | 남색 정장 차림으로 나왔다');
+  const dressed=g=>['navy blazer','dress pants'].every(t=>who(g,'서연').includes(t))&&!/pajamas/.test(who(g,'서연'));
+  ok('정장을 풀어 적어도 잠옷이 남지 않음',dressed(g),who(g,'서연'));
+  g=await next('서연은 두 손을 장갑에 쑤셔 넣었다.','outfit: white gloves\nchange: replace | white gloves | 두 손을 장갑에 쑤셔 넣었다');
+  ok('장갑을 더해도 정장이 사라지지 않음',dressed(g)&&/white gloves/.test(who(g,'서연')),who(g,'서연'));
+  g=await next('서연은 원피스로 갈아입을 계획이었다. 별이 하나둘 떴다.','outfit: red dress\nchange: replace | red dress | 원피스로 갈아입을');
+  ok('갈아입을 계획은 무시',dressed(g)&&/white gloves/.test(who(g,'서연'))&&!/red dress/.test(who(g,'서연')),who(g,'서연'));
+  ok('노을이 남지 않음',/night/.test(g?.scene.prompt)&&!/sunset/.test(g?.scene.prompt),g?.scene.prompt);
+ }
  if(part==='story'){
   let g=await reply(`서연이 카페에 들어왔다.\n\n${plan(scene('move 카페','1girl, cafe, sunset, lamp',[['서연','outfit: white shirt, black necktie, black skirt']]))}`);
   g=await reply(`서연은 자리에 앉아 웃었다.\n\n${plan(scene('same','1girl, cafe',[['서연','outfit: blue dress']]))}`);ok('근거 없는 옷은 조용히 앞 옷으로',/black necktie/.test(who(g,'서연'))&&!/blue dress/.test(text(g)),who(g,'서연'));ok('배경이 이어짐',/sunset/.test(text(g))&&/lamp/.test(text(g)));

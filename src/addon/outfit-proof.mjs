@@ -31,7 +31,7 @@ const ITEMS=[
 const HAIR_TAG=/\b(?:pony-?tails?|twin-?tails?|pigtails?|braid(?:s|ed)?|(?:hair |double )?buns?|updo|chignon|hair (?:up|down|tied|tied up|tied back|loose)|tied hair|loose hair|messy hair|wet hair|short hair|bob cut)\b/i;
 const HAIR={slot:'hair',en:HAIR_TAG};
 // 본문의 낱말 → 어떤 옷인지. 같은 자리라도 낱말이 다르면 다른 옷(카디건 ≠ 코트)
-const SAME=[['coat','코트','コート','외투','外套','overcoat','trench coat'],['cardigan','카디건','가디건','カーディガン'],['jacket','재킷','자켓','ジャケット','점퍼','windbreaker'],['hoodie','후드','パーカー'],['vest','조끼','ベスト','waistcoat'],['blazer','블레이저','ブレザー'],['cloak','망토','マント','cape','케이프','ケープ'],['parka','파카','패딩'],['tie','넥타이','ネクタイ','타이'],['ribbon','리본','リボン'],['necklace','목걸이','ネックレス','pendant','펜던트'],['earring','귀걸이','귀고리','イヤリング','ピアス'],['ring','반지','指輪'],['bracelet','팔찌','ブレスレット'],['choker','초커','チョーカー'],['watch','시계','腕時計'],['umbrella','우산','양산','傘','parasol'],['bag','가방','배낭','핸드백','鞄','カバン','リュック','backpack'],['sword','검','剣'],['hat','모자','帽子','cap','beret','beanie','베레모','비니'],['hood','hood'],['helmet','투구','헬멧','兜','ヘルメット'],['crown','왕관','티아라','王冠','tiara'],['veil','베일','ベール']];
+const SAME=[['coat','코트','コート','외투','外套','overcoat','trench coat'],['cardigan','카디건','가디건','カーディガン'],['jacket','재킷','자켓','ジャケット','점퍼','windbreaker'],['hoodie','후드','パーカー'],['vest','조끼','ベスト','waistcoat','life jacket'],['blazer','블레이저','ブレザー'],['cloak','망토','マント','cape','케이프','ケープ'],['parka','파카','패딩'],['tie','넥타이','ネクタイ','타이'],['ribbon','리본','リボン'],['necklace','목걸이','ネックレス','pendant','펜던트'],['earring','귀걸이','귀고리','イヤリング','ピアス'],['ring','반지','指輪'],['bracelet','팔찌','ブレスレット'],['choker','초커','チョーカー'],['watch','시계','腕時計'],['umbrella','우산','양산','傘','parasol'],['bag','가방','배낭','핸드백','鞄','カバン','リュック','backpack'],['sword','검','剣'],['hat','모자','帽子','cap','beret','beanie','베레모','비니'],['hood','hood'],['helmet','투구','헬멧','兜','ヘルメット'],['crown','왕관','티아라','王冠','tiara'],['veil','베일','ベール']];
 const wordOf=value=>{const v=value.toLowerCase();let best='',size=0;for(const row of SAME)for(const w of row)if(v.includes(w)&&w.length>size){best=row[0];size=w.length;}return best;};
 const SPECIFIC=new Set(['mid','over','tie','jewel','carry','head']);
 // 태그 하나 → {tag, key, c(자리), word, state}
@@ -96,6 +96,9 @@ const JA_VERBS=[
 ];
 const JA_HAIR=/髪を?[^、。]{0,10}?(結[っいわ]|束ね|まとめ|編[みん]|ほど|解|下ろ|切っ)/g;
 // 동사 뒤: 일어나지 않은 일
+// 어미 앞부분만 인용해도 뒤의 계획·관찰·사진 등의 문맥을 잃지 않습니다.
+const KO_INDIRECT=/고\s+(?:나오|오|들어오)지\s*않|(?:을|울|할|릴|낄|쓸|찰)\s*(?:계획|예정|생각|작정)|(?:은|는|한|쓴|낀|친|던)\s+(?:건|것은|게|것이)\s+(?:어제|예전|지난|그때|작년)|(?:의|은|한|는|던|쓴|낀|친)\s+(?:옛|옛날|과거|오래된|어제의|작년의)\s*(?:사진|영상|그림|모습)/;
+const KO_WATCH=/^\S*\s+(?!(?:채|뒤|다음|후|상태|것|손|옷|그|자신)(?:\s|[을를]))(?:[가-힣]+\s){0,2}?[가-힣]+[을를]\s+(?:[가-힣]+\s){0,2}(?:바라|지켜|쳐다|보았|봤|응시|구경)/;
 const KO_NOT=/^[^\s,]{0,4}?(?:지\s?(?:는|도|조차)?\s?(?:않|못|말|마)|L까|려(?:고|다|는|던|\s|하|했)|(?:으|어|아)?(?:라|자|냐|다)(?:고|는\s?(?:말|명|부탁|이야|소리|지시|요구)|며|던)|(?:으)?면N?(?!N?서)|더라면|어도|아도|[어아여]\s?(?:달L?라|주세요|줄L?래|줘[.?!]|보고\s?싶|보고\s?파|볼L?까)|는\s대신|L (?:시간|틈|기회|여유|기분|마음|힘|수|것|생각|예정|작정|필요|뻔|일|리|까|용기|준비)|L지|L게|L걸|L래|[어아]야|고\s?싶|기로|기(?:는커녕|\s?전|\s?싫|를 (?:거부|망설|꺼)|만을?\s?기다)|(?:은|는|N|L) 적(?:이|은|도|조차)?\s?(?:없|있)|(?:은|는|N|L) 줄L?(?:로|만|은)?\s?(?:알|아N|모르|몰|착각)|다는\s?(?:소문|얘기|이야기|거짓|착각|오해)|는 (?:게|것이|편이) (?:좋|나[을L았]|어떻|어떠)|고 (?:오|나오|들어오|가|앉으)라|으(?:세요|십시오|시오|시죠)|L 때(?:마다|면N?)|\s?[가-힣]{0,3}곤N? ?(?:했|하)|[었았S]던|던\s|는 (?:상상|꿈|생각|척|시늉|법|것을 (?:상상|떠올)))/;
 const KO_NOT2=/^[^\s,]{0,6}\s?(?:있|계)?[^\s,]{0,3}(?:는|N|던|L|은) [^,.]{0,24}(?:상상|떠올|떠올랐|기억|꿈|그리워|생각(?:이\s?났|났|했|하며|에)|회상)/;
 const KO_BEFORE=/(?:^|\s)(?:안|못|덜)\s$|(?:어제|그제|지난\s?\S+|예전|옛날|작년|그날(?!\s?(?:밤|저녁|오후|오전|아침|새벽|낮|점심))|한때|내일|모레|나중에|언젠가|다음에|이따가?|훗날)(?!와 달리|와는|처럼 |부터|까지)[^,]*$/;
@@ -205,14 +208,14 @@ function readLeft(s,lang,ctx,emit){
         const start=from;from=f.end;if(here)carry=own;
         // 부정 · 계획 · 명령 · 가정 · 회상
         const not=ko?KO_NOT.test(tail)||KO_NOT2.test(tail)||KO_ORDER.test(tail)||KO_BEFORE.test(clause)&&!got(clause.match(/(?:어제|그제|지난\s?\S+|예전|옛날|작년)에?(\s[^,]*)$/)?.[1]??'',ctx):JA_NOT.test(rest)||JA_BEFORE.test(clause);
-        if(not){prev=null;continue;}
+        if(not||ko&&KO_INDIRECT.test(s.slice(f.end-1).split(/[,;]/,1)[0])){prev=null;continue;}
         const adnominal=ko?!KO_TIME.test(rest)&&(/^(?:은|는|N|고 있(?:는|던)|의)\s/.test(tail)||/[은는ㄴ]$/.test(f.verb)&&/^\s/.test(rest))||/^N?\s/.test(tail)&&/[친른쓴맨낀찬푼멘]$/.test(f.verb)&&!KO_TIME.test(rest):/^(?:た|ている|ていた)[\u4e00-\u9fff\u30a0-\u30ff]/.test(rest);
         const before=all.filter(a=>a.at<f.at),shoulder=f.kind==='on'&&before.some(a=>a.body&&a.at>=start);
         const gift=f.need==='give'||shoulder||(ko?/^[^\s,]{0,2}\s?(?:주었|줬|주고|주며|준다|드렸|주자)/.test(rest):/^て(?:やっ|あげ|くれ)/.test(rest)),cause=f.need==='cause';
         const inner=adnominal||ko&&(KO_TIME.test(rest)||/^[^\s,]{0,4}(?:자(?:마자)?|니까?|면|도록)(?=[\s,])/.test(rest)),spot=f.start??own.at(-1)?.at??(clothes?[...left.matchAll(CLOTHES_ALL[lang])].at(-1)?.index:null)??f.at;
         const subject=ko?subjectOf(before,s,f.at,inner):before.filter(a=>a.role==='subject').at(-1)??null,mine=before.filter(a=>a.role==='owner'&&(!a.body||f.kind!=='on')&&a.at>=start-1),owns=a=>a&&(f.need==='from'||f.kind==='on'||(ko?KO_OWNS:JA_OWNS).test(s.slice(a.end,spot)))?a:null,owner=owns(mine.at(-1)),to=before.filter(a=>a.role==='to'||a.body).at(-1)??null,object=before.filter(a=>a.role==='object').at(-1)??null;
         let who=subject,give=null,weak=false;const top=who;
-        if(adnominal&&f.kind!=='state'){const next=all.find(a=>a.at>=f.end&&a.at-f.end<14);const noun=rest.match(ko?/^\S*\s(?:있[는던]\s)?([가-힣]+)/:/^\S{0,3}?([\u4e00-\u9fff\u30a0-\u30ff]+)/)?.[1]??'';if(next&&!/^(?:채|상태|모습|차림)/.test(noun))who=next;else if(ko&&/^\S*\s(?:있[는던]\s)?(?:[가-힣]+\s)?(?:낯선|다른|어떤|웬|모르는|누군가|마네킹|인형|손님|점원|직원|행인|사람들)/.test(rest))who={far:'no'};}
+        if(adnominal&&f.kind!=='state'){const next=all.find(a=>a.at>=f.end&&a.at-f.end<14);const noun=rest.match(ko?/^\S*\s(?:있[는던]\s)?([가-힣]+)/:/^\S{0,3}?([\u4e00-\u9fff\u30a0-\u30ff]+)/)?.[1]??'';if(next&&!/^(?:채|상태|모습|차림)/.test(noun))who=next;else if(ko&&KO_WATCH.test(rest))who={far:'no'};else if(ko&&/^\S*\s(?:있[는던]\s)?(?:[가-힣]+\s)?(?:낯선|다른|어떤|웬|모르는|누군가|마네킹|인형|손님|점원|직원|행인|사람들)/.test(rest))who={far:'no'};}
         // '코트를 벗으며 서연이 웃었다': 뒤에 나온 주어
         if(ko&&!who&&!adnominal){const next=all.find(a=>a.role==='subject'&&a.at>=f.end);if(next&&/^(?:으?며|으?면서|고\s|어\s|아\s|은 (?:뒤|후|채|다음)|느라|다가|자마자)/.test(rest)&&!KO_HARD.test(s.slice(f.end,next.at).replace(/^자마자/,'')))who=next;}
         // '강아지에게 옷을 입혔다': 등록된 사람이 아니면 남
@@ -314,12 +317,16 @@ function notNow(s,lang,ctx){
 // 본문 한 덩이에서 옷에 일어난 일을 차례로.
 // me: 이 글에서 '나'인 사람, you: '너'인 사람, unseen: 본문에 이름이 한 번도 안 나온 인물이 있음(본문은 카엘, 등록은 Kael)
 // ctx를 주면 앞 문단에서 이야기하던 사람 · 옷을 이어서 봅니다.
-export function readEvents(value,{people,me=null,you=null,carry=null,last=[],unseen=false,ctx={people,me,you,carry,main:carry,last,unseen,garment:null,alien:null,off:null,recall:false}}={}){
+export function readEvents(value,{proofs,people,me=null,you=null,carry=null,last=[],unseen=false,ctx={people,me,you,carry,main:carry,last,unseen,garment:null,alien:null,off:null,recall:false}}={}){
     const out=[];
     // 줄표로 시작하는 줄은 대사(지문답게 '다.'로 끝나는 줄은 빼고)
     for(const s of sentences(narration(value).replace(/^\s*[-–—]\s?(?![^\n]*다[.!…]*\s*$)[^\n]*$/gm,m=>/[가-힣]/.test(m)?'':m))){
-        const lang=langOf(s);if(!lang||s.length>1200)continue;
-        const past=notNow(s,lang,ctx),emit=past?()=>{}:e=>out.push({...e,src:s});if(lang==='en')readRight(s,ctx,emit);else readLeft(s,lang,ctx,emit);
+        const lang=langOf(s);if(s.length>1200)continue;
+        const proof=proofs&&{s,quoteKey:loose(s),lang,ctx:{people:ctx.people,me:ctx.me,you:ctx.you,carry:ctx.carry,main:ctx.main,last:ctx.last.slice(-6),alien:ctx.alien,unseen:ctx.unseen},events:[]};
+        if(!lang){if(proof)proofs.push(proof);continue;}
+        const past=notNow(s,lang,ctx),emit=past?()=>{}:e=>{out.push({...e,src:s});if(proof)proof.events.push(e);};
+        if(proof&&!past)proofs.push(proof);
+        if(lang==='en')readRight(s,ctx,emit);else readLeft(s,lang,ctx,emit);
     }
     return out;
 }
@@ -340,7 +347,7 @@ const clashes=(e,tags)=>e.items.some(pairOf)&&tags.some(x=>x.c?.slot==='one')&&!
 const covers=(events,x)=>events.some(e=>e.clothes&&x.c?.slot!=='hair'||e.items.some(g=>matches(x,g))||!x.c&&e.items.length===0);
 const sameTag=(a,b)=>a.key===b.key,BASE=['top','bottom','one'];
 const clash=(a,b)=>a.c&&b.c&&(a.c===b.c&&!['jewel','carry','under'].includes(a.c.slot)&&!(a.word&&b.word&&a.word!==b.word&&a.c.slot==='tie')||a.c.slot==='one'&&['top','bottom'].includes(b.c.slot)||b.c.slot==='one'&&['top','bottom'].includes(a.c.slot));
-const put=(worn,x)=>[...worn.filter(y=>!sameTag(x,y)&&!clash(x,y)),x];
+const put=(worn,x,layer=false)=>[...worn.filter(y=>!sameTag(x,y)&&(layer||!clash(x,y))),x];
 const like=(x,g)=>x.c?matches(x,g):false;
 const drop=(worn,x)=>{const by=f=>worn.some(f)?worn.filter(y=>!f(y)):null;return by(y=>sameTag(x,y))??by(y=>y.c===x.c&&!!x.c&&headWord(y.key)===headWord(x.key))??(x.c?by(y=>matches(y,{c:x.c,word:x.word})):null)??worn;};
 const soak=(worn,x)=>{const at=worn.findIndex(y=>sameTag(x,y)||y.c&&y.c===x.c&&headWord(y.key)===headWord(x.key));if(at<0||!x.c)return worn.some(y=>sameTag(y,x)&&y.state===x.state)?worn:[...worn,x];return worn.map((y,i)=>i===at&&y.state!==x.state?item(`${x.state} ${y.tag.replace(STATE,'')}`.trim()):y);};
@@ -353,10 +360,72 @@ export function readChange(value){
         const own=KINDS.find(([,re])=>re.test(String(kind??'').trim()))?.[0];return own?{kind:own,tags:Array.isArray(tags)?tags.join(', '):String(tags??''),quote:String(quote??'').replace(/^["'“”「」『』]+|["'“”「」『』]+$/g,'')}:null;
     }).filter(Boolean);
 }
+// 'change'는 옷 이름을 번역하는 실마리입니다. 동사만 알아도 처음 보는 옷을 받을 수 있게,
+// 인용한 부분이 아니라 그 부분이 속한 지문 전체에서 거절할 근거를 확인합니다.
+// 이미 주어와 옷을 알아낸 문장에서는 다른 사람·다른 물건으로 바꿔 쓸 수 없습니다.
+function denied(s,lang){
+    if(/[?？]\s*$/.test(s))return true;
+    if(lang==='ko'){
+        if(KO_INDIRECT.test(s)||/(?:마네킹|진열|옷걸이|쇼윈도|회상|상상|떠올|기억|계획|예정|고민|망설|입어 볼|고 싶|려고|기로 했|지\s*(?:는\s*)?(?:않|못|말)|아니었|아닌|(?:^|\s)(?:안|못)\s|(?:라|다)고 (?:했|말|명|물)|(?:으|하|되|라|려)면\s|기 전|할까|었다면|었다고|였던|었던|입을|입던|벗을)/.test(s))return true;
+        for(const [,re] of KO_VERBS)for(const m of s.matchAll(re)){
+            const tail=open(s.slice(m.index+m[0].length-1)).slice(1);
+            if(KO_NOT.test(tail)||KO_NOT2.test(tail)||KO_ORDER.test(tail)||/^(?:은|는|N)/.test(tail)&&KO_WATCH.test(s.slice(m.index+m[0].length)))return true;
+        }
+    }else if(lang==='en')return EN_AFTER.test(s)||/\b(?:not|never|would|could|should|will|if|unless|mannequin|display|wish\w*|plan\w*|imagin\w*|remember\w*|recalled|dream\w*|wanted|considered|asked|told)\b|n't\b/i.test(s);
+    else if(lang==='ja')return JA_BEFORE.test(s)||/マネキン|想像|思い出|つもり|予定|なかった|ない|たい|たら|ようと|てほしい|てください/.test(s);
+    return false;
+}
+function sameWearer(row,key){
+    const {s,lang,ctx}=row;
+    const known=lang==='ko'||lang==='ja'?actors(s,lang,ctx):mentions(s,ctx.people);
+    if(known.some(a=>a.key&&a.key!==key||a.far==='no'))return false;
+    if(lang==='ko'||lang==='ja'){
+        const others=strangers(s,lang,ctx,known);
+        if(others.some(a=>a.far==='no'||!known.length&&a.far==='named'&&!ctx.unseen))return false;
+    }
+    return true;
+}
+function supportedChange(ch,row,key,items){
+    const {s,lang,events}=row;
+    if(denied(s,lang))return false;
+    const kind=ch.kind;
+    if(events.length){
+        const related=events.filter(e=>!e.who||e.who===key);
+        if(!related.length||!sameWearer(row,key)&&!related.some(e=>e.who===key))return false;
+        const available=related.filter(e=>e.kind==='all'||(kind==='remove'?e.kind==='off':kind==='state'?e.kind==='state':['on','show','hair'].includes(e.kind)));
+        if(!available.length)return false;
+        // 정장을 'suit' 대신 재킷·바지로 풀어 쓴 경우도 포함합니다.
+        return available.some(e=>!clashes(e,items)&&(!e.items.length||items.every(x=>!x.c||e.items.some(g=>matches(x,g)||
+            /정장|양복|교복|제복|スーツ|制服|suit|uniform/i.test(g.raw)&&['top','bottom','mid','tie'].includes(x.c.slot)))));
+    }
+    if(!sameWearer(row,key))return false;
+    // 대사·무관한 문장(“웃었다”)을 근거로 제출해도 새 옷이 되지 않습니다.
+    if(!lang)return true;
+    const pieces=lang==='en'?enItems(s):garmentsIn(s,lang);
+    if(pieces.length&&items.some(x=>x.c&&!pieces.some(g=>matches(x,g))))return false;
+    if(kind==='remove')return /벗[었어고겨]|풀[었어]|빼냈|벗어던|벗겨|脱い|外し|\b(?:removed|took off|shed)\b/i.test(s);
+    if(kind==='state')return /젖|찢|축축|흠뻑|濡れ|破れ|\b(?:wet|soaked|torn)\b/i.test(s);
+    // 드문 옷·동사는 사전에 양쪽이 모두 있을 필요가 없습니다. 진열·소지·바라보기 등은 입은 것이 아닙니다.
+    if(/(?:벽|의자|옷장|옷걸이|바닥|진열대|탁자)(?:에|에서|\s)|구매|샀다|쓰다듬|매만|만졌|쥐었|걸려|갖고|찾았|필요|바라|구경|쳐다|골랐|손에 (?:들|든)|사고 싶|읽었|준비|세탁|고르|내려놓|개어|벗었|벗어|벗고|脱い|飾っ|\b(?:bought|held|saw|took off|removed|looking at)\b/i.test(s))return false;
+    // 인용한 지문에 같은 옷이 있고 모순이 없으면, 낯선 착용 표현이어도 받습니다.
+    if(pieces.length&&items.every(x=>pieces.some(g=>matches(x,g))))return true;
+    return /차림|복장|뒤집어[쓰썼]|입었|입고|착용|걸쳤|걸치고|둘렀|두른|끼웠|꼈다|장착|변신|환복|갈아입|身に[付つ]け|姿で|着た|着替え|\b(?:clad|wore|wearing|dressed|donned|put on|changed into)\b/i.test(s);
+}
+export function confirmsChange(ch,rows,key){
+    const q=loose(ch.quote),items=outfitItems(ch.tags);
+    if(q.length<3||!items.length)return false;
+    const hits=rows.filter(row=>row.quoteKey.includes(q));
+    return hits.length===1&&supportedChange(ch,hits[0],key,items);
+}
+// 첫 등장 때도 AI가 장갑·신발 같은 부속품만 적으면 등록된 기본 옷을 바탕으로 삼습니다.
+export function onlyAccessories(ask){
+    const items=outfitItems(ask.outfit||ask.change.map(x=>x.tags).join(', '));
+    return items.length>0&&items.every(x=>x.c&&['hands','shoes','head','scarf','tie','jewel','eyes','carry','waist','face'].includes(x.c.slot));
+}
 const COVER=/^(?:completely |fully )?(?:nude|naked)$|^(?:topless|bottomless|shirtless)$/i;
 // prev: 앞 장면의 옷, null이면 아직 정해지지 않음. ask: {outfit, change}. events: 이 사람에게 일어났을 수 있는 일(readEvents 가운데 who가 이 사람이거나 모르는 것)
-// seen(quote): 그 문장이 본문(대사 밖)에 있고 낱말표가 없는 말이면 true
-export function decideOutfit(prev,ask,events,{foreign=()=>false}={}){
+// confirm(change): 이번 칸까지의 지문에서 이 사람의 근거를 확인합니다.
+export function decideOutfit(prev,ask,events,{confirm=()=>false}={}){
     const outfit=text(ask.outfit).trim(),changes=ask.change??[];
     if(prev===null||prev===undefined)return{outfit:outfit||null,by:'first'};
     const start=outfitItems(prev);let worn=start;
@@ -364,6 +433,10 @@ export function decideOutfit(prev,ask,events,{foreign=()=>false}={}){
     const said=changes.map(c=>loose(c.quote)).filter(q=>q.length>2),goal=outfitItems(outfit),fresh=goal.filter(x=>!start.some(y=>sameTag(x,y)));
     events=events.filter(e=>!e.far||said.some(q=>{const t=loose(e.src);return t.includes(q)||q.includes(t);})||e.kind!=='off'&&e.items.some(g=>fresh.some(x=>matches(x,g))));
     // '갈아입었다'면 AI가 어떻게 적었든(add · remove) 옷 전체가 바뀝니다. 앞 옷을 그대로 적은 것은 새 옷이 아닙니다.
+    // '장갑만 갈아입었다'처럼 한 부위만 바꾸면 교복이나 원피스를 벗기지 않습니다.
+    const partial=e=>e.items.length&&e.items.every(g=>g.c.slot!=='one')&&
+        !(e.items.some(g=>g.c.slot==='top')&&[...e.items,...goal].some(g=>g.c?.slot==='bottom'));
+    events=events.map(e=>e.kind==='all'&&partial(e)?{...e,kind:'on'}:e);
     const adds=changes.filter(c=>c.kind==='replace'||c.kind==='add').flatMap(c=>outfitItems(c.tags)),told=(e,tags)=>tags.some(x=>e.items.some(g=>matches(x,g))),turned=events.filter(e=>e.kind==='all');
     if(turned.length){const e=turned.at(-1),isNew=tags=>tags.length&&!clashes(e,tags)&&(tags.some(x=>!start.some(y=>sameTag(x,y)))||told(e,tags));
         if(isNew(goal))return{outfit,by:'all',use:new Set(turned)};
@@ -377,10 +450,18 @@ export function decideOutfit(prev,ask,events,{foreign=()=>false}={}){
     const wordless=(x,g)=>g.raw&&(x.c===g.c)&&!!pairOf(g)?.[1].test(x.key);
     let touched=false;
     for(const ch of changes){
-        const items=outfitItems(ch.tags),given=foreign(ch.quote);let ok=given;
-        if(ch.kind==='replace'){const on=of('on','show').filter(e=>items.concat(want).some(x=>x.c?.slot==='one'&&e.items.some(g=>matches(x,g))));ok||=!!on.length;if(ok){mark(on);worn=want.length?want:items.length?items:worn;touched=true;continue;}}
+        const items=outfitItems(ch.tags),given=confirm(ch);
+        const wholeChange=items.some(x=>x.c?.slot==='one'||!x.c)||items.some(x=>['mid','top'].includes(x.c.slot))&&items.some(x=>x.c.slot==='bottom');
+        if(ch.kind==='replace'&&wholeChange){
+            const on=of('on','show').filter(e=>items.concat(want).some(x=>x.c?.slot==='one'&&e.items.some(g=>matches(x,g))));
+            if(given||on.length){
+                mark(on);
+                worn=want.length&&(!given||items.every(x=>want.some(y=>sameTag(x,y))))?want:items;
+                touched=true;continue;
+            }
+        }
         if(ch.kind==='remove')for(const x of items)if(given||covers(bySource(of('off'),ch.quote),x)||x.c?.slot==='hair'&&of('hair').length){worn=drop(worn,x);touched=true;}
-        if(ch.kind==='add'||ch.kind==='replace')for(const x of items)if(given||covers(of('on','show'),x)||x.c?.slot==='hair'&&of('hair').length){worn=put(worn,x);touched=true;}
+        if(ch.kind==='add'||ch.kind==='replace')for(const x of items)if(given||covers(of('on','show'),x)||x.c?.slot==='hair'&&of('hair').length){worn=put(worn,x,ch.kind==='add'&&x.c?.slot==='over'&&/raincoat|poncho/.test(x.key));touched=true;}
         if(ch.kind==='state')for(const x of items)if(given||of('state').some(e=>!e.items.length||e.items.some(g=>matches(x,g)))){worn=soak(worn,x);touched=true;}
     }
     if(!want.length)return finish();

@@ -150,4 +150,29 @@ const wear=(s,name)=>s.characters.find(c=>c.name===name)?.prompt??'(없음)',has
  {const r=room(),[s]=r.reply('서연의 엄마가 들어왔다. 서연이 웃었다.',P('move 집','2girls, room',[['서연'],['서연 엄마',{look:'woman, gray hair',outfit:'brown apron'}],["서연 선배",{outfit:''}]]));ok('서연 엄마는 서연이 아님',has(s,'서연 엄마','gray hair','brown apron')&&hasnt(s,'서연 엄마','black hair'),s.characters);}
  for(const [x,y] of [['서연 엄마',1],['서연의 친구',1],["Mina's mother",1],['friend of Mina',1],['美咲の母',1],['서연 선배',0],['이서연',0],['Kael Vance',0],['카엘 공작',0],['엄마',0],['서연 언니',0],['의사',0]])ok(`누구의 누구: ${x}`,(await import('../../src/addon/dialogue.mjs')).ofSomeone(x)===!!y);
 }
+{ // 인용한 문장과 그 앞뒤를 함께 확인합니다.
+ const rooftop=(r,body,outfit,kind,quote=body)=>r.reply(body,P('same','1girl, rooftop',[['서연',{outfit,change:kind?[`${kind} | ${outfit} | ${quote}`]:[]}]]))[0];
+ const start=(outfit='school uniform')=>{const r=room();r.reply('서연은 옥상에 나왔다.',P('move 옥상','1girl, rooftop, sunset',[['서연',{outfit}]]));return r;};
+ const r=start('pink pajamas');
+ const suit=rooftop(r,'서연은 몸에 딱 맞는 남색 정장 차림으로 나왔다.','navy blazer, dress pants','replace');
+ ok('정장을 재킷과 바지로 풀어 적어도 반영',has(suit,'서연','navy blazer','dress pants')&&hasnt(suit,'서연','pajamas'),wear(suit,'서연'));
+ const stars=rooftop(r,'별이 하나둘 떴다.','red dress','replace','서연은 원피스를 입었다');
+ ok('없는 문장을 지어내도 앞 정장 유지',has(stars,'서연','navy blazer','dress pants')&&hasnt(stars,'서연','red dress'),wear(stars,'서연'));
+ ok('별이 떴으면 노을 대신 밤',/night/.test(stars.prompt)&&!/sunset/.test(stars.prompt),stars.prompt);
+ const still=rooftop(start(),'별이 하나둘 떴다면 좋았을 텐데.');
+ ok('별이 뜨길 바라기만 하면 아직 노을',/sunset/.test(still.prompt)&&!/night/.test(still.prompt),still.prompt);
+ for(const body of ['서연은 장갑만 갈아입었다.','서연은 벌써 벙어리장갑을 손에 끼운 상태였다.','서연은 두 손을 장갑에 쑤셔 넣었다.','서연은 교복 위에 흰 장갑을 끼웠다.']){
+  const s=rooftop(start(),body,'white gloves','replace');
+  ok('장갑만 바꿈 · '+body,has(s,'서연','school uniform','white gloves'),wear(s,'서연'));
+ }
+ const first=rooftop(room(),'서연은 교복 위에 장갑을 꼈다.','white gloves','add');
+ ok('처음부터 장갑만 적어도 교복 유지',has(first,'서연','school uniform','white gloves'),wear(first,'서연'));
+ for(const body of ['서연은 장갑을 착용하지 않았다.','서연은 장갑을 쓰다듬었다.','민준은 털장갑을 끼워 넣었다.','서연은 장갑을 손에 들었다.','서연은 장갑을 낄 계획이었다.','서연은 장갑을 꼈던 날을 떠올렸다.']){
+  const s=rooftop(start(),body,'white gloves','add','장갑을');
+  ok('짧게 인용한 부분 밖의 문맥 확인 · '+body,has(s,'서연','school uniform')&&hasnt(s,'서연','gloves'),wear(s,'서연'));
+ }
+ const poncho=rooftop(start(),'서연은 민트색 판초를 뒤집어쓰고 마당을 나섰다.','mint poncho','add');
+ ok('생소한 옷도 실제 문장으로 확인',has(poncho,'서연','school uniform','mint poncho'),wear(poncho,'서연'));
+}
+(await import('./outfit-cases.mjs')).checkOutfitStories({room,P,ok});
 console.log(bad?`실패 ${bad} / ${n}`:`PASS ${n}`);process.exit(bad?1:0);

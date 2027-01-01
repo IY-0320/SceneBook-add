@@ -6,7 +6,10 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
  const host=x=>p.evaluate(async x=>{const m=await import(X+'src/addon/host.mjs');m.host.saveSettings({...m.host.settings(),...x});},x),asks=()=>p.evaluate(()=>window.asks?.length??0),auto=()=>p.evaluate(()=>Object.values(SillyTavern.getContext().chat.at(-1).extra.autopic2?.views??{}).at(-1)?.automatic);
  await host({model:'nai-diffusion-5-full',maxScenes:3,automatic:'generate',pageFormat:'comic',speechBubbles:true,library:[{id:'a',name:'서연',appearance:'girl, black hair',outfit:'school uniform',negative:'',player:false,profiles:[]},{id:'b',name:'민준',appearance:'boy, brown hair',outfit:'white shirt',negative:'',player:false,profiles:[]}]});
  const src='서연이 웃었다. "응, 여기 있어."\n\n"이 책 찾았어?" 민준이 물었다.',who='char: 서연\naction: girl, smiling\npos: 0.3, 0.5\nchar: 민준\naction: boy, standing\npos: 0.7, 0.5\n';
- const reply=async(plan,mes=src)=>{const n=st.gens.length;await p.evaluate(m=>reply(m),`${mes}${plan?`\n\n<!--scenebook\n${plan}-->`:''}`);for(let i=0;i<25&&st.gens.length===n;i++)await wait(100);await wait(500);return st.gens.slice(n);};
+ // 이전 그림의 말풍선 작업이 끝나야 다음 요청을 보냅니다. 요청이 오거나 해당 답변이 실패할 때까지 기다립니다.
+ const reply=async(plan,mes=src)=>{const n=st.gens.length;await p.evaluate(m=>reply(m),`${mes}${plan?`\n\n<!--scenebook\n${plan}-->`:''}`);
+  for(let i=0;i<120&&st.gens.length===n;i++){if((await auto())?.status==='failed')break;await wait(100);}
+  await wait(500);return st.gens.slice(n);};
  const said=g=>(g?.scene.characters??[]).map(c=>c.prompt.match(/speech bubble, Text: (.*)$/)?.[1]).filter(Boolean);
  await p.evaluate(()=>put('첫 글이다.',[]));await wait(300);
  if(part==='auto'){
