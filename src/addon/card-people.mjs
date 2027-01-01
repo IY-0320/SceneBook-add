@@ -4,6 +4,7 @@
 // - 같은 이름의 인물이 이미 있으면 건드리지 않습니다. 한 번 처리한 카드 내용은 다시 등록하지 않습니다(지운 인물이 되살아나지 않게).
 import { el, field, foldout, confirmAction, notice } from '../ui.mjs';
 import { host } from './host.mjs';
+import { checkWorldPeople, watchWorldEditor, forgetWorld } from './world-people.mjs';
 import { savePeople, scopeLabel, hiddenNote } from './people-store.mjs';
 
 export const FIELD='scenebook_add',MODE_KEY='autopic2_people_import',SEEN_KEY='autopic2_card_seen';
@@ -103,21 +104,27 @@ function mount(){
     box.append(head,body);after.after(box);load();
     new MutationObserver(()=>load()).observe(document.getElementById('form_create'),{attributes:true,attributeFilter:['actiontype']});
 }
+// 채팅을 열면 카드 → 월드인포 차례로 한 번씩만 봅니다(묻는 창이 겹치지 않게).
+let opened=0,checking=false;
+async function onOpen(){
+    if(checking){opened=setTimeout(()=>void onOpen(),500);return;}checking=true;
+    try{await registerCard();await checkWorldPeople(importMode('world','ask'));}catch(e){notice(e.message,true);}finally{checking=false;}
+}
 export function initCardPeople(){
     const c=ctx(),on=(name,run)=>{if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],run);};
-    mount();on('CHARACTER_EDITOR_OPENED',load);on('CHARACTER_PAGE_LOADED',()=>{if(!pending)load();});
+    mount();watchWorldEditor();on('CHARACTER_EDITOR_OPENED',load);on('CHARACTER_PAGE_LOADED',()=>{if(!pending)load();});
     // 실리가 같은 때에 카드를 저장하면 방금 적은 태그가 옛 값으로 덮일 수 있어, 그때만 한 번 더 적습니다.
     on('CHARACTER_EDITED',event=>{
         const now=event?.detail?.character;if(!last||now?.avatar!==last.avatar||Date.now()-last.at>10000)return;
         const again=last;last=null;if(JSON.stringify(rawOf(again.avatar)??null)!==JSON.stringify(again.value)&&!pending){pending=again;void flush();}
     });
-    on('CHAT_CHANGED',()=>{setTimeout(()=>void registerCard(),300);});
-    on('CHARACTER_DELETED',event=>{const key=event?.character?.avatar,seen=ctx().extensionSettings[SEEN_KEY];if(key&&seen&&Object.hasOwn(seen,key)){delete seen[key];ctx().saveSettingsDebounced();}});
+    on('CHAT_CHANGED',()=>{clearTimeout(opened);opened=setTimeout(()=>void onOpen(),300);});
+    on('CHARACTER_DELETED',event=>{const key=event?.character?.avatar;if(key)forgetWorld(key);const seen=ctx().extensionSettings[SEEN_KEY];if(key&&seen&&Object.hasOwn(seen,key)){delete seen[key];ctx().saveSettingsDebounced();}});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush();});
 }
 
 // 인물 탭 아래 '인물 불러오기'. 바꾸면 바로 저장되고, 인물 목록 저장과는 따로 움직입니다.
-export function plusImportSettings(page,kinds=[['card','봇카드','auto','카드에 씬북+ 외형 태그가 있으면 채팅을 열 때 이 캐릭터의 인물로 등록합니다. 이미 있는 이름은 건드리지 않습니다.']]){
+export function plusImportSettings(page,kinds=[['card','봇카드','auto','카드에 씬북+ 외형 태그가 있으면 채팅을 열 때 이 캐릭터의 인물로 등록합니다. 이미 있는 이름은 건드리지 않습니다.'],['world','월드인포','ask','이 봇에 연결된 월드인포에 씬북+ 인물 양식이 있으면 채팅을 열 때 알려 줍니다. 한 번 알린 인물은 다시 묻지 않습니다.']]){
     const group=foldout(page,'인물 불러오기');
     for(const [kind,label,fallback,help]of kinds){
         const choice=field(label,importMode(kind,fallback),{choices:MODES,help});choice.input.dataset.plusImport=kind;

@@ -2,6 +2,7 @@ import { el, button, iconButton, actionMenu, field, addField, readFields, foldou
 import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
 import { plusNamed } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장
 import { plusCardItems, plusImportSettings } from './addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
+import { openWorldPeople } from './addon/world-people.mjs'; // [add] 씬북+ 월드인포에서 가져오기
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
 
 // The people the AI may draw, with the look each one keeps between pictures.
@@ -11,7 +12,7 @@ export function charactersPage(page,{api,open,state}){
     if(!choices.some(([where])=>where===state.scope))state.scope=api.visualScope();
     const editingScope=state.scope,c=api.visualSettings(editingScope),fields={},contextKey=api.contextKey();page.dataset.contextKey=contextKey;
     page.append(el('p','ap2-lead','등장인물의 외형을 적어 두면 그림마다 같은 모습으로 그립니다. 이름은 채팅에 나오는 이름과 같게 적으세요.'));
-    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();drafts.push({id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''});render(true);},true,'fa-plus'),cardImport());
+    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();drafts.push({id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''});render(true);},true,'fa-plus'),cardImport(),button('월드인포에서 가져오기',async()=>{await openWorldPeople({scope:editingScope});},false,'fa-globe')/* [add] 씬북+ */);
     // From a card of this chat (the character, a group member or the user's persona): the AI reads
     // the card and writes appearance tags (one request); if it cannot, the description is copied as before.
     function cardImport(){
