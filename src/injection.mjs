@@ -12,6 +12,8 @@ import { readingOrder } from './prompt-order.mjs';
 import { plusFixCount, plusFixPanels } from './addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { narrativeBlocks, illustrationBlocks, scenePosition, compileCharacter } from './context.mjs';
 import { linkRule, linkReader } from './addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
+import { plusRescue, needPanels } from './addon/page-rescue.mjs'; // [add] 씬북+ 칸 되살리기
+import { talkFiller } from './addon/dialogue-fill.mjs'; // [add] 씬북+ 빠진 대사 채우기
 import { tightCount, exactCount, exactRule, asStored, plusFitScenes } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 한 줄 상태창
 
@@ -197,8 +199,9 @@ export function readStoredInjection(saved,source) {
 }
 export function injectedScenes(value, source, config, {onInvalid,plusNotice} = {}) {
     if(!onInvalid)config=asStored(config); // [add] 씬북+ 저장된 지시는 지금 장수와 상관없이 그 안의 장면 그대로
+    if(Array.isArray(value?.scenes)&&value.scenes.length<=64)value={...value,scenes:plusRescue(value.scenes,config)}; // [add] 씬북+ 칸 되살리기
     if (!Array.isArray(value?.scenes) || value.scenes.length>64 || (!onInvalid && value.scenes.length > config.maxScenes)) throw new Error('주입 장면의 수가 설정과 맞지 않습니다.');
-    const blocks = illustrationBlocks(source),scenes=[],errors=[],plusLink=linkReader(config,{total:value.scenes.length})/* [add] 씬북+ 이어 그리기 */;
+    const blocks = illustrationBlocks(source),scenes=[],errors=[],plusLink=linkReader(config,{total:value.scenes.length})/* [add] 씬북+ 이어 그리기 */,plusTalk=onInvalid?talkFiller(config,blocks,value.scenes):()=>{}/* [add] 씬북+ 빠진 대사 */;
     const compile=raw=>{
         if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('장면 객체가 필요합니다.');
         if(!Array.isArray(raw.characters??[]))throw new Error('인물 목록을 읽을 수 없습니다.');
@@ -207,6 +210,7 @@ export function injectedScenes(value, source, config, {onInvalid,plusNotice} = {
         const positioned=scenePosition(raw,{blocks},config.placement);
         // A page keeps its panels beside the scene; its shared prompt may be left to the layout.
         const page=pageFormat(config)!=='single'?readPage(raw,c=>compileCharacter(link.wear(c)/* [add] */,config.library,config.playerMode)):null;
+        if(onInvalid)needPanels(page,config); // [add] 씬북+ 만화인데 칸이 없으면 삽화로 그리지 않음
         if(page&&!String(positioned.prompt??'').trim())positioned.prompt=page.layout||page.panels[0].text;
         const scene=normalizeScene({ ...positioned, title: '', finalPrompt: false, characters: (page?(raw.characters ?? []):readingOrder(raw.characters ?? [])).map(c => compileCharacter(link.wear(c)/* [add] */, config.library, config.playerMode)).filter(Boolean) }, config.model, Math.max(1,blocks.length)),size=orientation(raw.size);
         if(size)scene.size=size;
@@ -214,6 +218,7 @@ export function injectedScenes(value, source, config, {onInvalid,plusNotice} = {
         scene.camera=fixViewpoint(scene).camera;
         scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
         if(page)Object.assign(scene,{page:plusFixPanels(page,scene)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
+        plusTalk(scene,raw); // [add] 씬북+ 빠진 대사
         if(cutMode(config))scene.cut=true;
         link.close(scene); // [add] 씬북+ 이어 그리기
         return scene;

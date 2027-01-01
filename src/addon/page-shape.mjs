@@ -1,7 +1,8 @@
 // 씬북+ · AI가 쓴 만화 · 웹툰 칸을 알아보기
 // 원본 readPage는 panels:[{text}] 모양만 읽습니다. AI가 칸 글을 다른 이름으로 쓰거나 page 안에 넣으면
 // '칸 없음'으로 보고 아무 말 없이 삽화로 그렸습니다(49차). 읽기 전에 모양만 맞춥니다. 내용은 바꾸지 않습니다.
-// (import 없음: comic.mjs에서 불러 쓰므로 순환을 만들지 않습니다.)
+// (comic.mjs에서 불러 쓰므로 import가 없는 dialogue.mjs만 씁니다.)
+import { shapeTalk } from './dialogue.mjs';
 const object=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const list=value=>Array.isArray(value)?value:object(value)?Object.values(value).filter(x=>object(x)||typeof x==='string'):[];
 const TEXT=['text','description','prompt','scene','content','visual','action'];
@@ -17,9 +18,9 @@ export function plusPageShape(raw){
     if(!from)return raw;
     const panels=from.map(panel=>{
         if(!object(panel))return panel;
-        const characters=plusCast(panel.characters??panel.people??[]);
-        const text=said(panel,TEXT)||[said(panel,['camera','shot']),...characters.map(c=>said(c,['action','prompt']))].filter(Boolean).join(', ');
-        return{...panel,text,characters};
+        const {characters,...own}=shapeTalk({...panel,...(typeof panel.text==='string'&&panel.text.trim()?{}:{text:said(panel,TEXT)}),characters:plusCast(panel.characters??panel.people??[])}); /* 대사는 인물의 line으로(65차) */
+        const text=own.text||[said(panel,['camera','shot']),...characters.map(c=>said(c,['action','prompt']))].filter(Boolean).join(', ');
+        return{...own,text,characters};
     });
     return{...raw,...(typeof raw.grid==='string'?{}:typeof raw.page?.grid==='string'?{grid:raw.page.grid}:{}),panels};
 }

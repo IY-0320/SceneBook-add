@@ -6,6 +6,7 @@ import { MODELS } from '../../plugin/core.mjs';
 import { PAGE_GRIDS, STRIP_HEIGHTS, pagesAllowed, compilePage } from '../comic.mjs';
 import { withLook } from '../framing.mjs';
 import { writeInFormat } from './regen-format.mjs';
+import { talkNote } from './dialogue-fill.mjs';
 import { plusAccountLine } from './account-usage.mjs';
 import { plusLinkLine } from './scene-link-ui.mjs';
 import { episodeLink, stateOf } from './scene-link.mjs';
@@ -134,6 +135,7 @@ function storyboard(deps,plan){
         const check=checkEpisode(plan,blocks,MODELS[target.config.model].characters);report.replaceChildren();
         setText(title,`${nameOf(plan.format)} · ${plan.pages.length}장 ${check.panels}칸`);
         report.append(el('p','ap2-muted',`${check.total}문단 중 ${check.covered}문단 반영${check.unsure.length?` · ${check.unsure.length}문단 확인 필요`:''} · 총 ${check.panels}칸. 뜻까지 잘 담겼는지는 각 장을 펼쳐 원문과 나란히 확인해 주세요.`));
+        const talk=talkNote(plan,blocks);if(talk)report.append(el('p','ap2-muted',talk)); /* 대사는 가볍게만 알림(65차) */
         const note=(text,...acts)=>{const box=el('div','ap2-note ap2-warning ap2-plus-ep-note');box.append(el('div','',text));if(acts.length){const row=el('div','ap2-plus-ep-acts');row.append(...acts);box.append(row);}report.append(box);};
         if(check.short)note(`${plan.count}장을 골랐는데 지금 ${plan.pages.length}장입니다. 장을 펼쳐 ${check.short>0?'둘로 나누거나':'앞 장과 합치거나'}, 아래에서 고르세요.`,button('다시 구성',()=>again(`${plan.count}장에 맞춰 처음부터 다시 나눕니다.`,replan())),button(`${plan.pages.length}장으로 그리기`,()=>{plan.count=0;redraw();}));
         if(check.missing.length){
@@ -177,9 +179,9 @@ function storyboard(deps,plan){
             const text=field('구도 · 행동',panel.text,{multiline:true,rows:3});text.input.addEventListener('input',()=>{panel.text=text.read().slice(0,1500);change();beats();});card.append(text.wrap);
             if(plan.format==='webtoon'){const height=field('칸 높이',panel.height??'medium',{choices:STRIP_HEIGHTS});height.input.addEventListener('change',()=>{panel.height=height.read();change();});card.append(height.wrap);}
             (panel.characters??[]).forEach((person,k)=>{
-                const part=splitLine(person.prompt),box=el('div'),name=person.name||'이름 없는 인물',write=()=>{person.prompt=joinLine(part.tags,part.line).slice(0,8000);change();};let old=part.tags;
+                const part=splitLine(person.prompt),box=el('div'),name=person.name||'이름 없는 인물',write=()=>{person.prompt=joinLine(part.tags,part.line,part.voice).slice(0,8000);change();};let old=part.tags;
                 const tags=field(`${name} · 태그`,part.tags,{multiline:true,rows:3});tags.input.addEventListener('input',()=>{part.tags=tags.read();write();});
-                tags.input.addEventListener('change',()=>{const later=()=>plan.pages.flatMap((p,pi)=>p.page.panels.flatMap((x,xi)=>pi>at||pi===at&&xi>i?(x.characters??[]).filter(c=>c.name&&c.name===person.name):[])).map(c=>({get:()=>splitLine(c.prompt).tags,set:v=>{c.prompt=joinLine(v,splitLine(c.prompt).line);}}));offerLater(box,old,part.tags,later,name);old=part.tags;});box.append(tags.wrap);
+                tags.input.addEventListener('change',()=>{const later=()=>plan.pages.flatMap((p,pi)=>p.page.panels.flatMap((x,xi)=>pi>at||pi===at&&xi>i?(x.characters??[]).filter(c=>c.name&&c.name===person.name):[])).map(c=>({get:()=>splitLine(c.prompt).tags,set:v=>{const own=splitLine(c.prompt);c.prompt=joinLine(v,own.line,own.voice);}}));offerLater(box,old,part.tags,later,name);old=part.tags;});box.append(tags.wrap);
                 if(plan.bubbles||part.line){const line=field(`${name} · 대사`,part.line,{placeholder:'비워 두면 말풍선 없음'});line.input.addEventListener('input',()=>{part.line=line.read();write();});box.append(line.wrap);}
                 const out=button(`${name} 빼기`,()=>{free(page);panel.characters.splice(k,1);redraw();});const row=el('div','ap2-plus-ep-acts');row.append(out);box.append(row);card.append(box);
             });

@@ -29,7 +29,7 @@ const leftOutfit=ch=>{const has=new Set(tagsOf(ch.prompt).map(bare));return tags
 // 사람이 글로 옷을 고쳤으면 고친 옷, 안 고쳤으면 null. said: AI가 쓴 그대로의 인물 프롬프트(외형, 복장, 동작 순서)
 // 새로 적은 태그는 옷 이름이면 어디에 적었든 옷으로 봅니다. 모르는 낱말은, 원래 옷을 지우고 그 자리(표정 · 동작보다 앞)에 적었을 때만 옷으로 봅니다.
 // 함께 고친 자세 · 표정 · 머리색은 다음 그림에 따라가지 않습니다(64차).
-const spoken=text=>clean(text).replace(/,?\s*speech bubble\b[\s\S]*$/i,'');
+const spoken=text=>clean(text).replace(/,?\s*(?:speech|thought) bubble\b[\s\S]*$/i,'');
 // entry: 등록된 인물. 저장해 둔 복장에 있는 태그는 낱말을 몰라도 옷입니다.
 function editedOutfit(ch,said,entry=null){
     if(said===ch.prompt)return null;

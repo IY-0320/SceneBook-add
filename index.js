@@ -32,6 +32,8 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
 import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink, plusRedo, plusRevised } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
+import { plusRescue } from './src/addon/page-rescue.mjs'; // [add] 씬북+ 칸 되살리기
+import { talkFiller } from './src/addon/dialogue-fill.mjs'; // [add] 씬북+ 빠진 대사 채우기
 import { readSpan, episodeSlot, orderEpisode, markFigure, sortFigures } from './src/addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { openEpisode } from './src/addon/episode-ui.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { plusLinkItem, plusLinkLine } from './src/addon/scene-link-ui.mjs'; // [add] 씬북+ 이어 그리기
@@ -300,9 +302,10 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
         }
         const response=await analysisRequest(target.config,planInstruction(target.snapshot,{...target.config,playerName:context().name1??''},existing.length?existing:null,direction,revisionScope),plusLength(target.config)); /* [add] 씬북+ 분석 답 길이 */
         let value;try{value=parseAnalysisResponse(response?.content,parsePlanJson).value;}catch(e){try{value=readAnalysisReply(response?.content);}catch{throw new Error(`분석 응답을 형식 복구 후에도 읽지 못했습니다. 기존 초안은 유지됩니다. ${CUT_REPLY_HELP} · ${e.message}`);}} /* [add] 씬북+ 응답 읽기, 안 되면 원본 읽기 */
+        value.scenes=plusRescue(value.scenes,target.config,{existing}); // [add] 씬북+ 칸 되살리기
         if(!Array.isArray(value.scenes)||value.scenes.length>(target.config.plusEpisode?64:existing.length||!exactCount(target.config)?target.config.maxScenes:64)/* [add] 씬북+ 정확한 장수면 많이 써 와도 골라 씀 */)throw new Error('분석 결과의 장면 수가 설정과 맞지 않습니다.');
         if(existing.length&&value.scenes.length!==existing.length)throw new Error('수정 중 장면 수가 바뀌었습니다. 기존 초안을 유지합니다.');
-        const errors=[],accepted=[],plusLink=linkReader(target.config,{existing,direction,total:value.scenes.length})/* [add] 씬북+ 이어 그리기 */;
+        const errors=[],accepted=[],plusLink=linkReader(target.config,{existing,direction,total:value.scenes.length})/* [add] 씬북+ 이어 그리기 */,plusTalk=talkFiller(target.config,target.snapshot.blocks,value.scenes,{existing,direction})/* [add] 씬북+ 빠진 대사 */;
         for(const [i,input] of value.scenes.entries()){
             try{
                 const link=plusLink.open(input); // [add]
@@ -320,6 +323,7 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
                 scene.camera=fixViewpoint(scene).camera;
                 scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,target.config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
                 if(page)Object.assign(scene,{page:plusFixPanels(page,scene)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(target.config),bubbles:!!target.config.speechBubbles});
+                plusTalk(scene,input); // [add] 씬북+ 빠진 대사
                 if(cutMode(target.config))scene.cut=true;
                 if(target.config.plusEpisode)scene.plusSpan=readSpan(input,target.snapshot.blocks); // [add] 씬북+ 답변 전체: 칸마다 원문 문단
                 link.close(scene);if(existing[i]?.plusLink)scene.plusLink=plusRedo(existing[i].plusLink,scene); // [add] 씬북+ 이어 그리기
@@ -491,7 +495,7 @@ function storedScenes(target){
     if(state.draft?.length)return{scenes:state.draft,config:state.draftConfig?restoreDraft(target.config,state.draftConfig):target.config};
     const stored=readStoredInjection(state.injected,target.snapshot.source),embedded=stored?.value??extractInjectedPlan(target.snapshot.source).value;
     if(!embedded)return null;
-    try{const scenes=injectedScenes(embedded,target.snapshot.source,target.config);return scenes.length?{scenes,config:target.config}:null;}catch{return null;}
+    try{const scenes=injectedScenes(embedded,target.snapshot.source,target.config);if(state.automatic?.status==='failed'&&pageFormat(target.config)!=='single'&&!scenes.some(s=>s.page))return null;/* [add] 씬북+ 칸이 없어 안 그린 지시를 삽화로 그리지 않음 */return scenes.length?{scenes,config:target.config}:null;}catch{return null;}
 }
 // [add] 씬북+ 정한 장수보다 적을 때: 사용자가 고른 대로. AI 요청은 [다시 구성]을 누를 때만 1번.
 function plusAskShort(target,scenes,direction='',shaped=false){
@@ -1100,7 +1104,7 @@ async function writeSeparately(candidate,target,state,c){
         await saveMessage(target);
         setWorkflowStatus('보조 모델이 장면을 쓰는 중…');
         target.config={...target.config,profileId:c.separateProfileId,analysisLength:c.separateLength};
-        const scenes=await analyze(target);
+        const scenes=await plusAnalyze(target)/* [add] 씬북+ 만화 · 웹툰은 칸이 있는지 확인 */;
         if(!await deliverScenes(candidate,target,state,scenes))return;
         await saveMessage(target);
     }catch(e){state.automatic.status='failed';state.automatic.error=e.message;if(current(target))await saveMessage(target);throw e;}

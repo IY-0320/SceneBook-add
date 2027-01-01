@@ -1,3 +1,4 @@
+import { talkRule, sayLine, splitTalk } from './addon/dialogue.mjs'; // [add] 씬북+ 말풍선 대사
 import { exactCount, exactStrips } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { MODELS } from '../plugin/core.mjs';
 import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
@@ -113,12 +114,12 @@ export function pageRules(config,format='text'){
     if(cutMode(config))return`${cutRules(config)}\n${pageRules({...config,pageFormat:'webtoon'},format)}`;
     const label={manga:'black and white manga page',comic:'full color comic page',webtoon:'vertical webtoon strip'}[kind];
     const fixed=pagePanels(config),counts=fixed?[fixed]:[2,3,4],count=fixed?`exactly ${fixed}`:'2 to 4';
-    const bubbles=config.speechBubbles?'A speaker\'s bubble may carry one short line from the reply in its original language: end that character\'s action for that panel with "speech bubble, Text: <line>" (NovelAI reads text that comes last).'+plusKoRule(config)/* [add] 씬북+ 한국어 번역본 */+' Never add other text.':'Plan no dialogue: write no "Text:" part, and do not mention text, captions or speech bubbles at all, not even to refuse them.';
+    const bubbles=config.speechBubbles?talkRule(format,plusKoRule(config))/* [add] 씬북+ 대사를 꼭 넣게 (65차) · 한국어 번역본 */:'Plan no dialogue: write no "Text:" part, and do not mention text, captions or speech bubbles at all, not even to refuse them.';
     const grids=counts.flatMap(n=>PAGE_GRIDS[n].map(([id,,desc])=>`${id} (${desc})`)).join('; ');
     const layout=kind==='webtoon'
         ?'Layout: panels stack in one column from top to bottom. Give each panel a height: short for a pause, a glance or a small reaction; medium; tall for the decisive beat, a full-body action or a wide view of the place. Never make every panel the same height.'
         :`Layout: pick the grid whose biggest panel holds the decisive beat: ${grids}. The number of panels must match the grid.`;
-    const common=`PAGE MODE (${label}): every scene is one ${label} of ${count} panels telling this moment as a short sequence, such as approach, contact, reaction, or cause, action, result. Plan the beats first, then the panels.
+    const common=`PAGE MODE (${label}): every scene is one ${label} of ${count} panels telling this moment as a short sequence, such as approach, contact, reaction, or cause, action, result. Plan the beats first, then the panels. Every scene needs its panels; a scene without panels cannot be used.${fixed?'':' Write a single panel only when the reply really gives a single beat.'} Never repeat a beat or invent an event to fill panels.
 ${layout}
 Camera per panel, in the same order as for a single image: who must be seen, where they are and their posture, a physically possible viewpoint that blocks no one, then the shot size. Shots: give neighbouring panels a different shot distance or angle (wide, medium, close-up, extreme close-up; eye level, high angle, low angle, over the shoulder); repeat a framing only on purpose, for a two-beat reveal. Keep each person on the same side of the frame from panel to panel, and keep outfit, light and place continuous. Frame every panel so heads, hands and the key detail sit inside its borders.
 Panel text stands alone and never leans on another panel (no "again", "the same pose"): shot distance and angle, who is visible and where, the exact action and expression, the background seen in that panel, and the one detail that makes the panel, wrapped in {{ }}. Refer to people by role, build or side (the taller man, the woman on the left), never by name and never by hair, eye or clothing colour: the panel text is shared by the whole page, so a colour there spreads to everyone; say which hand touches what.
@@ -126,7 +127,7 @@ People: list only the people visible in that panel. Each person's action begins 
 ${bubbles}`;
     const height=kind==='webtoon';
     if(format==='text')return `${common}\nPage lines, in this order: "prompt:" what every panel shares (place, time, light, weather);${height?'':' "grid:" the grid id;'} then for each panel in reading order a "panel:" line,${height?' a "height:" line (short, medium or tall),':''} then char, action and pos lines for each person visible in that panel (pos is x, y inside that panel). Do not write camera or layout lines in page mode.`;
-    return `${common}\nFor every scene add${height?'':' "grid" (the grid id) and'} "panels": an array in reading order of {"text":"shot distance and angle, who is visible and where, exact action and expression, background, key detail",${height?'"height":"short, medium or tall",':''}"characters":[{"name":"exact library name","action":"girl, boy or other, then how much the shot shows, pose, expression, gaze and contact","x":0.5,"y":0.5}]}, where x and y are inside that panel. "prompt" holds what every panel shares (place, time, light, weather); leave "camera" empty and the scene-level "characters" empty.`;
+    return `${common}\nFor every scene add${height?'':' "grid" (the grid id) and'} "panels": an array in reading order of {"text":"shot distance and angle, who is visible and where, exact action and expression, background, key detail",${height?'"height":"short, medium or tall",':''}"characters":[{"name":"exact library name","action":"girl, boy or other, then how much the shot shows, pose, expression, gaze and contact","x":0.5,"y":0.5${config.speechBubbles?',"line":"what this person says in this panel, if anything"':''/* [add] */}}]}, where x and y are inside that panel. "prompt" holds what every panel shares (place, time, light, weather); leave "camera" empty and the scene-level "characters" empty.`;
 }
 
 // A page as the plan wrote it, in one shape: {grid, layout, local, panels:[{text, height, characters}]}.
@@ -136,7 +137,7 @@ export function readPage(raw,compile=character=>character){
     const panels=(Array.isArray(raw?.panels)?raw.panels:[]).map(panel=>typeof panel==='string'?{text:panel,characters:[]}:panel)
         .filter(panel=>panel&&typeof panel.text==='string'&&panel.text.trim())
         .slice(0,6).map(panel=>({text:panel.text.trim().slice(0,1500),...(STRIP[String(panel.height??'').toLowerCase()]?{height:String(panel.height).toLowerCase()}:{}),
-            characters:(Array.isArray(panel.characters)?panel.characters:[]).map(compile).filter(Boolean)}));
+            characters:(Array.isArray(panel.characters)?panel.characters:[]).map(c=>sayLine(compile(c),c)/* [add] 씬북+ 대사는 맨 끝에 */).filter(Boolean)}));
     if(!panels.length)return null;
     const grid=typeof raw.grid==='string'?raw.grid.trim().toLowerCase():'';
     // The grid describes the layout; a layout sentence of the plan's own could contradict it.
@@ -145,10 +146,9 @@ export function readPage(raw,compile=character=>character){
 }
 
 // A bubble's line as the plan wrote it, at the end of a person's action.
-const SPOKEN=/,?\s*speech bubble,?\s*Text:\s*([\s\S]*?)\s*$/i;
 // The lines of a page in reading order, each with the panel it is spoken in.
 export function pageLines(page){
-    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:(String(c.prompt??'').match(SPOKEN)?.[1]??'').replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).map(plusKoLine)/* [add] 씬북+ 대사와 [ko:] 번역 나누기 */.filter(line=>line.text));
+    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:splitTalk(c.prompt).line/* [add] */.replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).map(plusKoLine)/* [add] 씬북+ 대사와 [ko:] 번역 나누기 */.filter(line=>line.text));
 }
 // The scene and settings NovelAI receives for a page. The whole prompt is built
 // here and sent as written; each character is drawn once per panel they are in.

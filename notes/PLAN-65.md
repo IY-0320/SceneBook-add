@@ -122,3 +122,13 @@
 | 0 기준 고정 | 끝. 보통 삽화 지시문 96조합을 64차와 글자 단위로 비교하는 도구, 가짜 서버가 진짜 서버처럼 칸 정보를 돌려주지 않게 고침(`st-lib.cjs`) |
 | 1 방해 태그 | 끝. `addon/nai-bubbles.mjs`. 만화 형식은 `compilePage`에서 부분마다, 손보기 · 예전 완성 글은 `openFlat`에서. 단위 시험 346 · 실리 시험 `st-audit65 bubbles-*` |
 | 2 말풍선 설정 | 끝. 답변 전체 그리기는 그림 설정 값으로 시작, 바꾸면 그 한 편에만(`st-audit65 setting`) |
+| 3 이어 그리기 공통 | 끝. `addon/scene-state.mjs` + `scene-link.mjs`. 단위 시험 `unit-link`, 실리 `st-continuity` |
+| 4 옷 근거 | 끝. `addon/outfit-proof.mjs`. 단위 시험 `unit-outfit` |
+| 5 배경 · 소품 | 끝. `addon/place-words.mjs`. 단위 시험 `unit-place` |
+| 6 대사 | 끝. `addon/dialogue.mjs` · `dialogue-fill.mjs`. 단위 시험 `unit-talk`, 실리 `st-talk-panels`. 계획의 `said` 칸은 안 씀(원문과 견주는 데 필요 없었음, 토큰 아낌) |
+| 7 칸 · 콘티 | 끝. `addon/page-rescue.mjs` · `episode.mjs`. 단위 시험 `unit-pages` |
+
+### 예상값을 바꾼 기존 시험 (`st-scene-link.cjs`)
+- 복도로 간 뒤의 옷 · 불확실(unsure)일 때의 옷: 기본 복장 → 입던 옷 그대로. 장소를 옮겼다고 갈아입지는 않는다는 결정.
+- 옥상에서 갈아입는 장면: 본문에 '갈아입었다'를 넣음. 이제 본문 근거가 없으면 새 옷을 안 받음.
+- 초안만 고친 옷은 이어지지 않음. 기준은 실제로 그려진 그림만.

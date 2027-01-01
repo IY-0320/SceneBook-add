@@ -2,6 +2,7 @@
 // config.plusEpisode={count, from, to}: count 0 = AI 자동(최대 6장), from~to = 이번에 나눌 원문 문단.
 // (injection · prompts에서도 불러 쓰므로 화면 쪽은 import하지 않습니다.)
 import { plusPageShape } from './page-shape.mjs';
+import { splitTalk, joinTalk } from './dialogue.mjs';
 import { plusNearest } from './paragraphs.mjs';
 import { settingOf } from './scene-link.mjs';
 import { sourceKey } from '../../plugin/core.mjs';
@@ -22,7 +23,7 @@ export function episodeRule(config){
         :`Pages: as many scenes as the range needs, 1 to ${EPISODE_MAX}, usually one page for three to six short paragraphs. Never leave the ending out to stay within the limit; put more blocks into each page instead.`;
     return `WHOLE REPLY MODE: turn ${range} into one continuous comic episode that a reader can follow without the text. Every scene is one page of panels as described in PAGE MODE. This replaces every other statement about choosing moments, leaving paragraphs out, how many scenes to write, or paragraph numbers and quotes not being needed.
 ${pages}
-Cover everything: every block from ${e.from} to ${e.to} belongs to at least one panel, in story order, ending with the last event. Repeated description may share a panel. Show talk through the speaker and the listener's reaction, and thought through expression, hands or what the person looks at. Never draw an instant twice, never invent events, and do not draw blocks outside the range.
+Cover everything: every block from ${e.from} to ${e.to} belongs to at least one panel, in story order, ending with the last event. Repeated description may share a panel. ${config.speechBubbles?'Show talk through the speaker with the line in a bubble and the listener\'s reaction':'Show talk through the speaker and the listener\'s reaction'}, and thought through expression, hands or what the person looks at. Never draw an instant twice, never invent events, and do not draw blocks outside the range.
 Start a new page where the place or time changes, or where a turn is worth waiting for. Keep clothes, hair, props, light and place the same from page to page unless the story changes them.
 Add to every panel: "blocks" (array of the TARGET block numbers it shows), "quote" (an exact phrase of 3 to 12 words copied from one of those blocks) and "beat" (what the panel shows, in 2 to 6 Korean words, for the storyboard list). Add "from" and "to" (first and last block of the page) to every scene.
 Check before answering: the blocks of all panels together contain every number from ${e.from} to ${e.to}.`;
@@ -41,9 +42,18 @@ export function readSpan(raw,blocks){
         if(!list.length&&held.length===1)list=[held[0].index];
         return{blocks:list,quote,sure:!!key&&held.some(b=>list.includes(b.index)),beat:clean(panel.beat).slice(0,40)};
     });
+    const part=(list,[a,b])=>{const id=crypto.randomUUID().slice(0,8);list.forEach((p,i)=>{p.blocks=[];p.range=[a,b];p.part={id,at:i,of:list.length};});};
+    // 모든 칸에 똑같은 문단 여러 개를 적었으면 어느 칸이 어느 문단인지 모르는 것과 같습니다(칸을 지워도 '다 들어감'으로 세지 않게, 65차).
+    if(panels.length>1&&all.length<=6&&panels[0].blocks.length>1&&panels.every(p=>String(p.blocks)===String(panels[0].blocks))){const list=panels[0].blocks;if(list.at(-1)-list[0]===list.length-1)part(panels,[list[0],list.at(-1)]);}
+    // 몇 칸만 번호를 적었으면, 장의 범위에서 남는 문단은 번호 없는 칸에 있는 것으로 봅니다(없다고 단정하지 않음, 65차).
+    const rest=panels.filter(p=>!p.blocks.length&&!p.range);
+    if(rest.length&&rest.length<panels.length&&panels.some(p=>p.blocks.length)){
+        const from=Number(raw?.from),to=Number(raw?.to),own=new Set(panels.flatMap(p=>p.blocks)),left=known.has(from)&&known.has(to)?blocks.map(b=>b.index).filter(n=>n>=from&&n<=to&&!own.has(n)):[];
+        if(left.length)part(rest,[left[0],left.at(-1)]);
+    }
     // 칸마다 번호를 안 적었으면 장의 범위라도 씁니다. 어느 칸이 어느 문단인지는 모르므로, 칸마다 '이 범위의 칸 몇 개 중 하나'라고만 적어 둡니다(64차).
     // 그 칸이 콘티에 모두 남아 있는 동안만 범위 전체가 들어간 것으로 셉니다.
-    if(panels.length&&panels.every(p=>!p.blocks.length)){
+    if(panels.length&&panels.every(p=>!p.blocks.length&&!p.range)){
         const from=Number(raw?.from),to=Number(raw?.to);
         if(known.has(from)&&known.has(to)&&to>=from){
             const list=blocks.map(b=>b.index).filter(n=>n>=from&&n<=to),id=crypto.randomUUID().slice(0,8);
@@ -74,7 +84,8 @@ export function checkEpisode(plan,blocks,limit=6){
         if(span){if(span[0]<last)notes.push(`${i+1}장이 앞 장보다 이른 문단(${span[0]}문단)부터 시작합니다.`);last=Math.max(last,span[1]);}
         else notes.push(`${i+1}장이 어느 문단인지 AI가 적지 않았습니다.`);
         if(page.plusSpan?.cut)notes.push(`${i+1}장의 칸이 너무 많아 뒤의 ${page.plusSpan.cut}칸은 빠졌습니다.`);
-        if(panels<PANELS_MIN||panels>PANELS_MAX)notes.push(`${i+1}장이 ${panels}칸입니다(권장 ${PANELS_MIN}~${PANELS_MAX}칸).`);
+        if(plan.panelCount&&panels!==plan.panelCount)notes.push(`${i+1}장이 ${panels}칸입니다(고른 칸 수 ${plan.panelCount}칸).`);
+        else if(panels<PANELS_MIN||panels>PANELS_MAX)notes.push(`${i+1}장이 ${panels}칸입니다(권장 ${PANELS_MIN}~${PANELS_MAX}칸).`);
         const people=page.page.panels.reduce((sum,p)=>sum+(p.characters?.length??0),0);if(people>limit)notes.push(`${i+1}장은 칸마다 나오는 인물이 모두 ${people}번이라, 인물 자리를 정하지 않고 칸 설명으로만 그립니다.`);
     });
     return{missing,unsure,notes,total:blocks.length,covered:blocks.length-missing.length-unsure.length,panels:plan.pages.reduce((n,p)=>n+p.page.panels.length,0),short:plan.count&&plan.pages.length!==plan.count?plan.count-plan.pages.length:0};
@@ -137,9 +148,8 @@ export function insertPages(plan,pages){
     }
 }
 // 대사: "…, speech bubble, Text: 대사"
-const SPOKEN=/,?\s*speech bubble,?\s*Text:\s*([\s\S]*?)\s*$/i;
-export const splitLine=prompt=>{const text=String(prompt??''),hit=text.match(SPOKEN);return{tags:hit?text.slice(0,hit.index).trim():text,line:hit?.[1]??''};};
-export const joinLine=(tags,line)=>clean(line)?`${tags.trim().replace(/[,\s]+$/,'')}, speech bubble, Text: ${clean(line)}`:tags.trim();
+export const splitLine=splitTalk;
+export const joinLine=joinTalk;
 // 태그를 바꿨을 때 뒤에 같은 태그가 남은 곳
 const tagList=text=>String(text??'').split(',').map(x=>x.trim()).filter(Boolean);
 export function tagChange(before,after){const a=tagList(before),b=tagList(after),low=list=>new Set(list.map(x=>x.toLowerCase())),sa=low(a),sb=low(b),gone=a.filter(x=>!sb.has(x.toLowerCase())),come=b.filter(x=>!sa.has(x.toLowerCase()));return gone.length&&come.length?{gone,come}:null;}
