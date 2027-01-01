@@ -31,7 +31,7 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
-import { plusLinked, linkReader, upcomingIndex, plusOwnLink } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
+import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
 import { readSpan, episodeSlot, orderEpisode, markFigure, sortFigures } from './src/addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { openEpisode } from './src/addon/episode-ui.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { plusLinkItem, plusLinkLine } from './src/addon/scene-link-ui.mjs'; // [add] 씬북+ 이어 그리기
@@ -386,7 +386,7 @@ async function attach(target,job,slotId=null) {
     if(!slot){slot={id:slotId??crypto.randomUUID(),anchor:job.photo?structuredClone(job.photo.anchor):validateAnchor(scene,target.snapshot,target.config.placement),versions:[],selected:0,...(job.cut?{cut:true,placement:target.config.placement}:{}),...(target.plusPicked&&!job.photo?{plusFormat:target.plusPicked}:{})/* [add] 씬북+ 수동 생성에서 고른 형식 */,...episodeSlot(job,target.config.placement)/* [add] 씬북+ 한 편의 몇 번째 장 */,...(job.photo?{photo:job.photo.id,kind:job.photo.kind}:{})};state.slots.push(slot);orderEpisode(state.slots,slot);/* [add] 씬북+ 한 편은 장 순서대로 */}
     if(slot.versions.some(v=>v.id===job.id))return;
     if(slot.deleted){slot.versions.push(job);await saveMessage(target);notice('이미 삭제한 삽화의 생성 결과는 갤러리에 보관했습니다.');return false;}
-    slot.versions.push(job);slot.selected=slot.versions.length-1;slot.hidden=false;
+    keepLink(slot,job);/* [add] 씬북+ 이어 그리기 기록 */slot.versions.push(job);slot.selected=slot.versions.length-1;slot.hidden=false;
     await saveMessage(target);return true;
 }
 async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
@@ -453,7 +453,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             finally{progress?.close();plusAnlasSpent();/* [add] 씬북+ 잔액 다시 읽기 */}
         },sceneHint(scene),{automatic:!!target.automaticCandidate,referenceIds:(frozen.references??[]).map(ref=>ref.id),
             // What the chat shows while it waits: the reply, the place and the canvas.
-            plusTarget:target/* [add] 씬북+ */,plusEp:scenes[position].plusEp/* [add] */,message:target.message,view:target.key,slotId,photo:photo?.id??'',width:frozen.width,height:frozen.height,cut:!!scenes[position].cut,arrival,...wait,
+            plusTarget:target/* [add] 씬북+ */,plusEp:scenes[position].plusEp,plusLost:scenes[position].plusTry??''/* [add] */,message:target.message,view:target.key,slotId,photo:photo?.id??'',width:frozen.width,height:frozen.height,cut:!!scenes[position].cut,arrival,...wait,
             // Tried again only when someone presses 다시 그리기 on the failed card: never automatically.
             retry:()=>{const plusNow=scenes[position].plusFresh?.(target);if(plusNow)plusLost='';/* [add] 씬북+ 콘티에서 그 장을 고쳤으면 고친 것으로 */return enqueue({...target,automaticCandidate:null},[{...(plusNow??scenes[position]),plusKey:scenes[position].plusKey??`scene-${position}`,plusBatch,plusAt:scenes[position].plusAt??position,...(plusLost?{plusTry:plusLost}:{})}]/* [add] 씬북+ */,slotId,overrideConfig);}});
         if(!added)notice('이 위치의 그림은 이미 생성 중입니다.');else queued.push(key);
@@ -494,7 +494,7 @@ function plusAskShort(target,scenes,direction='',shaped=false){
     const draw=async list=>{target.automaticCandidate=null;await enqueue(target,list.map(scene=>({...scene,plusKey:'manual-'+crypto.randomUUID()})));};
     return askShort({scenes,config:target.config,draw:()=>draw(scenes),
         edit:()=>{if(!current(target))throw new Error('대상 답변이 바뀌었습니다. 다시 열어 주세요.');return compose(context().chat.indexOf(target.message));},
-        again:async()=>{const wrote=await plusAnalyze(target,direction),next=shaped?wrote.map(({size,...scene})=>scene):wrote;return shortBy(next,target.config)?plusAskShort(target,next,direction,shaped):draw(next);}});
+        again:async()=>{target.plusManual={before:plusDraftStamp(viewState(target,false))};const wrote=await plusAnalyze(target,direction);if(target.plusManual.held)return;const next=shaped?wrote.map(({size,...scene})=>scene):wrote;return shortBy(next,target.config)?plusAskShort(target,next,direction,shaped):draw(next);}});
 }
 // Manual generation: one reply's picture on demand, without the scene editor.
 async function manualGenerate(target,mode,text='',size='',format=''){

@@ -149,9 +149,9 @@ function storyboard(deps,plan){
         make.disabled=locked||!planned;make.lastChild.textContent=locked?'장수 확인 필요':planned?`${planned}장 생성`:plan.pages.some(busy)?'그리는 중':'모두 그림';
         setText(count,`그림 요청 ${planned}회${planned<left?` · 고르지 않은 ${left-planned}장은 나중에 그릴 수 있습니다`:''}${done?` · 이미 그렸거나 그리는 중 ${done}장`:''}`);
     }
-    function draw(){held=busyKey();drawReport();list.replaceChildren(...plan.pages.map(pageBox));}
+    function draw(){drawReport();list.replaceChildren(...plan.pages.map(pageBox));}
     function pageBox(page,at){
-        const box=el('details','ap2-plus-ep-page'),head=el('summary'),beats=el('p','',beatsOf(page)),state=el('span','ap2-plus-ep-state',stateText(page)),no=page.plusEp.no;box.dataset.no=no;
+        const box=el('details','ap2-plus-ep-page'),head=el('summary'),beats=el('p','',beatsOf(page)),state=el('span','ap2-plus-ep-state',stateText(page)),no=page.plusEp.no;box.dataset.no=no;box.dataset.busy=String(busy(page));
         head.append(el('i','fa-solid fa-chevron-right'),el('strong','',`${at+1}장 · ${spanText(spanOf(page))} · ${page.page.panels.length}칸`),state,beats);box.append(head);
         const fill=()=>{if(box.childElementCount>1)return;box.append(pageBody(page,at,()=>setText(beats,beatsOf(page))));};
         box.addEventListener('toggle',()=>{if(box.open){open.add(no);fill();}else open.delete(no);});if(open.has(no)){box.open=true;fill();}
@@ -208,7 +208,7 @@ function storyboard(deps,plan){
     // 결과를 못 받은 장은 서버에 이미 그려져 있는지부터 봅니다(고친 장은 새로 그림).
     async function order(pages){
         const batch=pages.length>1?{plusBatch:countBatch(pages.length)}:{},own={...target,plusPicked:'',automaticCandidate:null,config:config()};
-        const list=pages.map((page,i)=>{const old=itemOf(page),lost=old?.state==='failed'&&old.plusLost&&old.plusEp.sig===pageSig(plan,page)?{plusTry:old.plusLost}:{};return{scene:sceneOf(page,{...batch,plusAt:i,...lost}),slotId:slotOfPage(view(),plan,page)?.id??null,old};});
+        const list=pages.map((page,i)=>{const old=itemOf(page),lost=['failed','cancelled'].includes(old?.state)&&old.plusLost&&old.plusEp.sig===pageSig(plan,page)?{plusTry:old.plusLost}:{};return{scene:sceneOf(page,{...batch,plusAt:i,...lost}),slotId:slotOfPage(view(),plan,page)?.id??null,old};});
         const send=async(items,slotId)=>{await deps.enqueue({...own},items.map(x=>x.scene),slotId);for(const {old} of items)if(old?.state==='failed')old.dismissed=true;};
         if(list.every(x=>!x.slotId))return send(list,null);
         for(const item of list)await send([item],item.slotId); /* 고친 장은 원래 그림 자리에 새 버전으로 */
@@ -222,10 +222,11 @@ function storyboard(deps,plan){
     // 장마다 상태 글. 하나라도 바뀌었으면 true
     const paint=()=>{let moved=false;for(const box of list.children){const page=plan.pages.find(x=>String(x.plusEp.no)===box.dataset.no),node=box.querySelector('.ap2-plus-ep-state');if(page&&node.textContent!==stateText(page)){node.textContent=stateText(page);moved=true;}}return moved;};
     for(const name of ['input','change'])list.addEventListener(name,()=>{if(paint())drawReport();}); /* 그린 장을 고치면 생성 버튼의 장수도 바로 */
-    let held='';const busyKey=()=>plan.pages.filter(busy).map(page=>page.plusEp.no).join();
     const onStatus=()=>{
         if(!dialog.isConnected)return off();
-        if(busyKey()!==held&&!list.contains(document.activeElement?.closest?.('input,textarea,select')??null))return draw(); /* 잠금이 풀리거나 걸림 */
+        // 잠금이 풀리거나 걸린 장만 새로 만듭니다(글을 쓰는 중인 장은 그대로).
+        const at=document.activeElement?.closest?.('input,textarea,select');
+        for(const box of [...list.children]){const i=plan.pages.findIndex(x=>String(x.plusEp.no)===box.dataset.no),page=plan.pages[i];if(page&&box.dataset.busy!==String(busy(page))&&!(at&&box.contains(at)))box.replaceWith(pageBox(page,i));}
         paint();drawReport();
     };
     const onChanged=({detail})=>{if(detail.key!==keyOf(target))return;if(detail.plan===plan){if(dialog.open)draw();}else{dirty=false;dialog.close();}};

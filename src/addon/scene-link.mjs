@@ -21,13 +21,18 @@ const nameOf=(library,ch)=>entryOf(library,ch)?.name??clean(ch?.name);
 
 // ---- 앞 장면 찾기 ----
 const castOf=scene=>[...(scene?.characters??[]),...(scene?.page?.panels??[]).flatMap(panel=>panel.characters??[])];
-// 사람이 그림이나 콘티에서 옷을 고쳤으면 고친 옷. 안 고쳤으면 null. said: AI가 쓴 그대로의 인물 프롬프트
 const tagsOf=text=>clean(text).split(',').map(x=>x.trim()).filter(Boolean),bare=tag=>tag.toLowerCase().replace(/^-?\d*\.?\d+::|::$|[{}[\]]/g,'').trim();
+// 복장으로 쓴 태그 가운데 프롬프트에 아직 남은 것
+const leftOutfit=ch=>{const has=new Set(tagsOf(ch.prompt).map(bare));return tagsOf(ch.plusLook?.outfit).filter(tag=>has.has(bare(tag)));};
+// 사람이 글로 옷을 고쳤으면 고친 옷, 안 고쳤으면 null. said: AI가 쓴 그대로의 인물 프롬프트(외형, 복장, 동작 순서)
+// 새로 적은 태그는 복장 자리에 있는 것만 옷으로 봅니다. 그래야 함께 고친 자세 · 표정이 다음 그림에 따라가지 않습니다.
 function editedOutfit(ch,said){
-    if(said!==undefined&&said===ch.prompt)return null;
-    const now=tagsOf(ch.prompt),has=new Set(now.map(bare)),outfit=tagsOf(ch.plusLook?.outfit),left=outfit.filter(tag=>has.has(bare(tag)));
-    if(!outfit.length||left.length===outfit.length)return null;
-    const before=new Set(tagsOf(said).map(bare));return[...left,...(said===undefined?[]:now.filter(tag=>!before.has(bare(tag))))].join(', ');
+    const outfit=tagsOf(ch.plusLook?.outfit),left=leftOutfit(ch);
+    if(said===ch.prompt||!outfit.length||left.length===outfit.length)return null;
+    const now=tagsOf(ch.prompt).map(tag=>({tag,key:bare(tag)})),first=tagsOf(said).map(bare),worn=new Set(outfit.map(bare)),look=new Set(tagsOf(ch.plusLook?.look).map(bare));
+    const action=new Set(first.slice(first.findLastIndex(key=>worn.has(key))+1)),start=now.findLastIndex(x=>look.has(x.key)&&!worn.has(x.key))+1;
+    let end=now.findIndex((x,i)=>i>=start&&action.has(x.key));if(end<0)end=now.findLastIndex(x=>worn.has(x.key))+1;
+    const known=new Set(first);return now.filter((x,i)=>worn.has(x.key)||i>=start&&i<end&&!known.has(x.key)).map(x=>x.tag).join(', ');
 }
 // 장면 하나 → 장면 상태 {label, place, worn:{이름:{outfit, profileId}}, people:[이름]}
 export function stateOf(scene,library=[]){
@@ -36,9 +41,15 @@ export function stateOf(scene,library=[]){
     const last=new Map(cast.map(ch=>[nameOf(library,ch),ch]));
     if(scene.plusLink){
         Object.assign(worn,structuredClone(scene.plusLink.worn??{}));
-        for(const [name,ch] of last){const said=scene.plusLink.said?.[name],fixed=name&&said!==undefined?editedOutfit(ch,said):null;if(fixed)worn[name]={outfit:fixed};else if(fixed==='')delete worn[name];}
+        for(const [name,ch] of last){
+            const said=scene.plusLink.said?.[name];if(!name||said===undefined)continue;
+            // AI로 고쳐 쓴 인물은 복장 기록 자체가 다르고, 사람이 고친 인물은 글만 다릅니다.
+            const again=clean(ch.plusLook?.outfit)!==clean(scene.plusLink.wore?.[name]),fixed=again?leftOutfit(ch).join(', '):editedOutfit(ch,said);if(fixed===null)continue;
+            const profileId=clean(ch.profileId)||(said.startsWith(clean(ch.plusLook?.look))?worn[name]?.profileId:'');
+            if(!fixed&&!profileId||!profileId&&same(fixed,entryOf(library,ch)?.outfit))delete worn[name];else worn[name]={...(fixed?{outfit:fixed}:{}),...(profileId?{profileId}:{})};
+        }
     }
-    else for(const ch of cast.map(c=>({...c,plusLook:{...c.plusLook,outfit:editedOutfit(c)??c.plusLook?.outfit}}))){const name=nameOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entryOf(library,ch)?.outfit))worn[name]={outfit};}
+    else for(const ch of cast.map(c=>({...c,plusLook:{...c.plusLook,outfit:leftOutfit(c).join(', ')}}))){const name=nameOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entryOf(library,ch)?.outfit))worn[name]={outfit};}
     if(!place&&!Object.keys(worn).length)return null;
     // 사람이 배경을 아예 다른 곳으로 고쳤으면 예전 장면 이름을 쓰지 않습니다.
     const was=scene.plusLink?.place===undefined?null:new Set(tagsOf(scene.plusLink.place).map(bare)),moved=!!was?.size&&!!place&&!tagsOf(place).some(tag=>was.has(bare(tag)));
@@ -50,6 +61,8 @@ export function slotState(slot,job,library=[],planned=null){
     const at=slot?.versions?.indexOf(job)??-1,link=job.plusLink??slot?.versions?.slice(0,at+1).findLast(v=>v.plusLink)?.plusLink??planned?.plusLink;
     return stateOf({...scene,...(link?{plusLink:link}:{})},library);
 }
+// 같은 자리에 다시 그린 그림도 처음 그림의 기록을 이어받습니다(처음 그림을 지워도 남게).
+export function keepLink(slot,job){if(job.plusLink||job.photo)return;const from=slot.versions.slice(0,(slot.selected??0)+1).findLast(v=>v.plusLink)??slot.versions.findLast(v=>v.plusLink);if(from)job.plusLink=structuredClone(from.plusLink);}
 const lastJob=view=>(view?.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length).at(-1);
 function stateIn(message,library,until=Infinity){
     const own=message.extra?.[KEY];if(!own)return null;
@@ -139,8 +152,8 @@ export function linkReader(config){
                 return ch;
             },
             close(scene){
-                const place=settingOf(scene.prompt),said=Object.fromEntries(castOf(scene).map(ch=>[nameOf(library,ch),ch.prompt]).filter(([name])=>name));
-                scene.plusLink={id:crypto.randomUUID().slice(0,8),how,label,worn,place,said}; /* said · place: 나중에 사람이 고쳤는지 알아보려고 */
+                const place=settingOf(scene.prompt),cast=castOf(scene).filter(ch=>nameOf(library,ch)),said=Object.fromEntries(cast.map(ch=>[nameOf(library,ch),ch.prompt])),wore=Object.fromEntries(cast.map(ch=>[nameOf(library,ch),clean(ch.plusLook?.outfit)]));
+                scene.plusLink={id:crypto.randomUUID().slice(0,8),how,label,worn,place,said,wore}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
                 current={label:label||stateOf(scene,library)?.label||'',place,worn};
             },
         };

@@ -71,7 +71,7 @@ export function openLinkEdit({before=nextSpot(ctx().chat),job=null}={}){
     }
     draw();
     const footer=el('footer','ap2-footer');
-    if(now?.pinned)footer.append(button('자동으로 되돌리기',async()=>{same();await setBase(before,null);dialog.close();notice('이어 그릴 장면을 다시 자동으로 찾습니다.');}));
+    if(now?.pinned)footer.append(button('자동으로 되돌리기',async()=>{same();await setBase(now.at+1,null);dialog.close();notice('이어 그릴 장면을 다시 자동으로 찾습니다.');}));
     footer.append(button('취소',()=>dialog.close()),button('기준으로 저장',async()=>{
         same();const place=state.place.trim(),label=state.label.trim();if(!place&&!Object.keys(state.worn).length)throw new Error('이어 쓸 배경이나 옷을 적어 주세요.');
         await setBase(before,{state:{label:label||place.split(',').slice(0,2).join(',').slice(0,40)||'직접 정한 장면',place,worn:state.worn,people:state.people,url:state.url??'',jobId:state.jobId??''}});
@@ -85,7 +85,7 @@ export const plusLinkItem=job=>linkOn()?[{label:'이어 그리기 기준으로',
 // 지금 기준을 보여 주는 줄 + 변경 / 해제. before(): 그릴 답변의 자리
 function statusRow(before){
     const row=el('div','ap2-plus-link-row'),pic=image('','ap2-plus-link-pic'),text=el('div','ap2-plus-link-text'),name=el('strong'),how=el('span');text.append(name,how);
-    const edit=button('변경',()=>openLinkEdit({before:before()})),cut=button('해제',async()=>{await setBase(before(),{off:true});}),back=button('되돌리기',async()=>{await setBase(before(),null);});
+    const edit=button('변경',()=>openLinkEdit({before:before()})),cut=button('해제',async()=>{await setBase(before(),{off:true});}),back=button('되돌리기',async()=>{const at=before(),base=linkBase(ctx().chat,at,library());await setBase(base?.at===undefined?at:base.at+1,null);/* 기준이 적힌 그 답변에서 */});
     row.append(pic,text,edit,cut,back);let shown='';
     const paint=()=>{
         const chat=ctx().chat??[],at=before(),base=owner(at)?linkBase(chat,at,library()):null,live=base&&!base.off;

@@ -72,9 +72,12 @@ export const episodeScene=(page,span)=>({...page,plusSpan:span});
 const spans=page=>{const list=page.plusSpan?.panels??[];return page.page.panels.map((_,i)=>list[i]??{blocks:[],quote:'',sure:false,beat:''});};
 function set(page,panels,list){page.page.panels=panels;page.plusSpan={panels:list};delete page.page.grid;page.page.layout='';}
 // 다른 배경의 장으로 옮긴 칸은 원래 배경을 칸 글에 적어 둡니다(되돌아오면 뺌).
+// plusHome: 칸 글 앞에 이미 적어 둔 배경. 두 번 옮겨도 배경이 겹치지 않습니다.
 function carry(panel,from,to){
     const home=settingOf(to.prompt),was=settingOf(from.prompt);if(home.toLowerCase()===was.toLowerCase())return panel;
-    const text=String(panel.text??'');return{...panel,text:(home&&text.startsWith(`${home}, `)?text.slice(home.length+2):was?`${was}, ${text}`:text).slice(0,1500)};
+    const {plusHome,...rest}=panel,text=String(panel.text??''),held=plusHome&&text.startsWith(`${plusHome}, `)?plusHome:'',own=held||was,line=held?text.slice(held.length+2):text;
+    if(!own||own.toLowerCase()===home.toLowerCase())return{...rest,text:line};
+    return{...rest,text:`${own}, ${line}`.slice(0,1500),plusHome:own};
 }
 // 첫 칸을 앞 장으로(-1), 마지막 칸을 뒤 장으로(+1)
 export const canMove=(plan,at,delta)=>{const to=plan.pages[at+delta];return!!to&&plan.pages[at].page.panels.length>PANELS_MIN&&to.page.panels.length<PANELS_MAX;};
