@@ -1,4 +1,4 @@
-// 1.7 1단계 프리셋 대표 그림(썸네일). 인자: [png|cover|manage|many|sync] <생성 정보가 든 PNG> <스크린샷 폴더>
+// 1.7 1단계 프리셋 대표 그림(썸네일). 인자: [png|cover|manage|many|sync|edge] <생성 정보가 든 PNG> <스크린샷 폴더>
 // 대표 그림 파일은 테스트용 실리에 진짜로 저장하고 지웁니다. AI와 그림 서버는 st-lib가 대신합니다(AI 요청 · 안라스 0).
 const {open}=require('./st-lib.cjs');
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
@@ -26,7 +26,7 @@ const T={
   const load=async n=>{await d.locator('input[type=file]').setInputFiles({name:n,mimeType:'image/png',buffer:fs.readFileSync(src)});await d.getByRole('button',{name:'프리셋 빠른 저장'}).click();await p.waitForTimeout(500);return t.dlg('프리셋 빠른 저장');};
   const cover=q=>q.getByRole('switch',{name:/썸네일로 사용/});
   let q=await load('비 오는 날.png');check('새 프리셋: 썸네일 켜짐',await cover(q).isChecked(),true);has('자리 맞추기 보임',await q.locator('.ap2-plus-crop-box').isVisible());
-  await p.screenshot({path:path.join(out,'thumb-png.png')});await q.getByRole('button',{name:'예',exact:true}).click();await q.waitFor({state:'detached'});
+  await p.screenshot({path:path.join(out,'thumb-png.png')});await q.getByRole('button',{name:'예',exact:true}).click();await q.waitFor({state:'detached'});await p.waitForTimeout(500);
   check('저장 한 번',t.up.length,1);const j=jpeg(t.up[0].body.image);has('JPG',j.jpg);has('생성 정보 없음',j.clean);has(`작은 파일 ${Math.round(j.size/1024)}KB`,j.size<200*1024);
   has('내 이미지 폴더',/^\/user\/images\/scenebook-presets\/[\w-]+\.jpg$/.test(t.up[0].path));
   check('설정에는 경로만',await p.evaluate(()=>thumbs()['비 오는 날']),{path:t.up[0].path,from:''});check('파일이 열림',await p.evaluate(x=>alive(x),t.up[0].path),200);
@@ -35,7 +35,7 @@ const T={
   await q.getByRole('button',{name:'예',exact:true}).click();await q.waitFor({state:'detached'});check('덮어쓰기: 그림은 그대로',[t.up.length,await p.evaluate(()=>!!thumbs()['아침 햇살'])],[1,false]);
   q=await load('비 오는 날.png');await cover(q).evaluate(n=>n.click());await q.getByRole('button',{name:'예',exact:true}).click();await q.waitFor({state:'detached'});await p.waitForTimeout(400);
   check('직접 켜면 교체',[t.up.length,await p.evaluate(()=>thumbs()['비 오는 날'].path)],[2,t.up[1].path]);await p.waitForTimeout(6800);check('전 파일은 지움, 새 파일은 남음',await p.evaluate(a=>Promise.all(a.map(alive)),[t.up[0].path,t.up[1].path]),[404,200]);
-  await p.route('**/api/images/upload',r=>r.fulfill({status:500,body:'x'}));q=await load('밤 거리.png');await q.getByRole('button',{name:'예',exact:true}).click();await q.waitFor({state:'detached'});
+  await p.route('**/api/images/upload',r=>r.fulfill({status:500,body:'x'}));q=await load('밤 거리.png');await q.getByRole('button',{name:'예',exact:true}).click();await q.waitFor({state:'detached'});await p.waitForTimeout(400);
   check('그림 저장 실패: 프리셋은 저장',await p.evaluate(()=>[S().autopic2.presets.some(x=>x.name==='밤 거리'),!!thumbs()['밤 거리']]),[true,false]);has('실패 알림',await p.locator('text=대표 그림을 저장하지 못했습니다').count());
   check('AI · 그림 요청',[await p.evaluate(()=>asks.length),t.st.gens.length],[0,0]);await t.close();},
  async cover(){const t=await start(),{p}=t;await p.evaluate(async()=>{presets(['맑은 수채','로맨스 만화','차분한 밤']);S().autopic2.automatic='off';
@@ -99,6 +99,19 @@ const T={
   await p.waitForTimeout(1500);const first=new Set(loads).size;has(`300개 그리기 ${ms}ms`,ms<400);has(`처음 읽은 사진 ${first}장 / 300`,first>0&&first<80);
   const list=d.locator('.ap2-plus-picker-list');await list.evaluate(n=>{n.scrollTop=6000;});await p.waitForTimeout(800);has('내리면 이어서 읽음',new Set(loads).size>first);
   const top=await list.evaluate(n=>n.scrollTop);await list.evaluate(n=>{const r=n.getBoundingClientRect(),c=[...n.querySelectorAll('.ap2-plus-photo-card')].find(x=>x.getBoundingClientRect().top>r.top+20);c.querySelector('.ap2-plus-photo-star').click();});await p.waitForTimeout(300);const after=await list.evaluate(n=>n.scrollTop);check('★을 눌러도 보던 자리',[top>5000,Math.abs(after-top)<5],[true,true]);await t.close();},
+ // 검토에서 나온 것들: 긴 파일 이름 · 올리는 중 취소 · '선택됨' 표시 · 그림체가 같은 프리셋 · 긴 그림 시작 자리 · 가로 화면 · 흰 바탕 · 테두리
+ async edge(){const t=await start({w:740,h:360}),{p}=t;await p.evaluate(async()=>{presets(['가 A','가 A 고화질','다 C']);const a=S().autopic2.presets;a[1].config={...structuredClone(a[0].config),scale:4};a[0].config.scale=5;S().autopic2_active_style='다 C';await seed('가 A 고화질','#a55');
+   window.openCover=async o=>(await import(X+'src/addon/preset-cover.mjs')).plusCoverItem(job(uid(5),o)).run();window.cfg=structuredClone(a[1].config);});
+  await p.evaluate(()=>openCover({config:cfg}));await p.waitForTimeout(500);let q=t.dlg('프리셋 대표 그림으로');check('Guidance까지 같은 프리셋을 고름',await q.locator('.ap2-plus-chooser-name').textContent(),'가 A 고화질');
+  check('가로 화면: 네모가 창 안에 들어감',await q.evaluate(d=>d.querySelector('.ap2-plus-crop-box').offsetHeight<=d.querySelector('.ap2-body').clientHeight),true);await p.screenshot({path:path.join(out,'thumb-land.png')});
+  await q.locator('.ap2-plus-chooser .ap2-icon-button').click();await p.waitForTimeout(300);const d=p.locator('dialog.ap2-plus-picker').last();has('목록: 선택됨',/선택됨/.test(await d.textContent())&&!/적용 중/.test(await d.textContent()));await d.getByRole('radio',{name:'사진'}).click();await p.waitForTimeout(300);has('사진: 선택됨',/선택됨 · 가 A 고화질/.test(await d.textContent())&&!/적용 중/.test(await d.textContent()));
+  check('테두리가 사진 위에',await d.locator('.ap2-plus-photo-card[data-current=true]').evaluate(n=>getComputedStyle(n,'::after').borderTopWidth),'2px');await d.getByRole('button',{name:'닫기'}).click();
+  const old=await p.evaluate(()=>thumbs()['가 A 고화질'].path);await p.route('**/api/images/upload',async r=>{await new Promise(x=>setTimeout(x,1500));await r.continue();});
+  await q.getByRole('button',{name:'등록'}).click();await p.waitForTimeout(300);await q.getByRole('button',{name:'취소'}).click();await p.waitForTimeout(2500);check('올리는 중 취소: 전 그림 그대로, 새 파일은 지움',await p.evaluate(async([a,b])=>[thumbs()['가 A 고화질'].path===a,await alive(a),await alive(b)],[old,t.up.at(-1).path]),[true,200,404]);check('취소 뒤 오류 알림 없음',await p.evaluate(()=>toasts.filter(x=>/^error/.test(x)).length),0);await p.unroute('**/api/images/upload');
+  const crop=await p.evaluate(async()=>{const m=await import(X+'src/addon/preset-thumbs.mjs'),k=document.createElement('canvas');k.width=704;k.height=4096;const c=m.cropFrame(k.toDataURL());document.body.append(c.wrap);await c.ready;const i=c.wrap.querySelector('img'),r=[parseFloat(i.style.top)>-6,getComputedStyle(i).backgroundColor];const b=await createImageBitmap(await c.read()),q=document.createElement('canvas');q.width=b.width;q.height=b.height;q.getContext('2d').drawImage(b,0,0);r.push([...q.getContext('2d').getImageData(50,50,1,1).data].slice(0,3).every(v=>v>250));c.wrap.remove();return r;});check('긴 그림은 위쪽부터 · 투명한 곳은 보이는 대로 흰색',crop,[true,'rgb(255, 255, 255)',true]);
+  await p.setViewportSize({width:400,height:850});await t.studio('home');await p.locator('dialog.ap2-studio').getByRole('button',{name:'이미지에서 설정 읽기'}).click();const im=t.dlg('이미지 읽기'),long='a'.repeat(99)+' tail-1234.png';
+  await im.locator('input[type=file]').setInputFiles({name:long,mimeType:'image/png',buffer:fs.readFileSync(src)});await im.getByRole('button',{name:'프리셋 빠른 저장'}).click();await p.waitForTimeout(400);await t.dlg('프리셋 빠른 저장').getByRole('button',{name:'예',exact:true}).click();await p.waitForTimeout(1500);
+  check('긴 파일 이름도 썸네일이 붙음',await p.evaluate(()=>[!!thumbs()['a'.repeat(99)],toasts.filter(x=>/^error/.test(x))]),[true,[]]);await t.close();},
  async sync(){const t=await start(),{p}=t;await p.evaluate(async()=>{presets(['같이 보기']);await seed('같이 보기','#5a8');await SillyTavern.getContext().saveSettingsDebounced();});await p.waitForTimeout(3000);
   const ctx=await p.context().browser().newContext({viewport:{width:1280,height:900}}),q=await ctx.newPage();await q.route('**/api/plugins/autopic2/**',r=>r.fulfill({json:{version:'0.5.3',models:{},hasKey:true,jobs:[]}}));await q.goto(p.url());await q.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await q.waitForTimeout(1500);
   await q.evaluate(()=>SillyTavern.getContext().executeSlashCommandsWithOptions('/scenebook'));await q.waitForTimeout(700);await q.locator('dialog.ap2-studio .ap2-page[data-page="home"] .ap2-plus-chooser .ap2-icon-button').click();await q.waitForTimeout(300);await q.getByRole('radio',{name:'사진'}).click();await q.waitForTimeout(900);

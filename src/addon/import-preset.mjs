@@ -11,7 +11,7 @@ import { cropFrame, savePresetThumb } from './preset-thumbs.mjs';
 
 const CSS='.ap2-plus-import-row{justify-content:center;flex-wrap:wrap;gap:8px}';
 function addStyle(){if(document.getElementById('ap2-plus-import-preset-css'))return;const style=document.createElement('style');style.id='ap2-plus-import-preset-css';style.textContent=CSS;document.head.append(style);}
-const fileTitle=name=>String(name??'').replace(/\.png$/i,'').trim().slice(0,100);
+const fileTitle=name=>String(name??'').replace(/\.png$/i,'').trim().slice(0,100).trim(); /* 자른 끝의 빈칸도 뺌(저장할 때 빠져 이름이 달라짐) */
 
 // api: 씬북 api, config(): 불러온 그림을 적용한 설정 (원본 '설정에 적용'과 같은 값)
 export function importPresetButton(api){
@@ -50,10 +50,10 @@ function askAndSave(api,{fileName,config,file=null}){
         const preset={name:presetName,config:{...config(),look:'',references:[]}}; /* 지금 고른 그림체 · 참조 이미지는 이 그림의 것이 아니므로 넣지 않음 (50차) */
         if(at>=0)list[at]=preset;else list.push(preset);
         api.saveSettings({...latest,presets:list});
-        // 프리셋은 이미 저장됐으니, 대표 그림만 실패하면 그것만 알립니다.
-        let missed='';if(picture)try{await savePresetThumb(presetName,picture,{exists:()=>(api.settings().presets??[]).some(p=>p.name===presetName)});}catch(e){missed=e.message;}
         dialog.close();
-        if(missed)notice(`프리셋 “${presetName}”은 저장했습니다. ${missed}`,true);else notice(`프리셋 저장 · ${presetName}`);
+        notice(`프리셋 저장 · ${presetName}`);
+        // 프리셋은 이미 저장됐으니 창은 바로 닫고, 대표 그림만 뒤에서 올립니다(느린 연결에서 저장 중에 '아니오'가 눌리지 않게). 실패하면 그것만 알립니다.
+        if(picture)savePresetThumb(presetName,picture,{exists:()=>(api.settings().presets??[]).some(p=>p.name===presetName)}).catch(e=>notice(`프리셋 “${presetName}”은 저장했지만 썸네일은 넣지 못했습니다. ${e.message}`,true));
     },true));
     dialog.append(footer);
     return dialog;

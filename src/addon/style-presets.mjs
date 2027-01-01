@@ -137,3 +137,10 @@ export function styleName(config){
     const now={...config,style:plain.style,negative:plain.negative,look:typeof config.look==='string'?config.look:plain.look};
     return presets.find(p=>matchesStyle(p,now))?.name??'';
 }
+// 만든 프리셋 이름이 안 적힌 그림: 그림체가 같은 프리셋 중 Steps · Guidance · 샘플러 · 투명 배경까지 같은 것을 먼저 고릅니다. 없으면 ''.
+export function likelyPreset(config){
+    if(!config||!host.settings)return '';
+    const plain=splitLook(config),now={...config,style:plain.style,negative:plain.negative,look:typeof config.look==='string'?config.look:plain.look};
+    const like=(host.settings().presets??[]).filter(p=>matchesStyle(p,now)),differs=p=>['steps','scale','sampler','scheduler','cfgRescale','transparent'].filter(k=>p.config[k]!==undefined&&config[k]!==undefined&&!sameValue(p.config[k],config[k])).length;
+    return like.sort((a,b)=>differs(a)-differs(b))[0]?.name??'';
+}

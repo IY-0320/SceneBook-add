@@ -53,9 +53,9 @@ export function plusThumbNote(jobs){
 const CSS=`
 .ap2-plus-crop{display:flex;flex-direction:column;align-items:center;gap:8px}
 .ap2-plus-crop[hidden]{display:none}
-.ap2-plus-crop-box{position:relative;width:min(210px,56vw);aspect-ratio:3/4;overflow:hidden;border-radius:14px;background:var(--ap2-2);touch-action:none;cursor:grab}
+.ap2-plus-crop-box{position:relative;width:min(210px,56vw,max(105px,calc((100dvh - 200px)*.75)));aspect-ratio:3/4;overflow:hidden;border-radius:14px;background:var(--ap2-2);touch-action:none;cursor:grab}
 .ap2-plus-crop-box:active{cursor:grabbing}
-.ap2-plus-crop-box img{position:absolute;left:0;top:0;max-width:none!important;max-height:none!important;margin:0;border-radius:0;transform-origin:0 0;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.ap2-plus-crop-box img{position:absolute;left:0;top:0;max-width:none!important;max-height:none!important;margin:0;border-radius:0;background:#fff;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .ap2-plus-crop-zoom{display:flex;align-items:center;gap:10px;width:min(260px,70vw)}
 .ap2-plus-crop-zoom input{flex:1;min-width:0}
 .ap2-plus-picker-list[data-view=photo]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;gap:10px;align-content:start}
@@ -63,9 +63,8 @@ const CSS=`
 .ap2-plus-picker-list[data-view=photo]>.ap2-plus-photo-card{grid-column:auto}
 @media (min-width:651px){.ap2-plus-picker-list[data-view=photo]{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 .ap2-plus-photo-card{position:relative;min-width:0;border-radius:14px;background:var(--ap2-1);overflow:hidden}
-.ap2-plus-photo-card[data-current=true]{outline:2px solid var(--ap2-fg);outline-offset:-2px}
+.ap2-plus-photo-card[data-current=true]::after,.ap2-plus-photo-card:has(.ap2-plus-photo-main:focus-visible)::after{content:'';position:absolute;inset:0;border:2px solid var(--ap2-fg);border-radius:14px;pointer-events:none}
 .ap2-plus-photo-main{all:unset;box-sizing:border-box;display:flex;flex-direction:column;width:100%;cursor:pointer}
-.ap2-plus-photo-main:focus-visible{outline:2px solid var(--ap2-fg);outline-offset:-2px;border-radius:14px}
 .ap2-plus-photo-frame{position:relative;display:block;width:100%;aspect-ratio:3/4;overflow:hidden;background:var(--ap2-2)}
 .ap2-plus-photo-frame>img{display:block;width:100%;height:100%;object-fit:cover;margin:0;border-radius:0}
 .ap2-plus-photo-none{position:absolute;inset:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;box-sizing:border-box;margin:46px 12px 12px;font-size:.8em;line-height:1.5;opacity:.7;overflow-wrap:anywhere}
@@ -95,7 +94,7 @@ export function cropFrame(src){
         img.style.width=`${w/s*100}%`;img.style.height=`${h/t*100}%`;img.style.left=`${-x/s*100}%`;img.style.top=`${-y/t*100}%`;
     };
     const ready=new Promise((resolve,reject)=>{
-        img.addEventListener('load',()=>{w=img.naturalWidth;h=img.naturalHeight;if(!w||!h)return reject(new Error('그림을 읽지 못했습니다.'));const s=side();x=(w-s)/2;y=(h-s*HEIGHT/WIDTH)*.15; /* 긴 그림은 위쪽(얼굴)부터 */paint();resolve();},{once:true});
+        img.addEventListener('load',()=>{w=img.naturalWidth;h=img.naturalHeight;if(!w||!h)return reject(new Error('그림을 읽지 못했습니다.'));const s=side();x=(w-s)/2;const t=s*HEIGHT/WIDTH;y=Math.min((h-t)*.15,t*.05); /* 긴 그림은 위쪽(얼굴)부터 */paint();resolve();},{once:true});
         img.addEventListener('error',()=>reject(new Error('그림을 읽지 못했습니다.')),{once:true});
     });
     ready.catch(()=>{});img.src=src;
@@ -123,7 +122,7 @@ export function presetView(){if(view===null)try{view=localStorage.getItem(VIEW_K
 export function setPresetView(value){view=value;try{localStorage.setItem(VIEW_KEY,value);}catch{}}
 
 // 사진 보기의 카드 하나. 카드를 누르면 적용, 돋보기는 크게 보기만, ★은 즐겨찾기.
-export function photoCard({name,text,thumb=null,current=false,fav=false,onPick,onStar,onChange}){
+export function photoCard({name,text,thumb=null,current=false,currentLabel='적용 중',fav=false,onPick,onStar,onChange}){
     const card=el('div','ap2-plus-photo-card');card.dataset.current=String(current);
     const main=el('button','ap2-plus-photo-main');main.type='button';main.title=name;
     const frame=el('span','ap2-plus-photo-frame'),none=()=>frame.append(el('span','ap2-plus-photo-none',text));
@@ -135,7 +134,7 @@ export function photoCard({name,text,thumb=null,current=false,fav=false,onPick,o
         img.src=thumb.path;
         zoom=iconButton(`${name} 크게 보기`,'fa-magnifying-glass-plus',()=>openThumb({name,text,thumb,onPick,onChange}));zoom.classList.add('ap2-plus-photo-tool','ap2-plus-photo-zoom');
     }else none();
-    const label=el('span','ap2-plus-photo-name');label.append(el('span','',name));if(current)label.append(el('b','','적용 중'));
+    const label=el('span','ap2-plus-photo-name');label.append(el('span','',name));if(current)label.append(el('b','',currentLabel));
     main.append(frame,label);main.addEventListener('click',onPick);
     card.append(main,star);if(zoom)card.append(zoom);return card;
 }

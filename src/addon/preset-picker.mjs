@@ -141,10 +141,10 @@ function addStyle(){if(document.getElementById('ap2-plus-picker-css'))return;con
 const later=render=>{let timer=0;return event=>{event.stopPropagation();clearTimeout(timer);timer=setTimeout(render,120);};};
 
 // 팝업 열기.
-// presets: 프리셋 목록, current: 지금 고른 번호(-1 없음), noneLabel: '사용 안 함' 줄 이름(없으면 그 줄 없음)
+// presets: 프리셋 목록, current: 지금 고른 번호(-1 없음), currentLabel: 그 줄에 붙는 말, noneLabel: '사용 안 함' 줄 이름(없으면 그 줄 없음)
 // onPick(index): 한 개 고르기(-1은 noneLabel). multi가 있으면 여러 개 골라 multi.run(indexes)로 넘깁니다(삭제 등).
 export function openPresetPicker(options={}){
-    const {title='프리셋 고르기',presets=[],current=-1,noneLabel='',onPick=()=>{},multi=null,checked=[]}=options;
+    const {title='프리셋 고르기',presets=[],current=-1,currentLabel='적용 중',noneLabel='',onPick=()=>{},multi=null,checked=[]}=options;
     addStyle();
     const pick=index=>{dialog.close();Promise.resolve().then(()=>onPick(index)).catch(e=>notice(e.message,true));};
     const {dialog,body}=modal(title,`${presets.length}개 · ★ 즐겨찾기가 맨 위에 보입니다`);dialog.classList.add('ap2-plus-picker');
@@ -183,7 +183,7 @@ export function openPresetPicker(options={}){
     const row=({preset,index},fav)=>{
         const line=el('div','ap2-plus-picker-row');line.dataset.current=String(index===current);
         const main=el('button','ap2-plus-picker-main');main.type='button';
-        main.append(el('span','ap2-plus-picker-name',`${preset.name}${index===current&&!multi?' · 적용 중':''}`),el('span','ap2-plus-picker-preview',presetPreview(preset.config)));
+        main.append(el('span','ap2-plus-picker-name',`${preset.name}${index===current&&!multi?` · ${currentLabel}`:''}`),el('span','ap2-plus-picker-preview',presetPreview(preset.config)));
         main.title=preset.config?.style??'';
         let tick=null;
         if(multi){
@@ -200,12 +200,12 @@ export function openPresetPicker(options={}){
         line.append(main,move,star);return line;
     };
     let thumbs=new Map(),last=null; /* last: 바로 전 검색어. 같으면(★ · 폴더만 바꿈) 보던 자리를 지킵니다 */
-    const card=({preset,index},fav)=>photoCard({name:preset.name,text:presetPreview(preset.config),thumb:thumbs.get(preset.name)??null,current:index===current,fav,
+    const card=({preset,index},fav)=>photoCard({name:preset.name,text:presetPreview(preset.config),thumb:thumbs.get(preset.name)??null,current:index===current,currentLabel,fav,
         onPick:()=>pick(index),onStar:()=>{setPresetFavorite(preset.name,!fav);render();},onChange:render});
     function render(){
         const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites(),top=query===last?list.scrollTop:0;last=query;map=presetFolders();list.replaceChildren();
         list.dataset.view=photo?'photo':'list';if(photo)thumbs=presetThumbs();
-        now.textContent=photo&&presets[current]?`적용 중 · ${presets[current].name}`:'';now.hidden=!now.textContent;
+        now.textContent=photo&&presets[current]?`${currentLabel} · ${presets[current].name}`:'';now.hidden=!now.textContent;
         const draw=photo?card:row;
         if(noneLabel&&!multi&&!query){
             const none=el('div','ap2-plus-picker-row');none.dataset.current=String(current<0);
@@ -235,13 +235,13 @@ export function openPresetPicker(options={}){
 }
 
 // 칸: '지금 프리셋 이름 [≡]'. 이름이나 아이콘을 누르면 위 팝업.
-export function presetChooser({label='프리셋',presets=[],current=-1,noneText='고른 프리셋 없음',noneLabel='',onPick,title}){
+export function presetChooser({label='프리셋',presets=[],current=-1,currentLabel,noneText='고른 프리셋 없음',noneLabel='',onPick,title}){
     addStyle();
     const wrap=el('div','ap2-field ap2-plus-chooser-field');wrap.append(el('span','ap2-field-label',label));
     const line=el('div','ap2-plus-chooser'),name=el('span','ap2-plus-chooser-name');
     let at=current;
     const show=()=>{name.textContent=presets[at]?.name??noneText;name.title=presets[at]?presetPreview(presets[at].config):'';};
-    const pick=()=>openPresetPicker({title:title??label,presets,current:at,noneLabel,onPick:async index=>{const before=at;at=index;show();try{await onPick(index);}catch(e){at=before;show();throw e;}}});
+    const pick=()=>openPresetPicker({title:title??label,presets,current:at,currentLabel,noneLabel,onPick:async index=>{const before=at;at=index;show();try{await onPick(index);}catch(e){at=before;show();throw e;}}});
     // 버튼은 아이콘만, 이름 옆에 둡니다. 이름을 눌러도 같은 팝업이 열립니다.
     const open=iconButton(presets.length?'프리셋 고르기':'프리셋 없음','fa-list',pick);
     open.disabled=!presets.length;
