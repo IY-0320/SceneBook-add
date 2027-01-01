@@ -1,4 +1,5 @@
 import { activePreset, inPresetStyle } from './presets.mjs';
+import { plusLinkCard } from './addon/scene-link-ui.mjs'; // [add] 씬북+ 이어 그리기
 import { plusCountPicker } from './addon/scene-count-ui.mjs'; // [add] 씬북+ 그릴 장수
 import { PAGE_FORMATS, PANEL_COUNTS, SCENE_COUNTS, CUT_LAYOUTS } from './comic.mjs';
 import { BUBBLE_FONTS } from './lettering.mjs';
@@ -141,6 +142,7 @@ function homePage(page,{api,open,close,listen}){
     const limitState=el('p','ap2-muted');limitState.setAttribute('role','status');
     limits.addEventListener('change',()=>{try{api.saveSettings({...api.settings(),...readFields(fields)});setText(limitState,'');}catch(e){setText(limitState,`저장 안 됨 · ${e.message}`);}});
     auto.append(flow.help,flow.mode.wrap,flow.photoRow,flow.photoHelp,flow.sourceRow,flow.helper,flow.advice,limits,limitState,flow.status);
+    const plusLink=plusLinkCard(listen);auto.append(plusLink.box); // [add] 씬북+ 같은 장면 자동 이어 그리기
     quickStyleSection(page,{api,open}); /* [add] 씬북+ 프리셋 빠른 선택 */
     const actions=section(page,'바로 하기'),quick=el('div','ap2-quick');
     quick.append(

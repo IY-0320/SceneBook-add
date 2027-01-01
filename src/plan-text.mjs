@@ -1,7 +1,7 @@
 // Line-based illustration plan: one "key: value" field per line, each scene
 // opened by a line reading "scene". It costs fewer reply tokens than JSON and
 // has no brackets or escapes for a model to get wrong.
-const SCENE_KEYS={camera:'camera',view:'camera',shot:'shot',prompt:'prompt',negative:'negative',uc:'negative',quote:'evidence',evidence:'evidence',title:'ignored',layout:'layout',grid:'grid',size:'size',ratio:'size',after:'after',paragraph:'after'};
+const SCENE_KEYS={camera:'camera',view:'camera',shot:'shot',prompt:'prompt',negative:'negative',uc:'negative',quote:'evidence',evidence:'evidence',title:'ignored',layout:'layout',grid:'grid',size:'size',ratio:'size',after:'after',paragraph:'after',link:'link'/* [add] 씬북+ 이어 그리기 */};
 const CHARACTER_KEYS={action:'action',outfit:'outfit',appearance:'appearance',profile:'profileId',profileid:'profileId'};
 // Models dress the keys up despite the layout: "- **prompt:** ...", "1. camera: ...",
 // "char 2: ...". The key is read through bullets, numbering and bold marks.
@@ -53,7 +53,7 @@ export function parsePlanText(input){
             // A shot size given on its own line joins the camera.
             if(name==='shot'){if(!scene)open();scene.camera=[scene.camera,clean(match[2])].filter(Boolean).join(', ');character=null;last=null;continue;}
             // A repeated shared field means the model forgot the "scene" line.
-            if(!scene||(['camera','prompt'].includes(name)&&(scene[name]!==undefined&&(scene.characters.length||scene.panels?.length)))){if(scene)repairs.push('장면 구분 복구');open();}
+            if(!scene||(['camera','prompt','link'/* [add] */].includes(name)&&(scene[name]!==undefined&&(scene.characters.length||scene.panels?.length)))){if(scene)repairs.push('장면 구분 복구');open();}
             character=null;last=[scene,name];scene[name]=clean(match[2]);continue;
         }
         // An unlabelled line continues the previous value.

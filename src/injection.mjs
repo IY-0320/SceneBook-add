@@ -11,6 +11,7 @@ import { writingRule, VISIBLE_DETAIL, CAMERA_RULE, CAMERA_RULE_SHORT, playerRule
 import { readingOrder } from './prompt-order.mjs';
 import { plusFixCount, plusFixPanels } from './addon/count-tags.mjs'; // [add] 씬북+ 인원수 태그
 import { narrativeBlocks, illustrationBlocks, scenePosition, compileCharacter } from './context.mjs';
+import { linkRule, linkReader } from './addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
 import { tightCount, exactCount, exactRule, asStored, plusFitScenes } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 한 줄 상태창
 
@@ -107,9 +108,10 @@ export function renderInjection(config) {
         direction: JSON.stringify(config.direction), data: JSON.stringify({ world: config.world, library: libraryBrief(config.library, usesJsonPlan(config.injectionPrompt)) }),
     };
     const prompt=tightCount/* [add] 씬북+ 정확한 장수 */(validateInjectionTemplate(config.injectionPrompt ?? '') || (config.leanPrompt?LEAN_INJECTION_PROMPT:DEFAULT_INJECTION_PROMPT),config).replace(/\{\{(\w+)\}\}/g, (_, key) => values[key]);
+    const link=linkRule(config,usesJsonPlan(config.injectionPrompt)?'json':'text'); // [add] 씬북+ 이어 그리기
     // The short mode sends the template alone, without the long appended checklists.
-    if(config.leanPrompt)return `<image_generation>\n${prompt}\n${[VISIBLE_DETAIL,pageRules(config,usesJsonPlan(config.injectionPrompt)?'json':'text'),placementRule(config,'lean'),config.placement==='auto'||exactCount(config)/* [add] */?sceneCount(config):''].filter(Boolean).map(x=>`${x} `).join('')}End the final answer with the completed <!--scenebook ... --> comment.\n</image_generation>`;
-    return `<image_generation>\n${tightCount(contract(usesJsonPlan(config.injectionPrompt)),config)/* [add] */}\n\n${prompt}\n\n${customRules('injection')?[customRules('injection'),exactRule(config)].filter(Boolean).join('\n\n'):illustrationOutputRules(config)/* [add] */}\n</image_generation>`;
+    if(config.leanPrompt)return `<image_generation>\n${prompt}\n${[VISIBLE_DETAIL,pageRules(config,usesJsonPlan(config.injectionPrompt)?'json':'text'),placementRule(config,'lean'),config.placement==='auto'||exactCount(config)/* [add] */?sceneCount(config):'',link/* [add] */].filter(Boolean).map(x=>`${x} `).join('')}End the final answer with the completed <!--scenebook ... --> comment.\n</image_generation>`;
+    return `<image_generation>\n${tightCount(contract(usesJsonPlan(config.injectionPrompt)),config)/* [add] */}\n\n${prompt}\n\n${customRules('injection')?[customRules('injection'),exactRule(config),link].filter(Boolean).join('\n\n'):[illustrationOutputRules(config),link].filter(Boolean).join('\n\n')/* [add] */}\n</image_generation>`;
 }
 
 // A plan body in either format. A line plan may open with "[scene 1]", which looks
@@ -196,22 +198,24 @@ export function readStoredInjection(saved,source) {
 export function injectedScenes(value, source, config, {onInvalid,plusNotice} = {}) {
     if(!onInvalid)config=asStored(config); // [add] 씬북+ 저장된 지시는 지금 장수와 상관없이 그 안의 장면 그대로
     if (!Array.isArray(value?.scenes) || value.scenes.length>64 || (!onInvalid && value.scenes.length > config.maxScenes)) throw new Error('주입 장면의 수가 설정과 맞지 않습니다.');
-    const blocks = illustrationBlocks(source),scenes=[],errors=[];
+    const blocks = illustrationBlocks(source),scenes=[],errors=[],plusLink=linkReader(config)/* [add] 씬북+ 이어 그리기 */;
     const compile=raw=>{
         if(!raw||typeof raw!=='object'||Array.isArray(raw))throw new Error('장면 객체가 필요합니다.');
         if(!Array.isArray(raw.characters??[]))throw new Error('인물 목록을 읽을 수 없습니다.');
         if((raw.characters?.length??0)>MODELS[config.model].characters)throw new Error(`이 모델의 인물 한도는 ${MODELS[config.model].characters}명입니다.`);
+        const link=plusLink.open(raw); // [add] 씬북+ 이어 그리기
         const positioned=scenePosition(raw,{blocks},config.placement);
         // A page keeps its panels beside the scene; its shared prompt may be left to the layout.
-        const page=pageFormat(config)!=='single'?readPage(raw,c=>compileCharacter(c,config.library,config.playerMode)):null;
+        const page=pageFormat(config)!=='single'?readPage(raw,c=>compileCharacter(link.wear(c)/* [add] */,config.library,config.playerMode)):null;
         if(page&&!String(positioned.prompt??'').trim())positioned.prompt=page.layout||page.panels[0].text;
-        const scene=normalizeScene({ ...positioned, title: '', finalPrompt: false, characters: (page?(raw.characters ?? []):readingOrder(raw.characters ?? [])).map(c => compileCharacter(c, config.library, config.playerMode)).filter(Boolean) }, config.model, Math.max(1,blocks.length)),size=orientation(raw.size);
+        const scene=normalizeScene({ ...positioned, title: '', finalPrompt: false, characters: (page?(raw.characters ?? []):readingOrder(raw.characters ?? [])).map(c => compileCharacter(link.wear(c)/* [add] */, config.library, config.playerMode)).filter(Boolean) }, config.model, Math.max(1,blocks.length)),size=orientation(raw.size);
         if(size)scene.size=size;
         // A viewpoint no camera can take (lying seen from below, two lying seen from the side) becomes from above.
         scene.camera=fixViewpoint(scene).camera;
         scene.prompt=plusFixCount(unfeminizeScene(scene.prompt,scene.characters,config),scene.characters);/* [add] 씬북+ 인원수 태그를 인물 성별에 맞춤 */
         if(page)Object.assign(scene,{page:plusFixPanels(page,scene)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(config),bubbles:!!config.speechBubbles});
         if(cutMode(config))scene.cut=true;
+        link.close(scene); // [add] 씬북+ 이어 그리기
         return scene;
     };
     for(const [index,raw]of value.scenes.entries()){

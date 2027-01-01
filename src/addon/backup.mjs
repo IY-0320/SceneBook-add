@@ -26,6 +26,7 @@ const CLEAN={
     autopic2_selection_draw:onOff,
     autopic2_save_metadata:onOff,
     autopic2_people_import:cleanModes,
+    autopic2_scene_link:onOff,
 };
 // 바꾸기 전에 물어볼 것(사용자가 직접 만든 자료)
 const ASK={autopic2_preset_folders:'프리셋 폴더',autopic2_preset_favorites:'★ 즐겨찾기',autopic2_preset_folder_favorites:'폴더 ★',autopic2_prompt_presets:'저장한 지시문',autopic2_output_rules:'출력 규칙'};
