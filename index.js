@@ -29,6 +29,8 @@ import { el, button, field, chevron, notice, composer, inspect, modal, compareVe
 import { openViewer } from './src/addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
 import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
+import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
+import { plusThumbNote } from './src/addon/preset-thumbs.mjs'; // [add] 씬북+ 삭제 안내
 import { migrateAddonSettings } from './src/addon/migrate.mjs';
 import { connect as connectAddon } from './src/addon/host.mjs';
 import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤러리 그림 형식 기록
@@ -523,7 +525,7 @@ async function deleteIllustration(target,slot,job) {
     const ensureCurrent=()=>{if(!current(target)||!viewState(target,false)?.slots.includes(slot)||slot.deleted)throw new Error('대상 삽화가 바뀌었습니다. 다시 열어 주세요.');};
     ensureCurrent();
     const count=slot.versions.length,many=count>1&&slot.versions.includes(job),files={label:'갤러리의 이미지 파일도 삭제',on:false};
-    const how=await chooseAction('삽화 삭제',many?`이 자리에 그림이 ${count}장 있습니다. 보고 있는 ${slot.versions.indexOf(job)+1}번째 그림만 지울지, 전부 지울지 고르세요. 파일까지 지우면 되돌릴 수 없습니다.`:'이 삽화를 채팅에서 지웁니다. 파일까지 지우면 되돌릴 수 없습니다.',many?[['one','이 그림만 삭제',true],['all','스와이프 전체 삭제']]:[['all','삭제',true]],files);
+    const how=await chooseAction('삽화 삭제',many?`이 자리에 그림이 ${count}장 있습니다. 보고 있는 ${slot.versions.indexOf(job)+1}번째 그림만 지울지, 전부 지울지 고르세요. 파일까지 지우면 되돌릴 수 없습니다.${plusThumbNote(slot.versions)/* [add] */}`:`이 삽화를 채팅에서 지웁니다. 파일까지 지우면 되돌릴 수 없습니다.${plusThumbNote(slot.versions)/* [add] */}`,many?[['one','이 그림만 삭제',true],['all','스와이프 전체 삭제']]:[['all','삭제',true]],files);
     if(!how)return false;
     ensureCurrent();
     plusAfterChoice?.();/* [add] 씬북+ 그림 보기 창 먼저 닫기 */
@@ -725,6 +727,7 @@ function openIllustration(index,slot) {
             {label:'손보기',icon:'fa-paintbrush',close:true,run:()=>{const at=ensureCurrent();return openRetouch(at,slot,job);}}],
         more:[
             favoriteAction(job),
+            plusCoverItem(job), /* [add] 씬북+ 프리셋 대표 그림으로 */
             ...(settings().captions&&!slot.photo&&!slot.cut?[{label:'자막 고치기',icon:'fa-closed-captioning',close:true,run:()=>{ensureCurrent();return editCaption(target,slot);}}]:[]),
             ...(!slot.photo&&(job.pageScene||job.letters)?[{label:'말풍선 · 효과음',icon:'fa-comment-dots',run:async()=>{const at=ensureCurrent();if(await editBubbles(target,slot,job)){view.dialog.close();openIllustration(at,slot);}}}]:[]),
             {label:'AI 검수',icon:'fa-magnifying-glass',run:()=>reviewImage(job)},

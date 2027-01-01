@@ -2,6 +2,8 @@ import { sceneLabel, sceneHint } from './scene-label.mjs';
 import { el, button, iconButton, actionMenu, modal, inspect, confirmAction, notice, setText, setFlag, choiceChips } from './ui.mjs';
 import { openViewer } from './addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
 import { formatFilter, rememberFormats } from './addon/gallery-format.mjs'; // [add] 씬북+ 그림 형식 칸
+import { plusCoverItem } from './addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
+import { plusThumbNote } from './addon/preset-thumbs.mjs'; // [add] 씬북+ 완전 삭제 안내
 import { tidyGallery } from './addon/tidy.mjs'; // [add] 씬북+ 갤러리 위쪽 정리
 import { plusGotoPicture, plusMarkImported, plusGotoLabel } from './addon/goto-picture.mjs'; // [add] 씬북+ 원래 자리로 이동
 
@@ -61,7 +63,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced,previous:oldPa
     async function remove(items){
         if(!items.some(ready))return plusErase(items); // [add] 씬북+ 미완료 기록에는 지울 파일이 없음
         const inChat=items.filter(job=>chatIds.has(job.id)).length;
-        if(!await confirmAction('완전히 삭제',`${items.length}장의 이미지 파일을 지웁니다.${inChat?` 지금 채팅에 들어간 ${inChat}장도 채팅에서 빠집니다.`:''} 되돌릴 수 없습니다.`,'완전히 삭제'))return false;
+        if(!await confirmAction('완전히 삭제',`${items.length}장의 이미지 파일을 지웁니다.${inChat?` 지금 채팅에 들어간 ${inChat}장도 채팅에서 빠집니다.`:''} 되돌릴 수 없습니다.${plusThumbNote(items)/* [add] */}`,'완전히 삭제'))return false;
         const done=await api.deleteImages(items);
         jobs=jobs.filter(job=>!done.includes(job.id));chosen.clear();render();
         notice(done.length===items.length?`${done.length}장을 삭제했습니다.`:`${done.length}장을 삭제했습니다. ${items.length-done.length}장은 지우지 못했습니다.`,done.length!==items.length);
@@ -143,6 +145,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced,previous:oldPa
         ],more:[
             ...(item.plusOld?[]:[{label:plusGotoLabel(item),icon:'fa-location-crosshairs',close:true,run:()=>{ensureScope();return plusGotoPicture(item);}}]), // [add] 씬북+ 원래 자리로 이동
             favorites().has(item.id)?{label:'즐겨찾기에서 빼기',icon:'fa-heart-crack',close:true,run:()=>favorite(item,false)}:{label:'즐겨찾기',icon:'fa-heart',close:true,run:()=>favorite(item,true)},
+            plusCoverItem(item), // [add] 씬북+ 프리셋 대표 그림으로
             ...(item.plusOld?[]:[{label:'AI 검수',icon:'fa-magnifying-glass',run:()=>api.review(item)},
             {label:'생성 기록',icon:'fa-file-lines',run:()=>inspect(item)}]),
             hidden().has(item.id)?{label:'갤러리에 다시 보이기',icon:'fa-eye',close:true,run:()=>hide([item.id],false)}:{label:'갤러리에서 빼기',icon:'fa-eye-slash',close:true,run:()=>hide([item.id],true)},

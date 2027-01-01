@@ -7,6 +7,7 @@
 import { el, button, field, modal, notice, chooseAction } from '../ui.mjs';
 import { MODELS } from '../../plugin/core.mjs';
 import { openPresetPicker, dropPresetFavorites } from './preset-picker.mjs';
+import { cropFrame, savePresetThumb } from './preset-thumbs.mjs';
 
 const CSS='.ap2-plus-import-row{justify-content:center;flex-wrap:wrap;gap:8px}';
 function addStyle(){if(document.getElementById('ap2-plus-import-preset-css'))return;const style=document.createElement('style');style.id='ap2-plus-import-preset-css';style.textContent=CSS;document.head.append(style);}
@@ -19,33 +20,40 @@ export function importPresetButton(api){
     save.classList.add('ap2-plus-import-preset');save.hidden=true;
     return{
         button:save,
-        // 그림을 다 읽었을 때 {fileName, config}, 읽기 시작·실패 때 null
+        // 그림을 다 읽었을 때 {fileName, config, file}, 읽기 시작·실패 때 null
         ready(value){source=value;save.hidden=!value;},
     };
 }
 
-function askAndSave(api,{fileName,config}){
+function askAndSave(api,{fileName,config,file=null}){
     const {dialog,body}=modal('프리셋 빠른 저장');dialog.classList.add('ap2-compact');
     const title=fileTitle(fileName);
     body.append(el('p','','불러온 그림의 메인·UC 프롬프트와 생성 설정을 프리셋으로 저장할까요? 지금 고른 그림체와 참조 이미지는 넣지 않습니다.'));
     const useFile=field('PNG 파일 이름 그대로 사용',!!title,{type:'checkbox',help:title?`프리셋 이름: ${title}`:'파일 이름이 없는 그림입니다.'});
     const name=field('프리셋 이름',title);name.input.maxLength=100;
     const warn=el('p','ap2-muted');warn.setAttribute('role','status');
+    // 대표 그림(썸네일): 새 프리셋이면 켜 두고, 있는 프리셋을 덮어쓸 때는 꺼 둡니다(바꿀지 직접 고름).
+    const url=file?URL.createObjectURL(file):'',crop=url?cropFrame(url):null;let touched=false;
+    const cover=field('이 그림을 썸네일로 사용',!!crop,{type:'checkbox',help:'프리셋 고르기 창의 사진 보기에만 보입니다. 아래에서 맞춘 자리만 작게 저장합니다.'});
+    for(const type of ['input','change'])cover.input.addEventListener(type,()=>{touched=true;}); /* input이 먼저 오므로 둘 다: 아래 sync가 되돌리지 않게 */dialog.addEventListener('close',()=>{if(url)URL.revokeObjectURL(url);});
     const chosen=()=>useFile.read()?title:name.read().trim();
-    const sync=()=>{name.wrap.hidden=useFile.read();const exists=(api.settings().presets??[]).some(p=>p.name===chosen());warn.textContent=exists?'같은 이름의 프리셋이 있어 덮어씁니다.':'';};
+    const sync=()=>{name.wrap.hidden=useFile.read();const exists=(api.settings().presets??[]).some(p=>p.name===chosen());if(!touched)cover.input.checked=!!crop&&!exists;if(crop)crop.wrap.hidden=!cover.read();warn.textContent=exists?'같은 이름의 프리셋이 있어 덮어씁니다.':'';};
     useFile.input.disabled=!title;
-    for(const f of [useFile,name])f.input.addEventListener('input',sync),f.input.addEventListener('change',sync);
-    body.append(useFile.wrap,name.wrap,warn);sync();
+    for(const f of [useFile,name,cover])f.input.addEventListener('input',sync),f.input.addEventListener('change',sync);
+    body.append(useFile.wrap,name.wrap,warn);if(crop)body.append(cover.wrap,crop.wrap);sync();
     const footer=el('footer','ap2-footer');
-    footer.append(button('아니오',()=>dialog.close()),button('예',()=>{
+    footer.append(button('아니오',()=>dialog.close()),button('예',async()=>{
         const presetName=chosen();
         if(!presetName)throw new Error('프리셋 이름을 입력하세요.');
+        const picture=crop&&cover.read()?await crop.read():null;
         const latest=api.settings(),list=[...(latest.presets??[])],at=list.findIndex(p=>p.name===presetName);
         const preset={name:presetName,config:{...config(),look:'',references:[]}}; /* 지금 고른 그림체 · 참조 이미지는 이 그림의 것이 아니므로 넣지 않음 (50차) */
         if(at>=0)list[at]=preset;else list.push(preset);
         api.saveSettings({...latest,presets:list});
+        // 프리셋은 이미 저장됐으니, 대표 그림만 실패하면 그것만 알립니다.
+        let missed='';if(picture)try{await savePresetThumb(presetName,picture,{exists:()=>(api.settings().presets??[]).some(p=>p.name===presetName)});}catch(e){missed=e.message;}
         dialog.close();
-        notice(`프리셋 저장 · ${presetName}`);
+        if(missed)notice(`프리셋 “${presetName}”은 저장했습니다. ${missed}`,true);else notice(`프리셋 저장 · ${presetName}`);
     },true));
     dialog.append(footer);
     return dialog;

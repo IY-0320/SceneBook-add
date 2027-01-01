@@ -2,9 +2,10 @@
 // 프리셋이 많아져도 찾기 쉽도록, 칸에는 '지금 프리셋 + 고르기' 버튼만 두고 누르면 팝업을 엽니다.
 // 팝업: 이름·프롬프트 검색, ★ 즐겨찾기 묶음이 맨 위, 각 줄에서 ★ 켜고 끄기.
 // 같은 팝업을 시작 탭 빠른 선택, 맨 위 프리셋 칸, 그림 고치기(연필), 이미지 읽기의 프리셋 삭제에 씁니다.
-import { el, button, iconButton, modal, confirmAction, notice, actionMenu } from '../ui.mjs';
+import { el, button, iconButton, modal, confirmAction, notice, actionMenu, segmented } from '../ui.mjs';
 import { LOOKS } from '../framing.mjs';
 import { askFolder, askText, folderHeader, cleanFolder } from './folder-ui.mjs';
+import { THUMB_KEY, presetThumbs, renamePresetThumb, dropPresetThumbs, photoCard, presetView, setPresetView, addThumbStyle } from './preset-thumbs.mjs'; // 대표 그림(사진 보기)
 
 // 즐겨찾기는 프리셋 이름 목록으로 따로 둡니다(원본 설정 정리가 모르는 값을 지우므로).
 const FAV_KEY='autopic2_preset_favorites';
@@ -15,16 +16,18 @@ function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return
 export function setPresetFavorite(name,on){const set=presetFavorites();if(on)set.add(name);else set.delete(name);writeFavorites(set);}
 // run(프리셋 저장)이 실패하면 ★ · 폴더 · 적용 중 기록을 되돌립니다. (전에는 이름이 거절돼도 기록만 새 이름으로 옮겨졌음 · 50차)
 export function keepPresetRecords(run){
-    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style'],before=keys.map(key=>structuredClone(store?.[key]));
+    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style',THUMB_KEY],before=keys.map(key=>structuredClone(store?.[key]));
     try{return run();}
     catch(e){if(store){keys.forEach((key,i)=>{if(before[i]===undefined)delete store[key];else store[key]=before[i];});stContext().saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}throw e;}
 }
-// 이름을 바꾸거나 지우면 ★ · 폴더 기록도 같이 고칩니다.
+// 이름을 바꾸거나 지우면 ★ · 폴더 · 대표 그림 기록도 같이 고칩니다.
 export function renamePresetFavorite(from,to){
     const set=presetFavorites();if(set.has(from)){set.delete(from);set.add(to);writeFavorites(set);}
     const map=presetFolders();if(map[from]){map[to]=map[from];delete map[from];writeFolders(map);}
+    renamePresetThumb(from,to);
 }
 export function dropPresetFavorites(names){
+    dropPresetThumbs(names);
     const set=presetFavorites();let changed=false;for(const name of names)changed=set.delete(name)||changed;if(changed)writeFavorites(set);
     const map=presetFolders();let moved=false;for(const name of names)if(map[name]){delete map[name];moved=true;}if(moved)writeFolders(map);
 }
@@ -124,7 +127,7 @@ const CSS=`
 .ap2-plus-picker-tick{flex:none;background:none!important}.ap2-plus-picker-tick i{font-size:1.15em}.ap2-plus-picker-tick[aria-pressed=false] i{opacity:.55}
 .ap2-plus-picker-folder{flex:none;background:none!important}.ap2-plus-picker-folder i{opacity:.35}.ap2-plus-picker-folder[data-on=true] i{opacity:.8}
 .ap2-plus-picker-row.ap2-plus-in-folder{margin-left:14px}
-.ap2-plus-picker-bulk{display:flex;justify-content:flex-end;gap:6px}
+.ap2-plus-picker-bulk{display:flex;justify-content:flex-end;align-items:center;gap:6px}.ap2-plus-picker-views{margin-right:auto;flex-wrap:nowrap}
 .ap2-plus-picker-list>.ap2-plus-folder-head{background:var(--ap2-1)}
 .ap2-plus-chooser{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0}
 .ap2-plus-chooser-name{flex:1 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
@@ -153,6 +156,15 @@ export function openPresetPicker(options={}){
     // 하나씩 고르는 창: '여러 개 폴더로' → 여러 개 고르는 창으로 바꿔 엽니다.
     if(!multi&&presets.length>1){const bar=el('div','ap2-plus-picker-bulk');bar.append(button('여러 개 폴더로',()=>{dialog.close();movePresetsToFolder(presets,null,()=>openPresetPicker(options)) /* 취소하면 하나씩 고르는 창으로 돌아감 */;},false,'fa-folder-tree'));body.append(bar);}
     if(multi){const bar=el('div','ap2-plus-picker-bulk');allButton=button('전체 선택',()=>{const every=visible.length&&visible.every(i=>chosen.has(i));for(const i of visible){if(every)chosen.delete(i);else chosen.add(i);}render();},false,'fa-check-double');bar.append(allButton);body.append(bar);}
+    // 하나씩 고르는 창에는 목록 · 사진 보기. 여러 개 고르기(삭제 · 폴더)는 목록으로만 합니다.
+    let photo=!multi&&presetView()==='photo';
+    const now=el('p','ap2-plus-picker-group');
+    if(!multi&&presets.length){
+        addThumbStyle();
+        const views=segmented('프리셋 보기',[['list','목록'],['photo','사진']],photo?'photo':'list',value=>{photo=value==='photo';setPresetView(value);last=null;render();});views.wrap.classList.add('ap2-plus-picker-views');
+        let bar=body.querySelector('.ap2-plus-picker-bulk');if(!bar){bar=el('div','ap2-plus-picker-bulk');body.append(bar);}
+        bar.prepend(views.wrap);body.append(now);
+    }
     body.append(list);
     let footerButton=null;
     if(multi){
@@ -187,8 +199,14 @@ export function openPresetPicker(options={}){
         move.classList.add('ap2-plus-picker-folder');if(folder)move.dataset.on='true';
         line.append(main,move,star);return line;
     };
+    let thumbs=new Map(),last=null; /* last: 바로 전 검색어. 같으면(★ · 폴더만 바꿈) 보던 자리를 지킵니다 */
+    const card=({preset,index},fav)=>photoCard({name:preset.name,text:presetPreview(preset.config),thumb:thumbs.get(preset.name)??null,current:index===current,fav,
+        onPick:()=>pick(index),onStar:()=>{setPresetFavorite(preset.name,!fav);render();},onChange:render});
     function render(){
-        const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites();map=presetFolders();list.replaceChildren();
+        const query=search.value.trim().toLocaleLowerCase(),fav=presetFavorites(),top=query===last?list.scrollTop:0;last=query;map=presetFolders();list.replaceChildren();
+        list.dataset.view=photo?'photo':'list';if(photo)thumbs=presetThumbs();
+        now.textContent=photo&&presets[current]?`적용 중 · ${presets[current].name}`:'';now.hidden=!now.textContent;
+        const draw=photo?card:row;
         if(noneLabel&&!multi&&!query){
             const none=el('div','ap2-plus-picker-row');none.dataset.current=String(current<0);
             const main=el('button','ap2-plus-picker-main');main.type='button';main.append(el('span','ap2-plus-picker-name',noneLabel));
@@ -202,14 +220,14 @@ export function openPresetPicker(options={}){
                 const tick=multi?{checked:on===ids.length,indeterminate:on>0&&on<ids.length,change:value=>{for(const i of ids){if(value)chosen.add(i);else chosen.delete(i);}render();}}:null;
                 list.append(presetFolderHead(section,{query,redraw:render,tick}));
                 if(!isOpen(section.folder,query))continue;
-                for(const x of section.items){const r=row(x,fav.has(x.preset.name));r.classList.add('ap2-plus-in-folder');list.append(r);}
+                for(const x of section.items){const r=draw(x,fav.has(x.preset.name));r.classList.add('ap2-plus-in-folder');list.append(r);}
             }else{
                 if(section.label)list.append(el('p','ap2-plus-picker-group',section.label));
-                for(const x of section.items)list.append(row(x,fav.has(x.preset.name)));
+                for(const x of section.items)list.append(draw(x,fav.has(x.preset.name)));
             }
         }
         if(!shown.length)list.append(el('p','ap2-muted',presets.length?'검색 결과가 없습니다.':'저장한 프리셋이 없습니다.'));
-        sync();
+        sync();if(top)list.scrollTop=top;
     }
     search.addEventListener('input',later(render));
     render();search.focus();
