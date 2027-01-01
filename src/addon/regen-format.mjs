@@ -11,6 +11,7 @@ import { PAGE_FORMATS, pagesAllowed, withCuts, cutMode, pageFormat } from '../co
 import { sizeFor } from '../framing.mjs';
 import { el, field } from '../ui.mjs';
 import { openFlat } from './nai-bubbles.mjs';
+import { plusBeforePick } from './format-memory.mjs';
 
 export const formatLabel=id=>PAGE_FORMATS.find(([x])=>x===id)?.[1]??id;
 // 그림이 그려진 형식: 'single' | 'cuts' | 'manga' | 'comic' | 'webtoon'
@@ -187,14 +188,15 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
 }
 
 // 재생성이 따를 형식: 연필에서 이 그림 자리의 형식을 골랐으면 그것, 아니면 그림 설정의 형식
-export const pickedFormat=(slot,config)=>slot?.plusFormat&&PAGE_FORMATS.some(([id])=>id===slot.plusFormat)?slot.plusFormat:wantedFormat(config);
+// 설정이 다른 그림의 연필 때문에 바뀐 것이면, 그 전에 그린 그림은 원래 형식 그대로(format-memory.mjs)
+export const pickedFormat=(slot,config,job=null)=>{if(slot?.plusFormat&&PAGE_FORMATS.some(([id])=>id===slot.plusFormat))return slot.plusFormat;const want=wantedFormat(config);return plusBeforePick(job,want)?jobFormat(job):want;};
 
-// 그림 고치기(연필) 창의 '그림 형식' 칸. 처음 값은 이 그림의 형식, 이 그림에만 적용됩니다.
+// 그림 고치기(연필) 창의 '그림 형식' 칸. 처음 값은 이 그림의 형식. 바꿔서 다시 그리면 다음 답변의 형식도 됩니다.
 // initial: 처음 고른 값(예전 지시를 불러와 다시 연 경우), onPick(형식): 칸을 바꿀 때
 export function formatField({job,config,initial='',onPick=null}){
     const box=el('section','ap2-edit-block'),head=el('header','');
     const v5=pagesAllowed(config);
-    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'이 그림만 다른 형식으로 다시 그립니다. 고른 형식은 이 그림의 재생성에도 그대로 쓰입니다. 이 자리에 그 형식으로 그린 예전 그림이 있으면 그 지시를 불러오고, 없으면 AI가 장면을 새 형식으로 다시 씁니다(AI 요청 1번). 흑백 만화와 컬러 만화끼리는 칸을 그대로 씁니다.':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
+    head.append(el('h3','','그림 형식'),el('p','ap2-muted',v5?'형식을 바꿔 다시 그리면, 다음 답변의 그림도 그 형식으로 그립니다(그림 설정의 형식이 바뀜). 다른 예전 그림은 그대로입니다. 이 자리에 그 형식으로 그린 예전 그림이 있으면 그 지시를 불러오고, 없으면 AI가 장면을 새 형식으로 다시 씁니다(AI 요청 1번). 흑백 만화와 컬러 만화끼리는 칸을 그대로 씁니다.':'이 그림만 다른 형식으로 다시 그립니다. 만화·웹툰 형식은 V5 모델에서만 되니, 위 그림체 프리셋에서 V5 모델 프리셋을 고르거나 그림 설정에서 모델을 바꿔 주세요.'));
     const start=jobFormat(job);
     const pick=field('형식',initial||start,{choices:PAGE_FORMATS.map(([id,label])=>[id,label])});
     for(const type of ['input','change'])pick.input.addEventListener(type,event=>event.stopPropagation());

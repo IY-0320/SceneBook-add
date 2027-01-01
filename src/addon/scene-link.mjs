@@ -19,11 +19,11 @@ export const linkOn=()=>stContext()?.extensionSettings?.[LINK_KEY]!==false;
 
 const clean=value=>typeof value==='string'?value.trim():'',same=(a,b)=>clean(a).toLowerCase().replace(/\s+/g,' ')===clean(b).toLowerCase().replace(/\s+/g,' ');
 const entryOf=(library,ch,known=[])=>personOf(library??[],known,ch)?.entry??null;
-const nameOf=(library,ch,known=[])=>personOf(library??[],known,ch)?.key??clean(ch?.name);
+export const nameOf=(library,ch,known=[])=>personOf(library??[],known,ch)?.key??clean(ch?.name);
 
 // ---- 앞 장면 찾기 ----
-const castOf=scene=>[...(scene?.characters??[]),...(scene?.page?.panels??[]).flatMap(panel=>panel.characters??[])];
-const tagsOf=text=>clean(text).split(',').map(x=>x.trim()).filter(Boolean),bare=tag=>tag.toLowerCase().replace(/^-?\d*\.?\d+::|::$|[{}[\]]/g,'').trim();
+export const castOf=scene=>[...(scene?.characters??[]),...(scene?.page?.panels??[]).flatMap(panel=>panel.characters??[])];
+export const tagsOf=text=>clean(text).split(',').map(x=>x.trim()).filter(Boolean),bare=tag=>tag.toLowerCase().replace(/^-?\d*\.?\d+::|::$|[{}[\]]/g,'').trim();
 // 복장으로 쓴 태그 가운데 프롬프트에 아직 남은 것
 const leftOutfit=ch=>{const has=new Set(tagsOf(ch.prompt).map(bare));return tagsOf(ch.plusLook?.outfit).filter(tag=>has.has(bare(tag)));};
 // 사람이 글로 옷을 고쳤으면 고친 옷, 안 고쳤으면 null. said: AI가 쓴 그대로의 인물 프롬프트(외형, 복장, 동작 순서)
@@ -86,29 +86,37 @@ export function slotState(slot,job,library=[],planned=null){
 // 같은 자리에 다시 그린 그림도 처음 그림의 기록을 이어받습니다(처음 그림을 지워도 남게).
 export function keepLink(slot,job){if(job.plusLink||job.photo)return;const from=slot.versions.slice(0,(slot.selected??0)+1).findLast(v=>v.plusLink)??slot.versions.findLast(v=>v.plusLink);if(from)job.plusLink=structuredClone(from.plusLink);}
 // 답변 하나에서 이야기로 가장 뒤에 있는, 실제로 그려진 그림. 늦게 그렸어도 앞 장면이면 앞 장면입니다.
-function lastShown(view,until){
+// pin: 그 답변에 직접 정한 기준이 있으면, 그 기준으로 그린 그림만 봅니다.
+function lastShown(view,until,pin=''){
     const list=(view?.slots??[]).filter(s=>!s.deleted&&!s.photo&&s.versions?.length).map((slot,order)=>{
         const job=slot.versions[slot.selected]??slot.versions.at(-1),link=slot.versions.findLast(v=>v.plusLink)?.plusLink,page=slot.episode&&view.plusEpisode?.id===slot.episode.id?view.plusEpisode.pages.findIndex(x=>x.plusEp?.no===slot.episode.no):-1;
         const draft=(view.draft??[]).findIndex(x=>x.plusLink?.id&&slot.versions.some(v=>v.plusLink?.id===x.plusLink.id)),planned=page>=0?view.plusEpisode.pages[page]:draft>=0?view.draft[draft]:null;
         const blocks=(planned?.plusSpan?.panels??[]).flatMap(p=>[...(p.blocks??[]),...(p.range??[])]),spot=blocks.length?Math.max(...blocks):link?.seen??(slot.anchor?.index||Infinity);
         return{slot,job,planned,spot,turn:slot.episode?slot.episode.no:draft>=0?draft:order,order};
-    }).filter(x=>x.job&&!x.job.failed&&x.job.url&&x.spot<until);
+    }).filter(x=>x.job&&!x.job.failed&&x.job.url&&x.spot<until&&(!pin||x.job.plusLink?.pin===pin));
     return list.sort((a,b)=>a.spot-b.spot||a.turn-b.turn||a.order-b.order).at(-1)??null;
 }
+// 직접 정한 기준(plusBase)은 적힌 답변을 다시 그릴 때와 그다음 답변에 모두 쓰입니다.
+// 그 기준으로 제대로 그린 그림(plusLink.pin이 같음)이 생기면 그다음 답변은 그 그림에서 자동으로 이어 갑니다(65차 후속).
+const pinOf=message=>{const own=message?.extra?.[KEY]?.plusBase;return own?String(own.id??'old'):'';};
+const pinned=message=>{const own=message.extra[KEY].plusBase;return own.off?{off:true}:{...structuredClone(own.state),pinned:true};};
 function stateIn(message,library,until=Infinity){
     const own=message.extra?.[KEY];if(!own)return null;
-    if(own.plusBase&&until===Infinity)return own.plusBase.off?{off:true}:{...structuredClone(own.plusBase.state),pinned:true};
-    const view=own.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)],last=view&&lastShown(view,until);if(!last)return null;
+    const pin=pinOf(message),view=own.views?.[sourceKey(String(message.mes??''),message.swipe_id??0)],last=view&&lastShown(view,until,pin);if(!last)return pin?pinned(message):null;
     const state=slotState(last.slot,last.job,library,last.planned);
     return state&&{...state,...(Number.isFinite(last.spot)?{seen:last.spot}:{}),url:last.job.url??'',jobId:last.job.id??''};
 }
-// before번째 메시지를 그릴 때 이어 갈 장면. 없으면 null, 사용자가 끊었으면 {off:true}.
+// before번째 메시지를 그릴 때 이어 갈 장면. 없으면 null, 사용자가 끊었으면 {off:true}. home: 기준이 적힌 답변, pin: 직접 정한 기준의 이름
+// 화면 표시(시작 탭 · 수동 생성 · 답변 전체)와 실제 생성이 모두 이 함수 하나를 씁니다.
 // until: 고른 문단 그리기에서, 같은 답변의 그 문단보다 앞선 장면까지 봅니다.
-export function linkBase(chat,before,library=[],until=0){
-    if(until>0&&chat[before]){const own=stateIn(chat[before],library,until);if(own)return{...own,at:before,gap:0};}
+// fresh: 이제 새로 쓸 답변(스와이프)이라 그 자리에 있던 글 · 기준은 보지 않습니다.
+export function linkBase(chat,before,library=[],until=0,fresh=false){
+    const here=fresh?null:chat[before],pin=here&&!here.is_user?pinOf(here):'';
+    if(until>0&&here){const own=stateIn(here,library,until);if(own&&!own.pinned&&!own.off)return{...own,at:before,home:before,pin,gap:0};}
+    if(pin)return{...pinned(here),at:before-1,home:before,pin,gap:1}; /* 이 답변의 글은 기준 위에 처음부터 얹힘 */
     for(let i=Math.min(before,chat.length)-1;i>=0&&i>=before-LOOK_BACK;i--){
         const m=chat[i];if(!m||m.is_user||m.is_system)continue;
-        const state=stateIn(m,library);if(state)return{...state,at:i,gap:before-i};
+        const state=stateIn(m,library);if(state)return{...state,at:i,home:i,pin:pinOf(m),gap:before-i};
     }
     return null;
 }
@@ -120,16 +128,18 @@ function taleOf(chat,index,base){
     if(at!==undefined){let size=0;for(let i=index-1;i>=at;i--){const m=chat[i];if(!m||m.is_system&&!m.extra?.[KEY]?.views)continue;size+=String(m.mes??'').length;if(size>TALE_MAX)break;if(i===at&&base.seen===undefined)break;tale.unshift({...line(m),...(i===at?{from:base.seen}:{})});}}
     return{own,tale,player};
 }
+// chosen: 지금 기준이 사람이 정한 것(직접 정함 · 연결 해제)인지
+const pinFor=base=>base?.pin?{pin:base.pin,chosen:!!(base.pinned||base.off)}:{};
 // 장면을 쓰는 요청의 설정에 이어 그리기를 싣습니다. 꺼져 있으면 이번 본문만 싣습니다(만화 한 장 안의 칸끼리는 이어짐).
-export function plusLinked(config,chat,index){
+export function plusLinked(config,chat,index,fresh=false){
     const {plusLink:old,plusTale:_,...rest}=config;if(!linkOn())return{...rest,plusTale:taleOf(chat,index,null)};
-    const from=config.plusSelection?.blocks?.[0]??0,base=linkBase(chat,index,config.library??[],from),live=base&&!base.off?base:null;
-    return{...rest,plusLink:{base:live,...taleOf(chat,index,live)}};
+    const from=config.plusSelection?.blocks?.[0]??0,base=linkBase(chat,index,config.library??[],from,fresh),live=base&&!base.off?base:null;
+    return{...rest,plusLink:{base:live,...pinFor(base),...taleOf(chat,index,live)}};
 }
 // 답변 전체 그리기: 이어 그리기를 꺼도 한 편 안에서는 이어집니다. base를 주면 그 장 뒤에서 이어 갑니다.
 export function episodeLink(config,chat,index,base=null){
     const {plusLink,plusTale}=plusLinked({...config,plusSelection:undefined},chat,index);
-    return base?{base:{...base,at:index,gap:0},...taleOf(chat,index,{...base,at:index})}:plusLink??{base:null,...plusTale};
+    return base?{base:{...base,at:index,gap:0},...(plusLink?.pin?{pin:plusLink.pin}:{}),...taleOf(chat,index,{...base,at:index})}:plusLink??{base:null,...plusTale};
 }
 // 답변이 오기 전에 지시를 넣을 때, 그 답변의 자리. 다시 쓰는 답변은 자기 자신을 앞 장면으로 보지 않습니다.
 // 이어쓰기는 자기 글이 남으므로 자기 마지막 장면을 봅니다.
@@ -138,7 +148,7 @@ export const upcomingIndex=(chat,type)=>['swipe','regenerate'].includes(type)&&c
 // 이어쓰기로 늘어난 답변의 새 지시를 읽을 때: 그 답변에 이미 있던 장면을 앞 장면으로 씁니다.
 export function plusOwnLink(config,chat,index,view){
     if(!config.plusLink||!(view?.draft?.length||view?.slots?.length))return config;
-    const base=linkBase(chat,index+1,config.library??[]),live=base?.off?null:base;return base?.at===index||base?.off?{...config,plusLink:{base:live,...taleOf(chat,index,live)}}:config;
+    const base=linkBase(chat,index+1,config.library??[]),live=base?.off?null:base;return base?.at===index||base?.off?{...config,plusLink:{base:live,...pinFor(base),...taleOf(chat,index,live)}}:config;
 }
 // 시작 탭에서 기준을 바꿀 때 '다음 그림'의 자리. 마지막 답변에 아직 그림이 없으면 그 답변이 다음 그림입니다(수동 생성).
 export function nextSpot(chat){
@@ -164,7 +174,7 @@ Pose, expression, action, framing, people count and dialogue always belong to th
 // existing: 이미 있는 장면을 고쳐 쓰는 요청이면 그 장면들(지금 옷이 기본), direction: 사람이 적은 지시, total: 이번에 읽을 장면 수
 export function linkReader(config,{existing=[],direction='',total=1}={}){
     const library=config.library??[],pass={open:()=>({wear:ch=>ch,close(){}})};
-    const note=(scene,own)=>{const cast=castOf(scene).filter(ch=>nameOf(library,ch,own.known)),by=f=>Object.fromEntries(cast.map(ch=>[nameOf(library,ch,own.known),f(ch)]));return{id:crypto.randomUUID().slice(0,8),...own,said:by(ch=>ch.prompt),wore:by(ch=>clean(ch.plusLook?.outfit))};}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
+    const note=(scene,own)=>{const cast=castOf(scene).filter(ch=>nameOf(library,ch,own.known)),by=f=>Object.fromEntries(cast.map(ch=>[nameOf(library,ch,own.known),f(ch)]));return{id:crypto.randomUUID().slice(0,8),...own,...(config.plusLink?.pin?{pin:config.plusLink.pin}:{}),said:by(ch=>ch.prompt),wore:by(ch=>clean(ch.plusLook?.outfit))};}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
     if(existing.length)return sceneReader({library,link:{own:(config.plusLink??config.plusTale)?.own,player:(config.plusLink??config.plusTale)?.player},existing:existing.map(scene=>stateOf(scene,library)),directed:!!clean(direction)||!!config.plusFocus?.direction,mark:markPanels,stateOf});
     if(config.plusLink&&!config.plusFocus)return sceneReader({library,link:config.plusLink,total,stateOf,mark:markPanels,note});
     // 이어 그리기를 껐을 때: 칸이 있는 장면만, 그 한 장 안에서만 잇습니다.

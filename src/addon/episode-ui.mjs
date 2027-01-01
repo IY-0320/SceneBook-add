@@ -9,7 +9,8 @@ import { writeInFormat } from './regen-format.mjs';
 import { talkNote } from './dialogue-fill.mjs';
 import { plusAccountLine } from './account-usage.mjs';
 import { plusLinkLine } from './scene-link-ui.mjs';
-import { episodeLink, stateOf } from './scene-link.mjs';
+import { episodeLink, stateOf, linkOn } from './scene-link.mjs';
+import { plusRebase } from './link-rebase.mjs';
 import { countBatch } from './scene-count.mjs';
 import { EPISODE_MAX, PANELS_MAX, checkEpisode, settleSpans, runs, spanOf, placeOf, pageBefore, panelSpan, spanText, beatsOf, canMove, movePanel, dropPanel, canSplit, splitPage, canJoin, joinPage, insertPages, splitLine, joinLine, tagChange, hasTags, swapTags, slotOfPage, pageSig, changedSince } from './episode.mjs';
 
@@ -122,6 +123,8 @@ function storyboard(deps,plan){
     const itemOf=page=>deps.queue.items.findLast(x=>x.plusEp?.id===plan.id&&x.plusEp.no===page.plusEp.no&&x.message===target.message),busy=page=>['waiting','running'].includes(itemOf(page)?.state);
     const stale=page=>{const slot=slotOfPage(view(),plan,page);return!!slot&&changedSince(plan,page,slot);},drawn=page=>!!slotOfPage(view(),plan,page)&&!stale(page);
     const stateText=page=>{const item=itemOf(page);return item?.state==='running'?'그리는 중':item?.state==='waiting'?'차례 기다리는 중':drawn(page)?'그림 있음':stale(page)?'고침 · 다시 생성 필요':item?.state==='failed'&&!item.cancelled?'실패 · 다시 생성':'';};
+    // 콘티를 만든 뒤에 기준을 직접 정했으면, 아직 안 그린 장이 이어받은 옷만 그 기준에 맞춥니다(고친 칸은 그대로 · AI 요청 없음).
+    if(linkOn()){const made=plusRebase(plan.pages,episodeLink(target.config,store().chat,deps.index),target.config.library,{chat:store().chat,index:deps.index,playerMode:target.config.playerMode,keep:page=>drawn(page)||stale(page)||busy(page)});if(made.plusChanged){plan.pages.splice(0,plan.pages.length,...made);dirty=true;say('안 그린 장의 옷을 직접 정한 기준에 맞췄습니다(AI 요청 없음).');}}
     const pending=()=>plan.pages.filter(page=>!drawn(page)&&!busy(page)),todo=()=>pending().filter(page=>!skip.has(page.plusEp.no));
     const change=()=>{dirty=true;},free=(...pages)=>{if(pages.some(page=>page&&busy(page)))throw new Error('그리는 중이거나 차례를 기다리는 장입니다. 끝난 뒤에 고쳐 주세요.');};
     // 장 구성이 바뀌면 목록을 다시 그리고, 글자만 고치면 위 요약만 둡니다.
