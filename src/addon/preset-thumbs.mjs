@@ -26,23 +26,39 @@ function release(path,wait=6000){
         fetch('/api/images/delete',{method:'POST',headers:c.getRequestHeaders(),body:JSON.stringify({path:path.replace(/^\//,'')})}).catch(()=>{});
     },wait);
 }
+// 올리는 중인 대표 그림. 끝나는 차례와 상관없이 나중에 고른 것이 남고, 그사이 프리셋 이름을 바꾸면 따라가고, 지우거나 빼면 버립니다 (63차).
+const uploads=new Set(),applied=new Map();let turns=0;
 export function renamePresetThumb(from,to){
+    if(from!==to){for(const up of uploads)if(up.name===to)up.gone=true;else if(up.name===from)up.name=to;if(applied.has(from))applied.set(to,applied.get(from));applied.delete(from);}
     const map=presetThumbs(),item=map.get(from);if(!item||from===to)return;
     const old=map.get(to);map.delete(from);map.set(to,item);write(map);if(old)release(old.path);
 }
+// 프리셋 저장이 거절되어 기록을 되돌릴 때, 올리는 중인 그림의 이름도 되돌리는 함수를 돌려줍니다.
+export function holdUploads(){
+    const was=[...uploads].map(up=>[up,up.name,up.gone]),done=[...applied];
+    return()=>{for(const [up,name,gone]of was){up.name=name;up.gone=gone;}applied.clear();for(const [name,turn]of done)applied.set(name,turn);};
+}
 export function dropPresetThumbs(names){
+    names=[...names];for(const up of uploads)if(names.includes(up.name))up.gone=true;
     const map=presetThumbs(),gone=[];for(const name of names){const item=map.get(name);if(item){gone.push(item.path);map.delete(name);}}
     if(!gone.length)return 0;write(map);for(const path of gone)release(path);return gone.length;
 }
-// blob: cropFrame의 read() 결과, from: 원래 그림 번호, exists(): 저장하는 동안 프리셋이 없어지지 않았는지
-export async function savePresetThumb(name,blob,{from='',exists=()=>true}={}){
+// blob: cropFrame의 read() 결과, from: 원래 그림 번호, exists(지금 이름): 저장하는 동안 프리셋이 없어지지 않았는지
+// 돌려주는 값: 넣었으면 true, 그사이 더 나중에 고른 그림이 이미 들어갔거나 대표 그림을 뺐으면 false.
+export async function savePresetThumb(name,blob,options={}){
+    const up={name,turn:++turns,gone:false};uploads.add(up);
+    try{return await upload(up,blob,options);}finally{uploads.delete(up);}
+}
+async function upload(up,blob,{from='',exists=()=>true}){
     const c=stContext(),data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]??'');reader.onerror=()=>reject(new Error('대표 그림을 읽지 못했습니다.'));reader.readAsDataURL(blob);});
     const response=await fetch('/api/images/upload',{method:'POST',headers:c.getRequestHeaders(),body:JSON.stringify({image:data,format:'jpg',ch_name:FOLDER,filename:crypto.randomUUID()})}).catch(()=>null);
     if(!response?.ok)throw new Error('대표 그림을 저장하지 못했습니다. 연결을 확인하고 다시 시도하세요.');
     const path=String((await response.json().catch(()=>null))?.path??'').replaceAll('\\','/');
     if(!safePath(path))throw new Error('저장된 대표 그림의 경로를 확인할 수 없습니다.');
-    if(!exists()){release(path,0);throw new Error('프리셋이 없어졌습니다. 다시 골라 주세요.');}
-    const map=presetThumbs(),old=map.get(name);map.set(name,{path,from});write(map);if(old)release(old.path);
+    const name=up.name;
+    if(!exists(name)){release(path,0);throw new Error('프리셋이 없어졌습니다. 다시 골라 주세요.');}
+    if(up.gone||(applied.get(name)??0)>up.turn){release(path,0);return false;}
+    const map=presetThumbs(),old=map.get(name);map.set(name,{path,from});applied.set(name,up.turn);write(map);if(old&&old.path!==path)release(old.path);return true;
 }
 // 원본을 완전히 지울 때 확인 창에 덧붙이는 말. 해당하는 그림이 없으면 ''.
 export function plusThumbNote(jobs){

@@ -17,11 +17,30 @@ export function hiddenNote(api,where){
 }
 
 // 이름 없는 칸 때문에 다른 인물까지 저장되지 않던 문제: 이름 없는 새 칸은 빼고, 이름을 지우고 다시 적는 중인 인물은 저장된 이름으로 둡니다.
+// 그 이름을 그사이 다른 인물이 쓰면 둘 중 누구도 버리지 않고 저장을 멈춥니다(마지막으로 저장된 목록은 그대로 · 63차).
 export function plusNamed(drafts,saved=[]){
+    const name=item=>String(item?.name??'').trim();
     return drafts.flatMap(item=>{
-        if(String(item.name??'').trim())return[item];
-        const old=saved.find(x=>x.id===item.id);return old&&!drafts.some(x=>x!==item&&x.name===old.name)?[{...item,name:old.name}]:[];
+        if(name(item))return[item];
+        const old=saved.find(x=>x.id===item.id);if(!name(old))return[];
+        if(drafts.some(x=>x!==item&&name(x)===name(old)))throw new Error(`“${name(old)}” 이름이 겹칩니다. 이름을 지운 원래 “${name(old)}”의 새 이름을 적거나, 방금 적은 이름을 바꿔 주세요`);
+        return[{...item,name:old.name}];
     });
+}
+
+// 저장하지 못한 입력이 남은 인물 탭은 다시 그려지지 않아, 그사이 다른 창에서 바꾼 목록을 모른 채 옛 목록으로 덮었습니다(63차).
+// 저장하기 직전에 부릅니다. seen: 이 화면이 마지막으로 본 저장 목록, saved: 지금 저장된 목록.
+// 다른 창에서 더한 인물은 넣고, 이 화면에서 손대지 않은 인물은 바뀐 값으로 바꾸거나 뺍니다. 이 화면에서 고친 인물은 그대로 둡니다.
+const flat=x=>JSON.stringify([...['name','appearance','outfit','negative','folder'].map(k=>String(x[k]??'').trim()),!!x.player,(x.profiles??[]).map(p=>['id','name','appearance','outfit','condition'].map(k=>String(p[k]??'').trim()))]);
+export function plusCatchUp(drafts,seen,saved){
+    const was=new Map(seen.map(x=>[x.id,flat(x)])),now=new Map(saved.map(x=>[x.id,x])),mine=new Set(drafts.map(x=>x.id));let changed=false;
+    const next=drafts.flatMap(item=>{
+        if(was.get(item.id)!==flat(item))return[item];
+        const other=now.get(item.id);if(other&&flat(other)===flat(item))return[item];
+        changed=true;return other?[structuredClone(other)]:[];
+    });
+    for(const item of saved)if(!was.has(item.id)&&!mine.has(item.id)){next.push(structuredClone(item));changed=true;}
+    return changed?next:null;
 }
 
 const pages=()=>[...document.querySelectorAll('.ap2-page[data-page="characters"]')].filter(x=>x.isConnected&&!x.dataset.replaced&&x.dataset.stale!=='true');

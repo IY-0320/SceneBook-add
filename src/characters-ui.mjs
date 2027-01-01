@@ -1,6 +1,6 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
 import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
-import { plusNamed } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장
+import { plusNamed, plusCatchUp } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장 · 다른 창에서 바뀐 목록 따라잡기
 import { plusCardItems, plusImportSettings } from './addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
 import { openWorldPeople } from './addon/world-people.mjs'; // [add] 씬북+ 월드인포에서 가져오기
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
@@ -66,7 +66,10 @@ export function charactersPage(page,{api,open,state}){
     addField(world,fields,'playerMode','플레이어',c.playerMode,{choices:[['auto','본문에 따라 판단'],['pov','화면 밖 · POV'],['visible','등장 가능']]});
     plusImportSettings(page); // [add] 씬북+ 봇카드 · 월드인포에서 불러오기
     const readVisual=()=>({...readFields(fields),library:plusNamed(structuredClone(drafts),api.visualSettings(editingScope).library)/* [add] 씬북+ */});
-    saveBar(page,()=>api.saveVisual(readVisual(),editingScope,contextKey));
+    let plusSeen=structuredClone(c.library);const plusSaved=()=>structuredClone(api.visualSettings(editingScope).library); /* [add] 씬북+ 이 화면이 마지막으로 본 저장 목록 */
+    const plusWas=readFields(fields),plusFields=()=>{const now=api.visualSettings(editingScope);for(const key of ['world','direction','playerMode']){const value=String(now[key]??'').replace(/\r\n?/g,'\n');if(fields[key].read()===plusWas[key]&&value!==plusWas[key])fields[key].input.value=value;plusWas[key]=value;}}; /* [add] 이 화면에서 안 고친 세계관 · 연출 · 플레이어도 다른 창에서 바뀐 값으로 */
+    const plusCatch=()=>{if(contextKey!==api.contextKey())return;plusFields();const saved=plusSaved(),next=plusCatchUp(drafts,plusSeen,saved);plusSeen=saved;if(next){drafts=next;history.length=0;render();}};page.addEventListener('scenebook-visual-status',()=>{if(page.dataset.dirty==='true')plusCatch();}); /* [add] 다른 창에서 저장하면 바로, 늦어도 저장 직전에 */
+    saveBar(page,()=>{plusCatch();/* [add] */const job=api.saveVisual(readVisual(),editingScope,contextKey);if(contextKey===api.contextKey()){plusSeen=plusSaved();plusFields();}/* [add] */return job;});
     const copyActions=choices.filter(([where])=>where!==editingScope).map(([where,label])=>({label:`${label}로 복사`,icon:'fa-copy',run:async()=>{
         const value=readVisual();
         if(api.hasVisualOverride(where)&&!await confirmAction('인물 설정 복사',`${label}의 기존 인물·세계관 설정을 현재 편집 내용으로 바꿀까요?`,'복사'))return;

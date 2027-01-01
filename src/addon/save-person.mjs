@@ -10,14 +10,14 @@ import { savePeople, saveLook, scopeChoices, scopeLabel, defaultScope, hiddenNot
 export const plusPersonItem=job=>({label:'인물로 저장',icon:'fa-user-plus',run:()=>openSavePerson(job)});
 
 const SPOKEN=/,?\s*(speech bubble|thought bubble|sound effect),?\s*Text:[\s\S]*$/i; /* 대사는 저장하지 않음 */
-const bare=tag=>String(tag).trim().toLowerCase(),join=tags=>tags.join(', ');
+const bare=tag=>String(tag).trim().toLowerCase().replace(/_/g,' '),join=tags=>tags.join(', ');
 const tagsOf=text=>splitTags(String(text??'').replace(SPOKEN,'').replace(/\[ko:[^\]]*\]/gi,'')).map(x=>x.trim()).filter(Boolean);
 // 그릴 때 외형 · 복장으로 쓴 값(plusLook)이 남아 있으면 나누고, 나중에 프롬프트에서 지운 태그는 뺍니다.
 // 합쳐진 프롬프트만 있는 예전 그림은 나누지 않고(split:false) 사용자가 태그를 직접 고르게 합니다.
 function readLook(character){
     const all=tagsOf(character.prompt),has=new Set(all.map(bare)),kept=text=>tagsOf(text).filter(tag=>has.has(bare(tag)));
     const look=kept(character.plusLook?.look),outfit=kept(character.plusLook?.outfit),used=new Set([...look,...outfit].map(bare));
-    return{split:!!(look.length||outfit.length),appearance:join(look),outfit:join(outfit),negative:String(character.negative??'').trim(),rest:all.filter(tag=>!used.has(bare(tag)))};
+    return{split:!!(look.length||outfit.length),appearance:join(look),outfit:join(outfit),negative:String(character.negative??'').trim(),rest:all.filter((tag,i)=>!used.has(bare(tag))&&all.findIndex(x=>bare(x)===bare(tag))===i)};
 }
 // 그림의 인물 목록: [{name, looks:[{where, ...readLook}]}]. 만화 · 웹툰은 같은 사람을 하나로 묶고 칸마다 다른 모습을 남깁니다.
 export function castOf(job){
@@ -26,7 +26,7 @@ export function castOf(job){
         const name=String(character?.name??'').trim(),look=readLook(character??{});if(!name&&!look.appearance&&!look.outfit&&!look.rest.length)return;
         let person=name&&people.find(x=>x.name===name);if(!person)people.push(person={name,looks:[]});
         const key=x=>[x.appearance,x.outfit,x.negative,x.split?'':join(x.rest)].join('|').toLowerCase(),same=person.looks.find(x=>key(x)===key(look));
-        if(same){if(panel&&!same.panels.includes(panel))same.panels.push(panel);}else person.looks.push({...look,panels:panel?[panel]:[]});
+        if(same){if(panel&&!same.panels.includes(panel))same.panels.push(panel);for(const tag of look.rest)if(!same.rest.some(x=>bare(x)===bare(tag)))same.rest.push(tag);/* 모습이 같아 묶어도 칸마다의 표정 · 동작은 모두 보여 줌 */}else person.looks.push({...look,panels:panel?[panel]:[]});
     };
     panels.forEach((panel,i)=>(panel.characters??[]).forEach(c=>add(c,i+1)));
     if(!people.length)(scene?.characters??[]).forEach(c=>add(c,0));
@@ -39,7 +39,7 @@ export function openSavePerson(job){
     const {dialog,body}=modal('인물로 저장','그릴 때 쓴 태그만 가져옵니다. AI 요청은 없습니다.');dialog.classList.add('ap2-plus-person');
     const library=where=>api.visualSettings(where).library??[],choices=scopeChoices(api);
     let where=defaultScope(api),folder='',at=0;
-    const forms=cast.map(person=>({name:person.name,mode:'new',title:'새 외형',owner:person.name,look:0,saved:false,...pickLook(person.looks[0])}));
+    const forms=cast.map(person=>({name:person.name,mode:'new',title:'새 외형',owner:person.name,look:0,kept:{}/* 칸마다 고치던 값 */,saved:false,...pickLook(person.looks[0])}));
     function pickLook(look){return{appearance:look.appearance,outfit:look.outfit,negative:look.negative};}
     const known=i=>!!cast[i].name&&library(where).some(x=>x.name===cast[i].name); /* 지금 고른 저장 위치에 이미 있는지 */
     at=Math.max(0,cast.findIndex((x,i)=>!known(i))); /* 아직 등록 안 된 인물부터 */
@@ -55,7 +55,7 @@ export function openSavePerson(job){
         if(none)content.append(el('p','ap2-note','이 그림에는 인물 기록이 없습니다(풍경이거나 오래된 그림). 이름과 태그를 직접 적어 저장할 수 있습니다.'));
         if(person.looks.length>1){
             const choice=field('어느 칸의 모습',String(form.look),{choices:person.looks.map((x,i)=>[String(i),x.panels.length?`${x.panels.join(' · ')}칸`:`모습 ${i+1}`])});
-            choice.input.addEventListener('change',()=>{form.look=Number(choice.read());Object.assign(form,pickLook(person.looks[form.look]));draw();});content.append(choice.wrap);
+            choice.input.addEventListener('change',()=>{form.kept[form.look]=pickLook(form);form.look=Number(choice.read());Object.assign(form,form.kept[form.look]??pickLook(person.looks[form.look]));draw();});content.append(choice.wrap);
         }
         const people=library(where);
         if(!form.picked)form.mode=known(at)?'look':'new';if(!people.length)form.mode='new';

@@ -1,7 +1,8 @@
 // 씬북+ · 안라스 잔액과 V5 남은 할당량 (54차)
 // 기존 서버 조회(/account)만 씁니다. 그림 생성 · AI 요청은 없습니다.
 // NovelAI는 V5 할당량을 횟수가 아니라 퍼센트로 알려 줍니다: usage.percent = 남은 %, isNegative = 다 씀,
-// timeUntilNextPercent = 1% 차는 데 걸리는 초(다음 1%까지 남은 시간이 아니라 속도). Opus 구독에서만 의미가 있습니다.
+// timeUntilNextPercent = 1% 차는 데 걸리는 초(다음 1%까지 남은 시간이 아니라 속도). purchasedPercent = 따로 산 추가 사용량 %.
+// Opus가 아닌 계정에도 percent=100이 오므로, 켜져 있는 Opus 구독인지 확인될 때만 보여 줍니다 (63차).
 // 조회는 이 표시가 화면에 보일 때만 합니다(실리를 켤 때나 숨은 탭에서는 요청하지 않음).
 import { MODELS } from '../../plugin/core.mjs';
 import { el, button, iconButton, modal, setText, setFlag } from '../ui.mjs';
@@ -17,17 +18,19 @@ export function readAccount(data){
     const steps=data?.trainingStepsLeft,fixed=num(steps?.fixedTrainingStepsLeft),bought=num(steps?.purchasedTrainingSteps),plain=num(steps);
     const known=[fixed,bought].filter(v=>v!==null),anlas=plain??(known.length?known.reduce((a,b)=>a+b,0):null);
     const active=typeof data?.active==='boolean'?data.active:null,tier=num(data?.tier),usage=data?.usage,percent=num(usage?.percent);
-    let v5;
+    let v5;const extra=Math.max(0,num(usage?.purchasedPercent)??0);
     if(active===false||tier!==null&&tier<OPUS)v5={kind:'plan'};
+    else if(active!==true||tier===null)v5={kind:'plan?'}; /* 구독을 모르면 단정하지 않음 */
     else if(percent===null&&usage?.isNegative!==true)v5={kind:'unknown'};
-    else if(usage.isNegative===true)v5={kind:'empty',percent:0,rate:num(usage.timeUntilNextPercent)};
-    else v5={kind:'left',percent:Math.max(0,percent),rate:num(usage.timeUntilNextPercent)};
+    else if(usage.isNegative===true)v5={kind:'empty',percent:0,extra,rate:num(usage.timeUntilNextPercent)};
+    else v5={kind:'left',percent:Math.max(0,percent),extra,rate:num(usage.timeUntilNextPercent)};
     return{active,tier,fixed,bought,anlas,partial:plain===null&&known.length===1,v5};
 }
 const count=n=>Math.floor(n).toLocaleString('ko-KR');
 const anlasText=v=>v.anlas===null?'확인 불가':v.partial?`${count(v.anlas)} 이상`:v.anlas<=0?'0 (소진)':count(v.anlas);
 const percentText=v5=>v5.kind==='empty'?'소진':v5.percent>0&&v5.percent<1||v5.percent===0?'1% 미만':`${Math.floor(v5.percent)}%`;
-const v5Text=v5=>v5.kind==='unknown'?'V5 조회 미지원':v5.kind==='empty'?'V5 할당량 소진':`V5 ${percentText(v5)} 남음`;
+const extraText=v5=>`${Math.floor(v5.extra)}%`;
+const v5Text=v5=>v5.kind==='plan?'?'V5 확인 불가':v5.kind==='unknown'?'V5 조회 미지원':v5.kind==='empty'?v5.extra>0?`V5 추가분 ${extraText(v5)} 남음`:'V5 할당량 소진':`V5 ${percentText(v5)} 남음${v5.extra>0?` · 추가분 ${extraText(v5)}`:''}`;
 function ago(at){
     const min=Math.floor((Date.now()-at)/60000);
     return min<1?'방금 전':min<60?`${min}분 전`:new Date(at).toLocaleTimeString('ko-KR',{hour:'numeric',minute:'2-digit'});
@@ -120,6 +123,7 @@ export function openAccount(){
         const v5=value.v5,plan=value.active===false?'비활성':value.tier===null?'확인 불가':TIERS[value.tier]??`등급 ${value.tier}`;
         content.append(box('안라스 잔액',anlasText(value),row('구독분',value.fixed===null?'확인 불가':count(value.fixed)),row('구매분',value.bought===null?'확인 불가':count(value.bought)),row('구독',plan)));
         if(v5.kind==='plan')content.append(box('V5 남은 할당량','해당 없음',el('p','ap2-muted','V5 무료 할당량은 Opus 구독에만 있습니다.')));
+        else if(v5.kind==='plan?')content.append(box('V5 남은 할당량','확인 불가',el('p','ap2-muted','Opus 구독인지 확인하지 못해 할당량을 보여 주지 않습니다. NovelAI 사이트의 이미지 생성 화면에서 확인해 주세요.')));
         else if(v5.kind==='unknown')content.append(box('V5 남은 할당량','조회 미지원',el('p','ap2-muted','NovelAI가 V5 할당량을 알려 주지 않았습니다. NovelAI 사이트의 이미지 생성 화면에서 확인해 주세요.')));
         else{
             const meter=el('div','ap2-plus-usage-meter'),fill=el('span'),rate=v5.rate>0?v5.rate:0,notes=[];
@@ -127,7 +131,8 @@ export function openAccount(){
             if(rate)notes.push(row('차는 속도',`하루 약 ${(86400/rate).toFixed(1).replace(/\.0$/,'')}%`));
             if(v5.percent>=100)notes.push(row('상태','가득 참'));
             else if(rate&&v5.kind==='left')notes.push(row('가득 찰 때까지',span((100-v5.percent)*rate)));
-            content.append(box('V5 남은 할당량',percentText(v5),meter,...notes,el('p','ap2-muted',v5.kind==='empty'?'지금 V5로 그리면 안라스가 쓰입니다. 시간이 지나면 다시 찹니다.':'NovelAI는 횟수 대신 퍼센트로 알려 줍니다. V4.5에는 이 할당량이 쓰이지 않습니다.')));
+            if(v5.extra>0)notes.push(row('추가로 산 사용량',`${extraText(v5)} 남음`));
+            content.append(box('V5 남은 할당량',percentText(v5),meter,...notes,el('p','ap2-muted',v5.kind==='empty'&&!v5.extra?'지금 V5로 그리면 안라스가 쓰입니다. 시간이 지나면 다시 찹니다.':'NovelAI는 횟수 대신 퍼센트로 알려 줍니다. V4.5에는 이 할당량이 쓰이지 않습니다.')));
         }
     };
     show(content,paint);if(!state.loading&&(state.error||!state.value||Date.now()-state.at>5000))void load();

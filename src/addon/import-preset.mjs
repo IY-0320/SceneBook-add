@@ -53,7 +53,7 @@ function askAndSave(api,{fileName,config,file=null}){
         dialog.close();
         notice(`프리셋 저장 · ${presetName}`);
         // 프리셋은 이미 저장됐으니 창은 바로 닫고, 대표 그림만 뒤에서 올립니다(느린 연결에서 저장 중에 '아니오'가 눌리지 않게). 실패하면 그것만 알립니다.
-        if(picture)savePresetThumb(presetName,picture,{exists:()=>(api.settings().presets??[]).some(p=>p.name===presetName)}).catch(e=>notice(`프리셋 “${presetName}”은 저장했지만 썸네일은 넣지 못했습니다. ${e.message}`,true));
+        if(picture)savePresetThumb(presetName,picture,{exists:now=>(api.settings().presets??[]).some(p=>p.name===now)}).catch(e=>notice(`프리셋 “${presetName}”은 저장했지만 썸네일은 넣지 못했습니다. ${e.message}`,true));
     },true));
     dialog.append(footer);
     return dialog;

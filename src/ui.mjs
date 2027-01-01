@@ -188,7 +188,8 @@ const typed=target=>target instanceof HTMLTextAreaElement||(target instanceof HT
 export function saveBar(page,save){
     const row=el('div','ap2-savebar'),state=el('span','ap2-muted','');
     let revision=0,timer=0,last=0;
-    const commit=async()=>{
+    const commit=()=>page.plusJob=plusCommit(); /* [add] 씬북+ 창을 닫을 때 마지막 저장이 끝나기를 기다릴 수 있게 */
+    const plusCommit=async()=>{
         clearTimeout(timer);timer=0;waiting.delete(commit);last=performance.now();
         const version=++revision;setFlag(page,'data-dirty','true');
         try{let job;page.dataset.plusSaving='1';try{job=save();}finally{delete page.dataset.plusSaving;}/* [add] 씬북+ 이 탭이 직접 저장하는 중 */await job;if(version===revision){setFlag(page,'data-dirty','false');setText(state,'저장됨');setFlag(row,'data-state','saved');delete page.dataset.plusUnsaved;/* [add] 씬북+ */}}

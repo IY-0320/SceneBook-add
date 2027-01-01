@@ -5,7 +5,7 @@
 import { el, button, iconButton, modal, confirmAction, notice, actionMenu, segmented } from '../ui.mjs';
 import { LOOKS } from '../framing.mjs';
 import { askFolder, askText, folderHeader, cleanFolder } from './folder-ui.mjs';
-import { THUMB_KEY, presetThumbs, renamePresetThumb, dropPresetThumbs, photoCard, presetView, setPresetView, addThumbStyle } from './preset-thumbs.mjs'; // 대표 그림(사진 보기)
+import { THUMB_KEY, presetThumbs, renamePresetThumb, dropPresetThumbs, holdUploads, photoCard, presetView, setPresetView, addThumbStyle } from './preset-thumbs.mjs'; // 대표 그림(사진 보기)
 
 // 즐겨찾기는 프리셋 이름 목록으로 따로 둡니다(원본 설정 정리가 모르는 값을 지우므로).
 const FAV_KEY='autopic2_preset_favorites';
@@ -16,9 +16,9 @@ function writeFavorites(set){const c=stContext();if(!c?.extensionSettings)return
 export function setPresetFavorite(name,on){const set=presetFavorites();if(on)set.add(name);else set.delete(name);writeFavorites(set);}
 // run(프리셋 저장)이 실패하면 ★ · 폴더 · 적용 중 기록을 되돌립니다. (전에는 이름이 거절돼도 기록만 새 이름으로 옮겨졌음 · 50차)
 export function keepPresetRecords(run){
-    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style',THUMB_KEY,RENAME_KEY],before=keys.map(key=>structuredClone(store?.[key]));
+    const store=stContext()?.extensionSettings,keys=[FAV_KEY,'autopic2_preset_folders','autopic2_active_style',THUMB_KEY,RENAME_KEY],before=keys.map(key=>structuredClone(store?.[key])),undoUploads=holdUploads();
     try{return run();}
-    catch(e){if(store){keys.forEach((key,i)=>{if(before[i]===undefined)delete store[key];else store[key]=before[i];});stContext().saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}throw e;}
+    catch(e){undoUploads();if(store){keys.forEach((key,i)=>{if(before[i]===undefined)delete store[key];else store[key]=before[i];});stContext().saveSettingsDebounced?.();document.dispatchEvent(new CustomEvent(FAV_EVENT));}throw e;}
 }
 // 이름을 바꾸거나 지우면 ★ · 폴더 · 대표 그림 기록도 같이 고칩니다.
 export function renamePresetFavorite(from,to){

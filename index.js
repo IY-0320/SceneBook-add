@@ -35,7 +35,7 @@ import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink } from './
 import { readSpan, episodeSlot, orderEpisode, markFigure, sortFigures } from './src/addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { openEpisode } from './src/addon/episode-ui.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { plusLinkItem, plusLinkLine } from './src/addon/scene-link-ui.mjs'; // [add] 씬북+ 이어 그리기
-import { withFixed, exactCount, plusFitScenes, shortBy, shortText, countBatch, batchText } from './src/addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
+import { withFixed, exactCount, plusFitScenes, shortBy, shortText, countBatch, batchText, twinGuard } from './src/addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { askShort, noticeShort } from './src/addon/scene-short.mjs'; // [add] 씬북+ 장수가 모자랄 때
 import { initCardPeople } from './src/addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
 import { plusPersonItem } from './src/addon/save-person.mjs'; // [add] 씬북+ 인물로 저장
@@ -413,6 +413,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
     // The look is applied here, once, whether this is a new picture or a regeneration.
     const rendered={...withLook(c,typeof c.look==='string'?c.look:splitLook(c).look),references},queued=[];
     const plusBatch=scenes[0].plusBatch??countBatch(checked.length),plusTold=(at,how,label='')=>{const end=plusBatch.set(at,how),said=end?batchText(end,label):'';if(said)notify(said,{kind:end.done===end.total?'success':'warning'});}; // [add] 씬북+ 여러 장의 완료 알림
+    const plusTwin=twinGuard();let plusTwins=0;/* [add] 씬북+ 고정 시드에서 똑같은 그림이 될 요청 */
     for(const [position,scene] of checked.entries()){
         const photo=scenes[position].photo?.id?scenes[position].photo:null;
         const key=`${target.scope}:${target.id}:${target.key}:${slotId??(photo?`photo-${photo.id}`:(scenes[position].plusKey??`scene-${position}`)/* [add] 씬북+ 드래그 · 다시 그리기는 자기 자리 이름으로 */)}`;
@@ -431,6 +432,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
         // An ordinary scene is sent in SceneBook's own order (subject count first, no repeated
         // or contradicting tags); the scene as written stays with the picture for editing.
         else if(!scene.finalPrompt){plainScene=scene;sent=compileScene(scene,frozen);}
+        if(plusTwin(sent,frozen,scenes[position])){plusTwins++;plusTold(scenes[position].plusAt??position,'twin');continue;} /* [add] 씬북+ */
         // Shared with the queue item: once the picture is back, its waiting place leaves in the same
         // screen update that shows the picture (as DreamLand does), so the two are never seen together.
         const arrival={landed:false},wait=photo?{anchor:photo.anchor,byText:true}:{anchor:validateAnchor(scene,target.snapshot,target.config.placement),byText:byParagraph(target.config.placement)};
@@ -458,6 +460,7 @@ async function enqueue(target,scenes,slotId=null,overrideConfig=null) {
             retry:()=>{const plusNow=scenes[position].plusFresh?.(target);if(plusNow)plusLost='';/* [add] 씬북+ 콘티에서 그 장을 고쳤으면 고친 것으로 */return enqueue({...target,automaticCandidate:null},[{...(plusNow??scenes[position]),plusKey:scenes[position].plusKey??`scene-${position}`,plusBatch,plusAt:scenes[position].plusAt??position,...(plusLost?{plusTry:plusLost}:{})}]/* [add] 씬북+ */,slotId,overrideConfig);}});
         if(!added)notice('이 위치의 그림은 이미 생성 중입니다.');else queued.push(key);
     }
+    if(plusTwins)notice(`시드가 고정되어 똑같은 그림이 될 장면 ${plusTwins}개는 뺐습니다.`); /* [add] 씬북+ */
     // A picture that starts at once already shows its progress; say "queued" only when it waits.
     if(queue.items.some(item=>item.state==='waiting'&&queued.includes(item.key)))notice(queue.paused?'생성 대기열에 추가했습니다. 대기열이 일시정지 상태입니다.':'생성 대기열에 추가했습니다. 앞의 그림이 끝나면 그립니다.');
 }
@@ -1162,7 +1165,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     deletedJobs:()=>deletedJobIds(),removedFiles:()=>removedFileIds(),restoreHidden:ids=>restoreHidden(ids),hideEverywhere:jobs=>hideEverywhere(jobs),
     activeStyle:()=>activeStyleIndex(),setActiveStyle:name=>writeActiveStyle(name),clearActiveStyle:()=>writeActiveStyle(STYLE_NONE),applyStyle:index=>applyStylePreset(index),
     showPlans,chatImages:()=>context().chat.flatMap(message=>Object.values(message.extra?.[KEY]?.views??{}).flatMap(view=>(view.slots??[]).flatMap(slot=>slot.versions??[]))),
-    settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,fixedScenes:0/* [add] 장수 설정이 없던 때의 기록 */,...value}),{reason:'복구 전',force:true});plusFollowNames(currentValue.presets,settings().presets);/* [add] 씬북+ ★ · 폴더 · 대표 그림도 따라옴 */context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},
+    settingsHistory:()=>settingsHistory(context().extensionSettings),restoreSettings:value=>{const currentValue=settings();preserveSettings(context().extensionSettings,cleanSettings({...currentValue,fixedScenes:0/* [add] 장수 설정이 없던 때의 기록 */,...value}),{reason:'복구 전',force:true});plusFollowNames(currentValue.presets,settings().presets);/* [add] 씬북+ ★ · 폴더 · 대표 그림도 따라옴 */context().saveSettingsDebounced();document.dispatchEvent(new Event('scenebook-settings-changed'));document.dispatchEvent(new Event('scenebook-plus-imported'));/* [add] 씬북+ 열려 있던 인물 탭이 옛 목록으로 다시 덮지 않게 */if(!workflowEnabled(settings())){clearInjection();automatic.stop();queue.cancelWaiting(item=>item.automatic);}},
     isImage:safeImagePath,review:reviewImage,queue:()=>queue.items,queuePaused:()=>queue.paused,usage:()=>sessionRequests,toggleQueue:()=>{limitPause=0;queue.toggle();},cancelQueue:()=>queue.cancelWaiting(),
     profiles:()=>context().extensionSettings.connectionManager?.profiles??[],
     responseLength:()=>{const c=context(),s=c.chatCompletionSettings;return c.mainApi==='openai'&&s?{chat:true,value:Number(s.openai_max_tokens)||0,context:Number(s.openai_max_context)||0}:{chat:false};},
