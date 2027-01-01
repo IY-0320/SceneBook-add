@@ -31,6 +31,7 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
+import { initCardPeople } from './src/addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
 import { plusPersonItem } from './src/addon/save-person.mjs'; // [add] 씬북+ 인물로 저장
 import { plusThumbNote } from './src/addon/preset-thumbs.mjs'; // [add] 씬북+ 삭제 안내
 import { migrateAddonSettings } from './src/addon/migrate.mjs';
@@ -1175,6 +1176,7 @@ function initialize() {
     if(c.eventTypes.MORE_MESSAGES_LOADED)c.eventSource.on(c.eventTypes.MORE_MESSAGES_LOADED,scheduleRender); // [add] 씬북+ '더 보기'로 불러온 예전 답변에도 그림
     if(c.eventTypes.MESSAGE_SWIPE_DELETED)c.eventSource.on(c.eventTypes.MESSAGE_SWIPE_DELETED,e=>{if(plusSwipeDeleted(context().chat[e?.messageId],Number(e?.swipeId),KEY))scheduleRender();}); // [add] 씬북+ 스와이프를 지우면 그림 기록 번호도 당김
     initSelectionDraw((index,selection)=>{try{openManual(index,selection);}catch(e){notice(e.message,true);}}); // [add] 씬북+ 드래그한 부분 그리기
+    initCardPeople(); // [add] 씬북+ 봇카드의 외형 태그
     plusWatchKey(c); // [add] 씬북+ NovelAI 키가 바뀌면 이전 잔액을 버림
     plusWatchRerender(scheduleRender); // [add] 씬북+ 번역 버튼 등으로 답변 글이 새로 그려지면 그림 다시 넣기
     // The chat's response length lives in SillyTavern's own settings: show its advice anew when they change.

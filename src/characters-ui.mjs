@@ -1,6 +1,7 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
 import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
 import { plusNamed } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장
+import { plusCardItems, plusImportSettings } from './addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
 
 // The people the AI may draw, with the look each one keeps between pictures.
@@ -16,13 +17,13 @@ export function charactersPage(page,{api,open,state}){
     function cardImport(){
         const cards=api.castCards?.()??[];
         if(!cards.length)return button('캐릭터 카드에서 가져오기',()=>{throw new Error('지금 채팅에 캐릭터가 없습니다.');},false,'fa-user-plus');
-        return actionMenu(cards.map(card=>({label:`${card.name}${card.player?' (나)':''}`,icon:card.player?'fa-user':'fa-user-plus',run:async()=>{
+        return actionMenu([...plusCardItems({api,scope:editingScope})/* [add] 씬북+ 카드에 적힌 태그 */,...cards.map(card=>({label:`${card.name}${card.player?' (나)':''}`,icon:card.player?'fa-user':'fa-user-plus',run:async()=>{
             if(drafts.some(x=>x.name===card.name))throw new Error(`“${card.name}”은 이미 있습니다.`);
             let looks=null;notice(`AI가 ${card.name}의 카드에서 외형 태그를 뽑는 중입니다 (AI 요청 1회).`);
             try{looks=await api.extractLooks(card);}catch(error){notice(`외형 태그를 뽑지 못해 카드 설명을 그대로 가져왔습니다 · ${error.message}`,true);}
             /* [add] 씬북+ 기다리는 사이 탭이 새로 그려졌으면 지금 목록에 더함 */if(!await plusAddPerson({page,add:page._plusAdd,api,scope:editingScope,contextKey,person:{id:crypto.randomUUID(),name:card.name,appearance:looks?.appearance??card.text,outfit:looks?.outfit??'',negative:'',player:card.player}}))return;
             if(looks)notice(`${card.name}의 외형 태그를 채웠습니다. 확인하고 고쳐 주세요.`);
-        }})),'캐릭터 카드에서 가져오기');
+        }}))],'캐릭터 카드에서 가져오기');
     }
     const scopeChoice=field('저장 범위',editingScope,{choices}),scopeHelp=el('p','ap2-muted');page.append(scopeChoice.wrap,scopeHelp,toolbar);
     // Selecting a layer reads it; it must never copy the previous layer
@@ -62,6 +63,7 @@ export function charactersPage(page,{api,open,state}){
     addField(world,fields,'world','세계관',c.world,{multiline:true,help:'시대·건축·문화권의 기본값. 본문에 명시된 사실을 우선합니다.'});
     addField(world,fields,'direction','연출 지시',c.direction,{multiline:true});
     addField(world,fields,'playerMode','플레이어',c.playerMode,{choices:[['auto','본문에 따라 판단'],['pov','화면 밖 · POV'],['visible','등장 가능']]});
+    plusImportSettings(page); // [add] 씬북+ 봇카드 · 월드인포에서 불러오기
     const readVisual=()=>({...readFields(fields),library:plusNamed(structuredClone(drafts),api.visualSettings(editingScope).library)/* [add] 씬북+ */});
     saveBar(page,()=>api.saveVisual(readVisual(),editingScope,contextKey));
     const copyActions=choices.filter(([where])=>where!==editingScope).map(([where,label])=>({label:`${label}로 복사`,icon:'fa-copy',run:async()=>{
