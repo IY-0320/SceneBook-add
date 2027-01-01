@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>씬북+  ·  새 기능 8가지 배치 시안</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#202428;--mut:#656a71;--sea:#006e60;--mint:#e2f6ef;--line:#dedfe2;--hot:#008b79;--paper:#f0f3f3}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.48 -apple-system,BlinkMacSystemFont,"Pretendard","Apple SD Gothic Neo","Noto Sans CJK KR","Malgun Gothic",sans-serif;letter-spacing:-.035em;word-break:keep-all}
+h1,h2,h3,p{margin:0}b,strong,h2,h3{font-weight:700}
+button,input,select,textarea{color:inherit;font:inherit;letter-spacing:inherit;min-width:0;border:none;border-radius:9px}
+button{background:none;cursor:pointer;padding:0;line-height:1.33}
+button:not(:disabled):hover{filter:brightness(.95);box-shadow:inset 0 0 0 2px #11857959}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid #2684d7;outline-offset:1px}
+svg{width:1.14em;height:1.14em;flex:none;vertical-align:-.2em}
+.row,.between,.line,.btn,.tab,.seg,.bar,.mark,.nav,.stage{display:flex;align-items:center;gap:8px}
+.between,.bar{justify-content:space-between}
+.grow{flex:1;min-width:0}.stack{display:flex;flex-direction:column;gap:12px}.sm{font-size:13px}.muted,small{color:var(--mut);font-size:13px}.green{color:var(--sea)}.mono{font-variant-numeric:tabular-nums;letter-spacing:0}
+.brand{display:flex;gap:10px;align-items:center;font-size:19px;font-weight:800}
+.mark{background:#0a7167;color:white;padding:8px;border-radius:11px}
+.brand small{font-size:14px;font-weight:500;padding-left:10px;border-left:1px solid #cbd0d0}
+#tour{max-width:1140px;margin:auto;padding:17px 25px 32px}
+.bar{padding-bottom:14px;border-bottom:1px solid #cdd5d4}
+.layout{display:grid;grid-template-columns:218px minmax(0,1fr);gap:34px;padding-top:24px}
+#rail{padding-top:6px}
+#rail button{display:flex;text-align:left;align-items:center;font-size:14px;font-weight:600;gap:11px;padding:14px 10px;width:100%;margin:2px 0}
+#rail button b{font-size:12px;color:#777f80;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#rail button.active{background:#164741;color:white}
+#rail .active b{color:#9be9d8}
+.legend{font-size:13px;color:var(--mut);border-top:1px solid #cdd5d4;padding:16px 5px;margin-top:18px;line-height:1.7}
+.legend b{display:block;color:var(--sea);margin-bottom:4px}
+h1{font-size:28px;line-height:1.3;letter-spacing:-.05em}
+h1 span{color:var(--sea);margin-right:10px;letter-spacing:-.035em}
+#tip{margin:7px 0 17px;font-size:15px;color:#475153}
+.nav button,.devices button{display:flex;align-items:center;justify-content:center;gap:6px;background:#fff;border:1px solid #d5dcdb;border-radius:10px;min-height:37px;padding:0 12px;font-size:14px;font-weight:600}
+.nav .next,.devices button.on{background:#213e3a;color:#fff;border-color:#213e3a}
+.devices{display:flex;gap:5px}
+.nav small{min-width:49px;text-align:center}
+#views,.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+#views.single{grid-template-columns:1fr}#views.chosen{grid-template-columns:minmax(0,410px);justify-content:center}
+.stage{font-size:14px;color:#485353;font-weight:600;margin:0 0 10px 3px;gap:9px}
+.stage b,.flag{font-size:12px;color:var(--sea);font-weight:bold;background:#daece7;border-radius:6px;display:inline-block;padding:4px 8px}
+.pane{min-width:0;container-type:inline-size}
+.stage b{background:#cee8e0}
+.frame{background:#fff;border-radius:17px;box-shadow:0 5px 18px #133e3810,0 0 0 1px #17292312;overflow:hidden;font-size:14px;min-height:494px;display:flex;flex-direction:column}
+.frame .top{padding:14px 16px 12px;gap:6px;display:flex;align-items:center;font-size:16px}
+.top>.grow{font-size:12px;color:#797e84}
+.top .x{font-size:19px;margin-left:7px}
+.top .help{color:#565a5f;background:#f0f0f1;border-radius:7px;padding:6px 9px;font-size:12px}
+.tabs{display:flex;align-items:stretch;gap:5px;padding:1px 12px 10px;overflow-x:auto;scrollbar-width:none}
+.tab{justify-content:center;flex:1;white-space:nowrap;gap:5px;background:#f0f0f2;color:#575b5f;padding:9px 8px;border-radius:20px;font-size:13px;font-weight:600}
+.tab.on{background:#252729;color:#fff}
+.body{display:flex;flex-direction:column;gap:11px;padding:2px 14px 15px}
+.studio{flex:1}
+.section{background:#f3f3f4;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:11px;border:1px solid #e6e6e8}
+.line{min-height:34px}
+.section h3,h3{font-size:15px}
+.btn{background:#e9eaec;padding:9px 12px;font-size:14px;font-weight:600;justify-content:center;min-height:39px}
+.major{background:#25272a;color:white}
+.full{width:100%}
+.hot{background:var(--mint)!important;border-color:transparent!important;box-shadow:0 0 0 1.65px var(--hot)!important;color:#075d53!important;border-radius:10px}
+.hot:hover{filter:brightness(.975)}
+.seg{padding:3px;gap:2px;border-radius:10px;background:#e4e5e8;font-size:13px;justify-content:space-around}
+.seg>*{padding:9px 3px;flex:1;min-height:35px;color:#54595e;text-align:center;border-radius:8px;font-weight:500;white-space:nowrap}
+.seg .on{background:#fff;color:#191a1b;font-weight:700;box-shadow:0 1px 4px #13232622}
+.seg.count>*:first-child{flex:1.65}
+.seg.count .on{background:#176f62;color:white}
+.hot .seg{background:#cfebe3}
+.split{height:1px;background:#dcdedf}
+.toggle{display:inline-block;width:36px;height:21px;background:#c4c6c9;border-radius:22px;padding:3px}
+.toggle:after{content:'';display:block;background:white;width:15px;height:15px;border-radius:50%}
+.toggle.y{background:var(--sea)}.toggle.y:after{margin-left:auto}
+input:not([type=checkbox]),select,textarea{background:#fff;border:1px solid #ced1d4;display:block;width:100%;padding:9px 10px;font-size:14px;min-height:39px}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--sea);flex:none}
+label{display:block;font-weight:600;font-size:13px}
+label input,label select,label textarea{margin-top:5px;font-weight:400}
+label.row{cursor:pointer;font-size:14px}
+textarea{resize:vertical;line-height:1.5}
+.row select,.between select{width:auto;max-width:70%}
+.pic{display:block;object-fit:cover;width:100%;height:100%;background:#aac7d1}
+.thumb{border-radius:9px;overflow:hidden;width:84px;height:61px;flex:none}
+.mini{width:50px;height:50px}
+.ink{filter:grayscale(1) contrast(1.45)}
+.sun{filter:sepia(.55) contrast(.95) saturate(1.7) brightness(1.07)}
+.blue{filter:hue-rotate(36deg) saturate(.82) brightness(1.1)}
+.zoom .pic{transform:scale(1.5);transform-origin:85% 50%}
+.left .pic{transform:scale(1.6);transform-origin:23% 48%}
+.viewer{background:#161619;color:white;padding-bottom:10px}
+.viewer .top small{color:#c3c3c7}
+.viewer .hero{width:100%;height:210px}
+.viewer .menu{display:flex;flex-direction:column;background:#303034;margin:10px 12px;border-radius:12px;padding:8px;gap:4px}
+.menu button{padding:10px;display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;text-align:left}
+.menu .hot{color:#bbfff0!important;background:#13453e!important;box-shadow:0 0 0 1.5px #63dbc2!important}
+.actions{display:flex;justify-content:space-around;font-size:12px;margin-top:auto;color:#d9d9de}
+.actions span{display:grid;justify-items:center;gap:6px}.actions svg{font-size:17px}
+.checks label{padding:9px 0;border-bottom:1px solid #e1e2e5;gap:10px}
+.checks label:last-child{border:none}.checks small{font-weight:400}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.card{overflow:hidden;border:1px solid var(--line);text-align:left;background:#f5f5f6;border-radius:11px}
+.card .art{display:block;overflow:hidden;height:103px}
+.card .between{padding:10px;font-size:14px}
+.cards.list{grid-template-columns:1fr}
+.list .card{display:flex;align-items:center}.list .between{flex:1}
+.star{color:#c37908}.splash{height:100px;object-fit:cover;border-radius:9px}
+.figure{font-weight:750;font-size:30px;letter-spacing:-.04em}
+.progress{background:#d7dadd;border-radius:8px;height:9px;overflow:hidden}.progress:after{display:block;width:40%;height:100%;content:'';background:#088576}
+#modebar{display:none}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;width:max-content;max-width:90vw;color:white;background:#174943;z-index:4;border-radius:12px;padding:14px 19px;box-shadow:0 3px 18px #12151533}
+[hidden]{display:none!important}
+.sheet{padding:12px;gap:9px}
+.footer{color:#626a6e;font-size:12px;margin-top:17px;text-align:center}
+fieldset{border:none;padding:0;margin:0;min-width:0}
+summary{cursor:pointer;font-weight:600}
+details[open]>summary{margin-bottom:9px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f4f5;border-radius:10px;padding:12px;font:13px/1.65 monospace}
+@container (min-width:610px){
+.studio{display:grid;grid-template-columns:136px minmax(0,1fr)}
+.tabs{flex-direction:column;padding-right:4px}
+.tab{border-radius:9px;justify-content:flex-start;padding:12px;flex:none;background:#fff;gap:12px;font-size:14px}
+.tab.on{background:#e4e6e8;color:#232426}
+.frame .top{padding:16px 19px}
+.frame .body{padding:6px 18px 22px;gap:15px}
+.frame .section{padding:18px;gap:14px}
+.frame .cards:not(.list){grid-template-columns:repeat(4,1fr)}
+.frame .hero{height:293px;object-fit:contain;background:#0d0e10}
+.viewer .menu{flex-direction:row;justify-content:space-evenly}
+.frame{font-size:15px}
+.col2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+}
+@container (max-width:352px){
+.frame .top{padding:12px;font-size:15px}
+.frame .body{padding:3px 10px 12px}
+.section{padding:10px}
+.seg,.tab{font-size:12px}
+.seg>*{padding:9px 1px}
+.seg.count>*:first-child{flex:1.8}
+.tabs{gap:4px;padding:1px 8px 8px}
+.tab{padding:8px 6px}
+.frame .btn{font-size:13px;padding:9px}
+.frame .help{display:none}
+.smallhide{display:none}
+}
+@media(max-width:1050px){
+.layout{display:block;padding-top:16px}#rail{display:none}#tour{max-width:900px}
+}
+@media(max-width:779px){
+#tour{max-width:480px;padding:12px 14px 24px}.bar{padding-bottom:10px}
+.devices,#views>.pane:not(.current),.brand small{display:none}
+#views{display:block}#modebar{display:flex}
+h1{font-size:22px}#tip{margin:6px 0 12px;font-size:14px}
+.nav button{padding:0 10px;font-size:13px}.nav{gap:5px}
+.stage{font-size:13px;margin-top:12px}
+.frame{min-height:0}.brand{font-size:16px;gap:6px}.mark{padding:6px}
+}
+@media(max-width:365px){.nav small{display:none}}
+#print{display:none}
+.slide{width:430px;height:858px;overflow:hidden;background:var(--paper);padding:23px 22px 15px;position:relative}
+.slide h1{font-size:24px;margin:17px 0 7px}
+.slide p{margin-bottom:17px;color:#424c4f;font-size:14px}
+.slide .brand{font-size:15px}
+.slide .mark{padding:6px}
+.slide .pagefoot{position:absolute;bottom:15px;left:22px;right:22px;font-size:12px;color:#586365}
+.board{width:910px;background:var(--paper);padding:27px 36px 29px}
+.board h1{margin:17px 0 8px}
+.board p{margin-bottom:20px;color:#424c4f;font-size:16px}
+.board .duo{gap:26px}
+.board .frame{height:calc(100% - 38px)}
+@page{size:430px 858px;margin:0}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}#tour,#toast{display:none}#print{display:block}.slide{break-after:page}.slide:last-child{break-after:auto}}
+</style></head><body>
+<main id="tour">
+<header class="bar"><div class="brand"></div><div class="nav"><button data-a="prev" aria-label="이전 기능">‹ 이전</button><small class="mono" id="pos"></small><button class="next" data-a="next">다음 ›</button></div></header>
+<div class="layout"><aside id="rail"><nav id="index"></nav><div class="legend"><b>초록색 부분을 눌러 보세요.</b>설정과 태그는 예시입니다.<br>저장이나 생성 요청은 전송되지 않습니다.</div></aside>
+<section><div class="between"><h1 id="title"></h1><div class="devices"><button data-a="pair">두 화면 비교</button><button data-a="wide">PC</button></div></div>
+<p id="tip"></p><div id="modebar" class="seg"></div><div id="views"></div>
+<footer class="footer">씬북+ 기능 배치 시안　·　예시 데이터 사용　·　실제 저장 및 차감 없음</footer></section></div></main>
+<div id="print"></div><div id="toast" role="status" hidden></div>
+<script>
+const cafe="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2MDAgNDIwIj4KPGRlZnM+CjxsaW5lYXJHcmFkaWVudCBpZD0iZ2xhc3MiIHgyPSIuMiIgeTI9IjEiPjxzdG9wIHN0b3AtY29sb3I9IiM2Mzg0OWUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNmMWQ0YjAiLz48L2xpbmVhckdyYWRpZW50Pgo8bGluZWFyR3JhZGllbnQgaWQ9Indvb2QiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iIzM3MmUzYiIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2FlNTg0NyIvPjwvbGluZWFyR3JhZGllbnQ+CjxyYWRpYWxHcmFkaWVudCBpZD0ibGFtcCI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZGU5MSIgc3RvcC1vcGFjaXR5PSIuOCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2ZmZjFiMSIgc3RvcC1vcGFjaXR5PSIwIi8+PC9yYWRpYWxHcmFkaWVudD4KPHBhdHRlcm4gaWQ9InJhaW4iIHdpZHRoPSI1OSIgaGVpZ2h0PSIxMTAiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPjxwYXRoIGQ9Ik0xOSAxMGwtMyAxOG0yMyAxNGwtNSAzMG0yMS00OWwtMyAxNE0xNCA4M2wtNCAyMiIgc3Ryb2tlPSIjZTRmN2ZmIiBzdHJva2Utd2lkdGg9IjIiIG9wYWNpdHk9Ii41NSIvPjxjaXJjbGUgY3g9IjE0IiBjeT0iMzMiIHI9IjIiIGZpbGw9IndoaXRlIiBvcGFjaXR5PSIuNTUiLz48L3BhdHRlcm4+CjxwYXR0ZXJuIGlkPSJ3aW5kb3dzIiB3aWR0aD0iNTIiIGhlaWdodD0iNjYiIHBhdHRlcm5Vbml0cz0idXNlclNwYWNlT25Vc2UiPjxwYXRoIGQ9Ik00IDdoN3YxM2gtN3ptMTggMjJoOHYxMmgtOHptMTcgMjBoN3YxM2gtN3oiIGZpbGw9IiNmZmMzOTUiLz48L3BhdHRlcm4+CjxnIGlkPSJmYWNlIj4KPHBhdGggZD0iTS00NSAxMEwtMzcgLTYxTDQ0IC02Nkw1MyAtMVE1MiAyOSAxOCA0NlEtMyA0OCAtMzUgMjBaIiBmaWxsPSIjZmZkN2JjIi8+CjxwYXRoIGQ9Ik0tMjAgLTEwcTEwIDEwIDIyIDBtMjIgMHExMCAxMCAxOCAtMSIgc3Ryb2tlPSIjZWQ5NTc5IiBzdHJva2Utd2lkdGg9IjkiIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii41Ii8+CjxwYXRoIGQ9Ik0tMjMgLTIzcTEyIC0xMCAyMyAtNG0yMyAtMnE4IC00IDE3IC0xIiBzdHJva2U9IiM1NzNiNDIiIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iMiIvPgo8cGF0aCBkPSJNLTIzIC0xNnExNCAtOSAyNiAxcS0xMiAxMiAtMjYgLTFNMjQgLTE1cTkgLTEwIDE5IC0zcS0xMCAxMiAtMTkgMyIgZmlsbD0iI2ZmZjdlZCIvPgo8ZyBmaWxsPSIjNTYzMDM1Ij48ZWxsaXBzZSBjeD0iLTYiIGN5PSItMTUiIHJ4PSI1IiByeT0iNiIvPjxlbGxpcHNlIGN4PSIzNSIgY3k9Ii0xNyIgcng9IjQiIHJ5PSI2Ii8+PC9nPgo8cGF0aCBkPSJNLTI2IC0xOXExMiAtNCAyOSA0cS0yMSAtMiAtMjkgLTRtNTAgNHE5IC05IDIyIC02cS00IDQgLTIyIDYiIGZpbGw9IiMzMDI2MzQiIHN0cm9rZT0iIzMwMjYzNCIgc3Ryb2tlLXdpZHRoPSIyIi8+CjxwYXRoIGQ9Ik0tOCAtMTdoM20zOCAtMmgzIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjMiLz4KPHBhdGggZD0iTTE0IDJsNCAtMk04IDE0cTkgMyAxNyAtMiIgc3Ryb2tlPSIjYTg1NDRlIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CjwvZz4KPGcgaWQ9ImN1cCI+PHBhdGggZD0iTTAgMGg0MWwtNSAzMWgtMzJaIiBmaWxsPSIjZjllYWNhIi8+PHBhdGggZD0iTTQwIDVxMjQgMCAwIDE2IiBmaWxsPSJub25lIiBzdHJva2U9IiNmOWVhY2EiIHN0cm9rZS13aWR0aD0iNSIvPjxlbGxpcHNlIGN4PSIyMSIgY3k9IjEiIHJ4PSIyMSIgcnk9IjMiIGZpbGw9IiM4YzU1NDAiLz48L2c+CjwvZGVmcz4KPHBhdGggZmlsbD0idXJsKCNnbGFzcykiIGQ9Ik0wIDBoNjAwdjQyMEgweiIvPgo8cGF0aCBkPSJNMCAyMjNoMzJ2LTEzMmg2MHY1OGg0OHY3NmgyNXYtMTAyaDcwdjQzaDYwdi0xMDloNDB2NzdoNTV2MjY2SDAiIGZpbGw9IiM0NTU5NzIiIG9wYWNpdHk9Ii42NSIvPgo8cGF0aCBkPSJNMCAyMjNoMzJ2LTEzMmg2MHY1OGg0OHY3NmgyNXYtMTAyaDcwdjQzaDYwdi0xMDloNDB2NzdoNTV2MjY2SDAiIGZpbGw9InVybCgjd2luZG93cykiLz4KPHBhdGggZD0iTTAgMGg0MTB2Mzg1SDB6IiBmaWxsPSJ1cmwoI3JhaW4pIi8+CjxwYXRoIGZpbGw9IiMyNDI5MzgiIGQ9Ik0xMDUgMGgxMnYzMzRoLTEyek0zMTEgMGgxM3YzMzRoLTEzek0wIDc2aDQwMHY4SDB6TTAgMzA2aDQwMHY0MkgweiIvPgo8cGF0aCBmaWxsPSJ1cmwoI3dvb2QpIiBkPSJNMzc2IDBINjAwdjQyMEgzNzZ6Ii8+PHBhdGggZD0iTTM4MSA3Mkg2MDBNMzgxIDE0OEg2MDAiIHN0cm9rZT0iIzI2MWUyYiIgc3Ryb2tlLXdpZHRoPSIxNCIvPgo8dXNlIGhyZWY9IiNjdXAiIHg9IjM5OCIgeT0iMzMiLz48dXNlIGhyZWY9IiNjdXAiIHg9IjQ2NSIgeT0iMzMiLz48dXNlIGhyZWY9IiNjdXAiIHg9IjUzMSIgeT0iMzMiLz4KPHBhdGggZD0iTTM1MSAwdjY0IiBzdHJva2U9IiMxNTE1MjAiIHN0cm9rZS13aWR0aD0iNCIvPjxjaXJjbGUgY3g9IjM1MCIgY3k9IjkxIiByPSI5MCIgZmlsbD0idXJsKCNsYW1wKSIvPjxjaXJjbGUgY3g9IjM1MCIgY3k9IjkxIiByPSIxNSIgZmlsbD0iI2ZmZTZhYSIvPjxwYXRoIGQ9Ik0zMTAgODdxMzkgLTcxIDgwIDAiIGZpbGw9IiM0MTJmMzAiLz4KPGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDg0IDIwMykgc2NhbGUoLS45NSAuOTUpIj4KPHBhdGggZD0iTS03MSAtMTdRLTgyIC0xMDIgLTE0IC05OFE2NyAtMTA0IDY4IC04TDUxIDg3SC02NVoiIGZpbGw9IiNiYjYyNDAiLz4KPHBhdGggZD0iTS0xOSA1aDQwdjcxSC0xOXoiIGZpbGw9IiNlOWExN2MiLz4KPHBhdGggZD0iTS05MyAyMDhsMTEgLTExMHE1IC0yNiA1MSAtMzVsOSAtMTcgMjQgMjQgMjQgLTE4IDE1IDE3cTQyIDEwIDQ0IDMwbDE1IDEwOSIgZmlsbD0iI2ZmZjRkYiIvPgo8cGF0aCBkPSJNLTQ1IDY4bDEyIC01IDYgNDNoNThsNiAtNDMgMTIgNyAxNCAxMzRoLTEyOFoiIGZpbGw9IiMzNjMwM2EiLz4KPHVzZSBocmVmPSIjZmFjZSIvPgo8cGF0aCBkPSJNLTQxIDMwUS0yMiA4IC0xNCAtNTJRMjIgLTE2IDM4IC0zMUwxMCAtNjlRMzEgLTQyIDQ5IC0zNFE0OSAtOSA0MiAyOFE4MyAtMTggNTYgLTY1UTMzIC0xMDcgLTE2IC0xMDRRLTg2IC0xMDcgLTcxIDZMLTU0IDU0WiIgZmlsbD0iI2Y5YmY2ZSIvPgo8cGF0aCBkPSJNLTYzIC0yNFEtNzAgLTk2IC00IC05N3EtNDMgMTIgLTU5IDczTS0zMiAtNTFRMCAtODIgMjggLTYxUS0xMSAtNjggLTMyIC01MSIgZmlsbD0iI2ZmZTlhNiIvPgo8cGF0aCBkPSJNLTYxIDE0cS02OSA4IC0yNiA2M3E3IC0zMiAzNSAtNDEiIGZpbGw9IiNlYzk2NTAiLz4KPC9nPgo8cGF0aCBkPSJNMCAzNDdINjAwdjczSDAiIGZpbGw9IiM2NzNlM2QiLz48cGF0aCBkPSJNMCAzNDJINjAwdjIySDAiIGZpbGw9IiNjYjgxNjIiLz48dXNlIGhyZWY9IiNjdXAiIHg9IjM4OCIgeT0iMzIzIi8+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE3OSAxODkpIHJvdGF0ZSg2KSI+CjxwYXRoIGQ9Ik0tODggLTI1cTEzIC0xMTcgMTEyIC04NFExMTggLTk4IDY2IDc2UTMwIDk0IC03NyA4MVoiIGZpbGw9IiMyMzIzMzkiLz4KPHBhdGggZmlsbD0iI2YyYWQ4OCIgZD0iTS0xNyAxaDM2djc4aC00NXoiLz48dXNlIGhyZWY9IiNmYWNlIi8+CjxwYXRoIGZpbGw9IiMyNDIyMzciIGQ9Ik0tNjUgNzhRLTQxIDQxIC0zNCAtMzJRLTE4IC0xMiA4IC0xOFEtMTQgLTQwIC0xMCAtNjZROSAtMjQgMzEgLTI0TDE3IC02MFE0NSAtMjYgNjAgLTMwTDQwIC04MVExOSAtMTE5IC0zMSAtOTZRLTEwOSAtNzQgLTY1IDc4Ii8+CjxwYXRoIGQ9Ik0tNzkgMlEtODggLTEwMCAtNiAtMTAyUS03OSAtNzggLTc5IDJNLTU4IC0yOVEtNDIgLTc5IC03IC04NVEtNDggLTYyIC01OCAtMjlNMSAtMTAwUTQwIC05MCA1NCAtNTdRMjMgLTkyIDEgLTEwMCIgZmlsbD0iIzU1NTU3MyIvPgo8cGF0aCBkPSJNLTU5IDQ5cS00NCAtMiAtNjEgNjNsLTI4IDE0M2gyNzdMOTQgMTE0UTg2IDUzIDMxIDUybC0yMSA4OSIgZmlsbD0iIzI1MjczNyIvPgo8cGF0aCBmaWxsPSIjNDE0MTU2IiBkPSJNLTUxIDU0bDIyIC0xMiA0OCAxMzQgLTgyIC03MyAyMCAtMTQgLTMwIC01ek0yNiA0MmwzNSAyMyAtMTYgMTYgMTkgMTEgLTQ1IDg0eiIvPgo8cGF0aCBkPSJNLTM0IDU2cTM1IDE1IDYxIDBsLTExIDkyeiIgZmlsbD0iI2Y0ZDRiMyIvPgo8Y2lyY2xlIGN4PSItMzYiIGN5PSI1IiByPSI0IiBmaWxsPSIjZmZjODg4Ii8+PHBhdGggZD0iTS0zNiA1djIwIiBzdHJva2U9IiNmZmJlN2QiIHN0cm9rZS13aWR0aD0iMiIvPgo8L2c+CjxnIHRyYW5zZm9ybT0idHJhbnNsYXRlKDI4MCAzMjYpIHJvdGF0ZSgtMTIpIj4KPHBhdGggZD0iTTAgODVWLTQ0YzAgLTM0IDM5IC0zNCAzOSAwIiBmaWxsPSJub25lIiBzdHJva2U9IiM3NzJkMzAiIHN0cm9rZS13aWR0aD0iMTEiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8cGF0aCBkPSJNLTMzIDEzNkwtMzkgLTEwTC0xNCA5TDAgLTE2TDE3IDE0TDQzIC03TDE3IDEzOFoiIGZpbGw9IiNjZjM1MzMiLz48cGF0aCBmaWxsPSIjZmY3NjUwIiBkPSJNLTE2IDEzMUwtMTQgOUwwIC0xNkwtNCAxMzJaTTIgMTMyTDE3IDE0TDQzIC03TDEwIDEzMloiLz4KPHBhdGggZD0iTS0zNSA1MGg2NXYxMmgtNjV6IiBmaWxsPSIjODkyNjM4Ii8+CjxwYXRoIGQ9Ik0tNzkgNDJxMTkgLTkgMzAgLTIzUS0xOCA3IDUgMTJxMTQgNCAyIDE0cTEyIDggMSAxM3E0IDkgLTYgMTJsLTU5IDEzIiBmaWxsPSIjZmZjZWIwIi8+CjxwYXRoIGQ9Ik0tMjAyIDI3bDEzNCAxIDI1IDU1IC0xNzYgNDQiIGZpbGw9IiMzMDMzNDYiLz4KPC9nPgo8L3N2Zz4K";
+const paths={
+book:'M12 6Q7 3 2 5V19Q7 17 12 20Q17 17 22 19V5Q17 3 12 6V20 M17 8V14 M14 11H20',
+home:'M3 10L12 3L21 10V21H15V14H9V21H3Z',pen:'M4 16L17 3L21 7L8 20L3 21ZM14 6L18 10',
+gear:'M3 6H8M12 6H21M3 12H14M18 12H21M3 18H6M10 18H21M8 4H12V8H8ZM14 10H18V14H14ZM6 16H10V20H6Z',
+user:'M7 8a5 5 0 1 0 10 0a5 5 0 1 0 -10 0M3 21Q4 15 12 15Q20 15 21 21Z',
+photo:'M3 4H21V20H3ZM3 17L9 11L13 15L16 12L21 17M15 8H16',
+eye:'M2 12Q12 -3 22 12Q12 27 2 12M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+grid:'M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z',
+list:'M4 6H5M4 12H5M4 18H5M10 6H21M10 12H21M10 18H21',more:'M4 12H5M11 12H12M18 12H19',
+x:'M6 6L18 18M6 18L18 6',up:'M6 15L12 9L18 15',down:'M6 9L12 15L18 9',right:'M9 6L15 12L9 18',
+go:'M4 12H20M14 6L20 12L14 18',add:'M5 12H19M12 5V19',
+world:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M3 12H21M12 3Q4 12 12 21Q20 12 12 3',
+refresh:'M20 11A8 8 0 1 0 18 18M14 11H20V5',save:'M4 4H17L21 8V21H4ZM8 4V10H16V4M8 21V14H16V21',
+next:'M2 5H15V18H2ZM8 12H22M17 7L22 12L17 17',
+tag:'M3 3H12L22 13L13 22L3 12ZM8 8H8.5',
+check:'M4 12L10 18L21 6',coins:'M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 7L16 12L12 17L8 12Z',
+folder:'M3 5H10L12 8H21V20H3Z',wand:'M2 20L15 7L18 10L5 23ZM10 12L13 15M19 1V6M16.5 3.5H21.5M6 4V9M3.5 6.5H8.5M19 15V20M16.5 17.5H21.5',
+comic:'M3 3H21V21H3ZM3 11H21M12 11V21',back:'M20 12H4M10 6L4 12L10 18'
+}
+const I=k=>'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="'+(k==='more'?4:1.9)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'
+const $=s=>document.querySelector(s), num=n=>String(n).padStart(2,'0'), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const info=[
+['그릴 장수 지정','그림 설정  ›  그림 형식','그릴 장수 확인','AI 자동일 때만 최대 장수를 정해요. 3장을 고르면 짧은 답변도 세 장면으로 나눠 그려요.'],
+['이전 장면 이어 그리기','시작  ›  자동 삽화','답변이 바뀔 때','같은 장면이 이어지는 동안은 답변이 바뀌어도 자동으로 연결돼요. 이야기에서 달라진 부분만 바뀌어요.'],
+['답변 전체를 웹툰·만화로','답변의 마법봉  ›  수동 생성','컷 나누기  ›  콘티 확인','AI가 답변 8문단을 3장 9칸으로 나눠요. 그림을 요청하기 전에 칸별 태그와 대사를 고칠 수 있어요.'],
+['프리셋 썸네일','그림체 프리셋  ›  사진','시작  ›  프리셋 빠른 선택','썸네일은 프리셋 선택창의 ‘사진’ 보기에서만 보여요. 그림체를 고르면 시작 화면에는 이름만 남아요.'],
+['안라스 잔액과 V5 할당량','시작  ›  자동 삽화 위','계정 사용량 상세','시작 화면에서 잔액을 확인해요. V5 잔여량과 갱신 시각은 조회할 수 있을 때만 표시해요.'],
+['삽화 속 NPC 바로 저장','채팅 삽화  ›  더 보기','인물 선택  ›  태그 확인','카페 직원을 ‘유진’으로 저장해요. 그림을 분석하지 않고 생성할 때 사용한 외형과 복장 태그를 가져와요.'],
+['봇카드로 NAI 태그 공유','실리태번  ›  캐릭터 편집','전용 입력란 펼치기','캐릭터 설명과 별개로 NAI 태그를 적어요. 받은 카드로 채팅을 열면 씬북+ 인물에 외형과 복장이 등록돼요.'],
+['월드인포에서 인물 가져오기','씬북+  ›  인물','월드인포 선택  ›  골라 저장','여러 인물이 나오는 봇은 월드인포의 전용 태그를 읽어요. 자동 등록하거나 필요한 인물만 고를 수 있어요.']
+]
+let n=0,phase=0,wide=false,timer
+const fresh=()=>({amount:3,cap:3,auto:true,linked:true,editCarry:false,look:0,pics:1,person:1,scope:0,tags:[['서연','girl, short hair, black hair','black coat','glasses'],['유진','girl, blonde hair, brown eyes','white shirt, black apron','hat']],card:['서연','girl, black hair, bob cut, brown eyes','black coat, ivory sweater','long hair, glasses'],world:[true,true,false],policy:1,parts:[true,true,true,true],mode:'plan',format:0,panels:0,balloon:true,edits:{},shown:true})
+let S=fresh()
+const brand='<span class="mark">'+I('book')+'</span>씬북+ <small>새 기능 배치 시안</small>'
+$('.brand').innerHTML=brand
+const B=(s,a,c='',k='')=>'<button type="button" class="btn '+c+'" data-a="'+a+'">'+(k?I(k):'')+s+'</button>'
+const img=(c='')=>'<img alt="비 오는 카페에서 우산을 접는 서연과 직원 유진" class="pic '+c+'" src="'+cafe+'">'
+const thumb=c=>'<div class="thumb '+c+'">'+img()+'</div>'
+const row=(a,b)=>'<div class="between">'+a+b+'</div>',head=(a,b='')=>row('<h3>'+a+'</h3>',b)
+const sec=(h,c,cl='')=>'<div class="section '+cl+'">'+(h?head(h,I('up')):'')+c+'</div>'
+const note=x=>'<div class="muted">'+x+'</div>'
+const line='<div class="split"></div>',flag=s=>'<span class="flag">'+s+'</span>'
+const sg=(key,opts,v,cl='')=>'<div class="seg '+cl+'">'+opts.map((s,j)=>key?'<button data-a="'+key+':'+j+'" aria-pressed="'+(v===j)+'" class="'+(v===j?'on':'')+'">'+s+'</button>':'<span class="'+(v===j?'on':'')+'">'+s+'</span>').join('')+'</div>'
+const headerBar=(t,desc='',st=false)=>'<div class="top"><b>'+t+'</b><span class="grow">'+desc+'</span>'+(st?'<span class="help">ⓘ　사용법</span>':'')+'<span class="x">'+I('x')+'</span></div>'
+const box=(t,content,desc='')=>'<div class="frame">'+headerBar(t,desc)+'<div class="body">'+content+'</div></div>'
+const toggle=y=>'<span class="toggle '+(y?'y':'')+'"></span>'
+const check=(name,desc,key,i,on,off=false)=>'<label class="row"><input type="checkbox" data-key="'+key+'" data-i="'+i+'" '+(on?'checked':'')+(off?' disabled':'')+'><span class="grow">'+name+'</span><small>'+desc+'</small></label>'
+const field=(t,k,v)=>'<label>'+t+'<input value="'+esc(v)+'" data-field="'+k+'"></label>'
+function studio(tab,body){
+const tabs=['시작','프롬프트','그림 설정','인물','참조','표시','갤러리','작업'],icons=['home','pen','gear','user','photo','eye','grid','list']
+return '<div class="frame">'+headerBar('씬북+','',true)+'<div class="studio"><div class="tabs">'+tabs.map((t,i)=>'<span class="tab '+(i===tab?'on':'')+'">'+I(icons[i])+t+'</span>').join('')+'</div><div class="body">'+body+'</div></div></div>'}
+const sizes=['AI 자동','1장','2장','3장','4장','5장','6장']
+function amount(v,k='amount'){return head('그릴 장수',flag(v?'정확히 '+v+'장':'AI가 결정'))+sg(k,sizes,v,'count')+(v?note('답변 하나에 그림 '+v+'장을 생성합니다.'):row('<span>최대 장수</span>','<select aria-label="최대 장수" data-sel="cap">'+sizes.slice(1).map((s,i)=>'<option value="'+(i+1)+'" '+(i+1===S.cap?'selected':'')+'>'+s+'</option>').join('')+'</select>'))}
+function setting(d){
+let v=d?S.amount:0
+return studio(2,sec('그림 크기',row('<b>세로</b>','<span>832 × 1216　'+I('down')+'</span>')+line+row('장면에 맞춰 세로·가로 바꾸기',toggle(true)))+
+ sec('그림 형식',sg('', ['삽화','웹툰 컷','흑백 만화','컬러 만화','세로 웹툰'],0)+note('답변에서 장면을 골라 한 장씩 그립니다.'))+
+ sec('',amount(v,d?'amount':'pick'),'hot')+(v?note('장면과 구도는 AI가 정합니다.'):note('답변 분량에 맞춰 1~'+S.cap+'장을 그립니다.')))}
+function viewer(which){
+const menu=[['next','이어 그리기 기준으로',1],['user','인물로 저장',5],['photo','프리셋 대표 그림으로',3]]
+return '<div class="frame viewer">'+headerBar('채팅 삽화','<small>비 오는 카페　·　1 / 3</small>')+img('hero')+'<div class="menu">'+menu.map(([i,t,l])=>'<button class="'+(l===which?'hot':'')+'" data-a="menu:'+l+'">'+I(i)+'<span class="grow">'+t+'</span>'+I('right')+'</button>').join('')+'</div><div class="actions">'+['수정','재생성','저장','더 보기'].map((s,j)=>'<span>'+I(['pen','refresh','save','more'][j])+s+'</span>').join('')+'</div></div>'}
+function autoSettings(){
+return studio(0,sec('자동 삽화',row('<b>자동으로 그리기</b>',toggle(true))+note('답변 1개마다　·　삽화 3장')+line+
+ '<div class="stack hot" style="padding:12px"><button data-a="autolink" aria-pressed="'+S.auto+'" class="between"><b>같은 장면 자동 이어 그리기</b>'+toggle(S.auto)+'</button>'+
+ note(S.auto?'같은 장면이면 다음 답변의 그림도 이어 그립니다.':'그림마다 새로 설정합니다.')+'</div>'+
+ (S.auto&&S.linked?'<div class="row">'+thumb('')+'<div class="grow"><b>비 오는 카페</b><div class="green sm">● 자동 연결 중</div></div></div><div class="row">'+B('변경','detailsCarry','grow','pen')+B('해제','unlink','grow')+'</div>':S.auto?B('비 오는 카페 다시 연결','relink','','refresh'):''))+
+ B('답변별 예시 보기','example','','list'))}
+function carry(){
+if(S.editCarry)return box('이어 그리기 설정','<div class="row">'+thumb('')+'<div><b>비 오는 카페</b>'+note('기준 삽화　·　서연과 카페 직원')+'</div></div>'+
+sec('',head('이어 쓸 설정')+'<div class="checks">'+['서연의 복장·헤어','장소','시간·조명·날씨','소품'].map((t,i)=>check(t,['검은 코트, 단발','카페 창가','비 오는 저녁','빨간 우산'][i],'parts',i,S.parts[i])).join('')+'</div>','hot sheet')+
+ note('표정과 자세, 대사, 구도는 새 장면에 맞춰 바뀝니다.')+B('선택 항목 적용','carry','major','check'))
+let list=[['첫 답변','서연이 카페에 들어와 빨간 우산을 접었다.','비 오는 카페 · 검은 코트 · 빨간 우산'],['다음 답변','창가에 앉으며 살짝 웃었다.','옷차림과 배경은 그대로, 표정과 자세만 변경'],['그다음 답변','코트를 벗어 의자에 걸었다.','카페는 유지하고 코트는 의자에 걸린 상태로 변경'],['장면 전환','다음 날 아침, 집에서 눈을 떴다.','카페 연결 종료 · 집에서 새 장면 시작']]
+return box('장면이 이어지는 예시',list.map(([a,b,c],i)=>'<div class="section sheet '+(i===1?'hot':'')+'">'+row('<b>'+a+'</b>',flag(['시작','자동 연결','변화 반영','새 장면'][i]))+'<div>'+b+'</div>'+note(c)+'</div>').join(''),'자동 연결을 켠 경우')}
+const account=()=>'<div class="row" style="gap:7px">'+B('안라스 1,250　·　V5 잔여 12/30회','menu:4','grow '+(n===4?'hot':''),'coins')+B('<span style="position:absolute;clip-path:inset(100%);height:1px;overflow:hidden">새로고침</span>','refresh','','refresh')+'</div>'
+const styles=['수채화, 비 오는 오후','흑백 만화','노을빛 필름','파스텔 애니']
+function home(){return studio(0,account()+sec('',head('자동 삽화',I('down'))+note('답변 1개마다 3장　·　같은 장면 자동 연결 중'))+sec('프리셋 빠른 선택','<div class="sm">적용할 프리셋</div><button class="row '+(n===3?'hot':'')+'" style="padding:12px;text-align:left;background:white" data-a="menu:3"><b class="grow">'+styles[S.look]+'</b>'+I('list')+'</button>'+note('이름을 누르면 그림체를 다시 고를 수 있습니다.'))+sec('',head('먼저 준비할 것','<b class="green sm">'+I('check')+' 연결됨</b>')))}
+function presets(){
+return box('그림체 프리셋','<input data-search="card" placeholder="프리셋 이름 또는 프롬프트 검색" aria-label="프리셋 검색">'+sg('pics',[I('list')+' 목록',I('grid')+' 사진'],S.pics,'hot')+head(I('folder')+'　즐겨찾기','<small>4개</small>')+'<div class="cards '+(S.pics?'':'list')+'">'+styles.map((s,i)=>'<button data-a="look:'+i+'" class="card '+(i===S.look?'hot':'')+'">'+ (S.pics?'<span class="art '+['','ink left','zoom sun','blue left'][i]+'">'+img()+'</span>':'')+'<span class="between"><b>'+s+'</b>'+(i===S.look?I('check'):'<span class="star">★</span>')+'</span></button>').join('')+'</div>'+note('적용 중　·　'+styles[S.look])+B('이 삽화를 대표 그림으로 등록','cover','','photo'))}
+function balance(){
+return box('계정 사용량',sec('',head('안라스 잔액',I('coins'))+'<div class="figure">1,250</div>'+line+row('구독분','<b>1,000</b>')+row('구매분','<b>250</b>'))+
+ sec('',head('V5 남은 할당량',S.shown?flag('40% 남음'):'')+(S.shown?'<div class="figure">12 <small>/ 30회</small></div><div class="progress"></div>'+row('다음 갱신','<b>오늘 오후 9시</b>'):note('조회 미지원 · NovelAI에서 확인해 주세요.')),'hot')+row('<small>마지막 확인　방금 전</small>',B('새로고침','refresh','','refresh'))+B(S.shown?'조회 미지원 예시 보기':'조회 가능 예시 보기','shown','sm'), '예시 계정')}
+function manual(){return box(I('wand')+'　수동 생성',sec('',row('<b>서연의 답변</b>','<small>본문 8문단</small>')+'<div>“밖에 비 많이 오죠?”<br>서연은 빨간 우산을 접고 카페 안을 둘러봤다. 창가에 빈자리가 하나 보였다. …</div>')+head('만드는 방법')+sg('', ['저장된 장면','AI가 장면 쓰기','직접 쓰기'],1)+
+ '<button class="hot row" style="padding:16px 12px;text-align:left" data-a="configure">'+I('comic')+'<div class="grow"><b>답변 전체 그리기</b>'+note('세로 웹툰 · 흑백 만화 · 컬러 만화')+'</div>'+I('right')+'</button>'+
+ sec('그림 설정',row('그림 형식','<b>삽화</b>')+line+row('이전 장면','<b>자동 · 비 오는 카페　'+I('down')+'</b>')))}
+const formats=['세로 웹툰','흑백 만화','컬러 만화']
+function configure(){return box('답변 전체 그리기',sec('',head('그림 형식',flag('V5'))+sg('format',formats,S.format)+line+amount(S.amount)+line+head('장당 칸 수')+sg('panels',['자동 2~4칸','2칸','3칸','4칸'],S.panels))+
+row('이전 장면','<b>자동 · 비 오는 카페</b>')+row('말풍선','<button aria-label="말풍선 켜기 또는 끄기" data-a="balloon">'+toggle(S.balloon)+'</button>')+B('AI로 컷 나누기','plan','hot','wand'),'본문 8문단')}
+const cuts=['카페 전경','서연 입장','우산 접기','창가에 앉기','질문','침묵','대답','코트 벗기','웃으며 창밖 보기']
+const tags=['cafe, rain, evening','girl, black coat, entrance','hands, red umbrella','sitting, window','waitress, brown eyes','looking down, pause','smile, talking','taking off coat','smile, looking outside']
+function comic(){
+const pages=S.amount||Math.min(3,S.cap)
+const counts=Array.from({length:pages},(_,i)=>S.panels?S.panels+1:[3,4,2,3,3,2][i])
+const total=counts.reduce((a,b)=>a+b,0)
+let j=0
+return box('콘티 미리보기',row('<b>'+formats[S.format]+'　·　'+pages+'장 '+total+'칸</b>',B('구성 변경','configure','sm','gear'))+
+ '<div class="stack">'+counts.map((size,i)=>{
+ const range=pages===3?['1~2','3~6','7~8'][i]:[...new Set([Math.floor(8*i/pages)+1,Math.floor(8*(i+1)/pages)])].join('~')
+ let scenes=Array.from({length:size},(_,x)=>{const idx=Math.round(j++*8/(total-1));return {name:cuts[idx],id:i+'_'+x,idx}})
+ return '<details class="section sheet"><summary>'+(i+1)+'장　·　'+range+'문단　·　'+size+'칸<div class="muted" style="font-weight:400;margin-top:6px">'+scenes.map(c=>c.name).join(' → ')+'</div></summary><div class="stack">'+scenes.map(c=>'<div class="stack">'+field(c.name+' · NAI 태그','edits.'+c.id+'t',S.edits[c.id+'t']??tags[c.idx])+(S.balloon?field('대사','edits.'+c.id+'d',S.edits[c.id+'d']??({4:'밖에 비 많이 오죠?',6:'네, 많이 오네요.'}[c.idx]||'')):'')+'</div>').join('')+'</div></details>'}).join('')+'</div>'+
+ note('각 장을 펼치면 칸별 태그와 대사를 고칠 수 있습니다.')+
+ row('<b class="green">V5 잔여 12/30회</b>','<small>그림 요청 '+pages+'회</small>')+'<div class="row">'+B('초안 저장','draft','grow','save')+B(pages+'장 생성','gen','major grow','wand')+'</div>','본문 8문단')}
+const scopes=['현재 캐릭터','현재 채팅','계정 전체']
+const who=()=>'<b>저장 위치</b>'+sg('scope',scopes,S.scope)
+function fields(name=false){let keys=name?'tags.'+S.person:'card',v=name?S.tags[S.person]:S.card
+return (name?field('이름',keys+'.0',v[0]):'')+field('고정 외형',keys+'.1',v[1])+field('기본 복장',keys+'.2',v[2])+field('인물 UC · 제외할 태그',keys+'.3',v[3])}
+function npc(){return box('인물로 저장',sg('person',['서연','카페 직원'],S.person,'hot')+note('이 삽화를 만들 때 사용한 NAI 태그입니다.')+fields(true)+who()+B('새 인물로 저장','npc','major','user'))}
+const tagtitle='씬북+ · NAI 외형 태그'
+function card(d){return box('캐릭터 편집','<div class="row">'+thumb('left')+'<div><h3>서연</h3>'+note('캐릭터 카드　·　PNG / JSON')+'</div></div>'+
+ (d?'':field('캐릭터 이름','card.0',S.card[0])+'<label>캐릭터 설명<textarea rows="3">비 오는 날이면 동네 카페 창가에 앉아 지나가는 사람들을 바라본다.</textarea></label>')+
+ (d?sec('',head(tagtitle,I('up'))+fields()+note('PNG·JSON 카드를 공유하면 이 태그도 전달됩니다.'),'hot sheet'):'<button data-a="open" class="between hot" style="padding:15px"><b>'+I('tag')+'　'+tagtitle+'</b>'+I('down')+'</button>'+sec('',head('첫 메시지',I('down'))))+
+ B('봇카드 저장','card','major','save'),'SillyTavern')}
+function people(){return studio(3,sec('인물 가져오기',B('캐릭터 카드에서 가져오기','menu:6','','user')+B('월드인포에서 가져오기','open','hot','world'))+
+sec('월드인포 등록 방식',sg('policy',['자동 등록','등록 전 확인','수동'],S.policy))+
+row('<h3>인물　<small>1명</small></h3>',flag('현재 캐릭터'))+
+sec('',head(I('folder')+'　주인공',I('down'))+line+row('<div class="row">'+thumb('mini left')+'<b>서연</b></div>',I('right'))))}
+function editworld(){
+return box(I('world')+'　월드인포 편집',row('<b>카페 사람들</b>',flag('비활성 항목'))+sec('',row('<b>카페 직원 · 유진</b>',toggle(false))+'<label>내용</label><pre style="background:white;margin:0">&lt;SceneBook_add&gt;\n이름: 유진\n외형: girl, blonde hair, brown eyes\n복장: white shirt, black apron\nUC: glasses\n&lt;/SceneBook_add&gt;</pre>'+note('전용 태그는 비활성 항목에서도 읽을 수 있습니다.'))+B('씬북+ 인물로 저장','fromworld','hot','user')+B('인물 목록으로 돌아가기','listworld','','back'),'SillyTavern')}
+function world(){
+if(S.editor)return editworld()
+
+let c=S.world.filter(Boolean).length
+return box('월드인포에서 가져오기',row('<b>월드인포</b>',flag(I('world')+'　카페 사람들'))+
+ '<input data-search="member" aria-label="이름 검색" placeholder="인물 이름 검색">'+
+ sec('',row('<b>인물 '+c+'명 선택</b>','<button class="green sm" data-a="all">'+(c===2?'선택 해제':'전체 선택')+'</button>')+
+ '<div class="checks">'+['유진','하준','서연'].map((t,i)=>check(t,['카페 직원','단골손님','이미 등록됨'][i],'world',i,S.world[i],i===2).replace('class="row"','class="row member"')).join('')+'</div>','hot sheet')+
+ row('<b>저장할 폴더</b>','<span>'+I('folder')+'　카페 사람들</span>')+who()+
+ B('월드인포 편집 창과 양식 보기','editor','sm','world')+
+ B(c+'명 인물에 저장','worldsave','major','save'))}
+function pane(i,d){
+const screen=[setting,()=>d?carry():autoSettings(),()=>d?(S.mode==='config'?configure():comic()):manual(),()=>d?home():presets(),()=>d?balance():home(),()=>d?npc():viewer(5),card,()=>d?world():people()]
+return '<section class="pane '+(d===phase?'current':'')+'"><div class="stage"><b>'+(d?(i===1?'예시':'선택 후'):i===3?'선택창':'위치')+'</b>'+(i===1&&d&&S.editCarry?'이어 쓸 설정 변경':i===7&&d&&S.editor?'월드인포 편집  ›  항목에서 바로 저장':i===2&&d&&S.mode==='config'?'형식과 장수 선택':info[i][1+d])+'</div>'+screen[i](d)+'</section>'}
+function title(i){return '<span>'+num(i+1)+'</span>'+info[i][0]}
+function draw(){
+$('#index').innerHTML=info.map((x,i)=>'<button data-a="jump:'+i+'" class="'+(i===n?'active':'')+'"><b>'+num(i+1)+'</b>'+x[0]+'</button>').join('')
+$('#title').innerHTML=title(n);$('#pos').textContent=num(n+1)+' / 08';$('#tip').textContent=info[n][3]
+$('.next').textContent=n===7?'처음으로':'다음 ›'
+$('[data-a=prev]').disabled=n===0
+$('.devices button').classList.toggle('on',!wide)
+$('[data-a=wide]').classList.toggle('on',wide)
+const single=wide && innerWidth>=780
+$('#modebar').style.display=single||innerWidth<780?'flex':'none'
+$('#modebar').innerHTML=sg('phase',[n===3?'선택창':'버튼 위치',n===1?(S.editCarry?'설정 변경':'답변별 예시'):'선택 후'],phase).replace(/^<div[^>]*>/,'').slice(0,-6)
+$('#views').className=single?'single':''
+const chosen=n===3&&S.chosen&&phase===1
+$('#views').classList.toggle('chosen',chosen&&!single)
+$('#views').innerHTML=single||chosen?pane(n,phase):pane(n,0)+pane(n,1)
+}
+function msg(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,2400)}
+let lastLook=0; function jump(i,d=0){n=(i+8)%8;phase=d;S=fresh();S.look=lastLook;if(n===2&&(innerWidth<780||wide))S.mode='config';$('#toast').hidden=true;draw();window.scrollTo(0,0)}
+document.addEventListener('click',ev=>{
+let el=ev.target.closest('button[data-a]');if(!el)return
+let [a,j]=el.dataset.a.split(':');let v=Number(j)
+if(a==='jump')return jump(v)
+if(a==='prev'||a==='next')return jump(n+(a==='prev'?-1:1))
+if(a==='menu'&&v!==n){jump(v,v===3?0:1);if(v===1){S.editCarry=true;draw()}return}
+if(a==='autolink'){S.auto=!S.auto;S.linked=S.auto;S.editCarry=false}
+if(a==='unlink'||a==='relink'){S.linked=a==='relink';S.editCarry=false}
+if(a==='detailsCarry'||a==='example'){S.editCarry=a==='detailsCarry';phase=1;window.scrollTo(0,0)}
+if(a==='carry'){if(!S.parts.some(Boolean))return msg('이어 쓸 설정을 선택해 주세요.');phase=0;S.editCarry=false;S.linked=true;draw();msg('같은 장면에서 선택한 설정을 이어 씁니다.');return}
+if(['open','menu','configure','plan','pick'].includes(a))phase=1
+if(a==='configure')S.mode='config'
+if(a==='plan')S.mode='plan'
+if(a==='pick')S.amount=v
+if(a==='editor')S.editor=true
+if(a==='listworld'||a==='fromworld'){S.editor=false;if(a==='fromworld'){S.world=[true,false,false];msg('카페 직원 항목의 유진만 선택했습니다.')}}
+if(a==='all')S.world=S.world[0]&&S.world[1]?[false,false,false]:[true,true,false]
+if(['shown','balloon'].includes(a))S[a]=!S[a]
+if(['amount','pics','policy','period','look','scope','format','panels','person'].includes(a))S[a]=v
+if(a==='look'){lastLook=v;phase=1;S.chosen=true;window.scrollTo(0,0)}
+if(n===3&&a==='menu'){phase=0;S.chosen=false;window.scrollTo(0,0)}
+if(a==='phase'){phase=v;S.chosen=false}
+if(a==='pair'||a==='wide'){wide=a==='wide';phase=0;S.chosen=false;if(n===2)S.mode=wide?'config':'plan'}
+let count=S.world.filter(Boolean).length
+const messages={npc:S.tags[S.person][0]+' · '+scopes[S.scope]+'에 저장하는 예시입니다.',draft:'초안 저장 예시 · 이 화면에서만 유지됩니다.',gen:'생성 예시 · 실제 이미지 요청과 차감은 없습니다.',refresh:'조회 예시 · 실제 계정에 연결하지 않았습니다.',card:'저장 예시 · 봇카드에 NAI 태그를 함께 담습니다.',worldsave:count?['유진','하준'].filter((x,i)=>S.world[i]).join(', ')+' · '+scopes[S.scope]+'에 저장하는 예시입니다.':'저장할 인물을 선택해 주세요.',cover:styles[S.look]+'에 대표 그림을 등록하는 예시입니다.'}
+if(messages[a])return msg(messages[a])
+draw()
+if(phase===1&&['open','menu','configure','plan','pick'].includes(a)){
+if(innerWidth<780||wide)window.scrollTo(0,0)
+else {let block=$('#views .current .frame');block.animate?.([{outline:'3px solid #008b79'},{outline:'3px solid transparent'}],750)}}
+})
+document.addEventListener('input',e=>{
+let el=e.target,d=el.dataset
+if(d.field){let path=d.field.split('.'),key=path.pop();path.reduce((p,k)=>p[k],S)[key]=el.value}
+if(d.search){document.querySelectorAll('.'+d.search).forEach(c=>c.hidden=!c.textContent.toLowerCase().includes(el.value.trim().toLowerCase()))}
+})
+document.addEventListener('change',e=>{
+let el=e.target,d=el.dataset
+if(d.sel){S[d.sel]=+el.value;draw()}
+if(d.key){S[d.key][+d.i]=el.checked;if(d.key==='world'){let term=$('[data-search=member]').value;draw();let f=$('[data-search=member]');f.value=term;f.dispatchEvent(new Event('input',{bubbles:true}))}}
+})
+addEventListener('keydown',e=>{
+if(e.target.matches('input,select,textarea'))return
+if(e.key==='ArrowRight')jump(n+1)
+if(e.key==='ArrowLeft'&&n>0)jump(n-1)
+})
+matchMedia('(max-width:779px)').addEventListener('change',draw)
+function gallery(board=false){
+let pages=[]
+for(let i=0;i<8;i++){
+n=i;S=fresh()
+if(board){pages.push('<article class="board">'+row('<div class="brand">'+brand+'</div>','<small>예시 화면　 /　 '+num(i+1)+'　—　08</small>')+'<h1>'+title(i)+'</h1><p>'+info[i][3]+'</p><div class="duo">'+pane(i,0)+pane(i,1)+'</div></article>');continue}
+for(let d of (i===2||i===7)?[0,1,2]:[0,1]){
+if(i===7)S.editor=d===2; if(i===2)S.mode=d===1?'config':'plan'
+pages.push('<article class="slide"><div class="brand">'+brand+'</div><h1>'+title(i)+'</h1><p>'+info[i][3]+'</p>'+pane(i,+!!d)+'<div class="between pagefoot"><span>씬북+　·　예시 화면</span><b>'+num(pages.length+1)+'　/　18</b></div></article>')
+}}
+$('#print').innerHTML=pages.join('')
+}
+jump(0)
+</script>
+</body></html>
