@@ -31,7 +31,7 @@ import { activePreset, inPresetStyle } from './src/presets.mjs';
 // [add] 씬북+ 추가 기능 (src/addon/)
 import { followPresetNames as plusFollowNames } from './src/addon/preset-picker.mjs'; // [add] 씬북+ 되돌린 프리셋 이름 따라가기
 import { plusCoverItem } from './src/addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
-import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
+import { plusLinked, linkReader, upcomingIndex, plusOwnLink, keepLink, plusRedo, plusRevised } from './src/addon/scene-link.mjs'; // [add] 씬북+ 이어 그리기
 import { readSpan, episodeSlot, orderEpisode, markFigure, sortFigures } from './src/addon/episode.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { openEpisode } from './src/addon/episode-ui.mjs'; // [add] 씬북+ 답변 전체 그리기
 import { plusLinkItem, plusLinkLine } from './src/addon/scene-link-ui.mjs'; // [add] 씬북+ 이어 그리기
@@ -321,8 +321,8 @@ async function analyze(target,existing=[],direction='',revisionScope='all',persi
                 if(page)Object.assign(scene,{page:plusFixPanels(page,scene)/* [add] 씬북+ 칸 인원수 */,pageFormat:pageFormat(target.config),bubbles:!!target.config.speechBubbles});
                 if(cutMode(target.config))scene.cut=true;
                 if(target.config.plusEpisode)scene.plusSpan=readSpan(input,target.snapshot.blocks); // [add] 씬북+ 답변 전체: 칸마다 원문 문단
-                link.close(scene);if(existing[i]?.plusLink)scene.plusLink=existing[i].plusLink; // [add] 씬북+ 이어 그리기
-                accepted.push(existing.length?mergeRevision(existing[i],scene,revisionScope):scene);
+                link.close(scene);if(existing[i]?.plusLink)scene.plusLink=plusRedo(existing[i].plusLink,scene); // [add] 씬북+ 이어 그리기
+                accepted.push(existing.length?plusRevised(mergeRevision(existing[i],scene,revisionScope),scene,revisionScope)/* [add] 씬북+ 이어 그리기 */:scene);
             }catch(e){errors.push(`${i+1}번: ${e.message}`);if(existing[i])accepted.push(plusKept(structuredClone(existing[i]))/* [add] 씬북+ 못 읽어 원래 장면을 돌려준 표시 */);}
         }
         if(errors.length)notice(`분석 일부 제외: ${errors.join(' / ')}`,true);

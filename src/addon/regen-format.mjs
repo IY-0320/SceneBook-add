@@ -123,11 +123,13 @@ export async function writeInFormat({target,config,want,existing=[],direction=''
     const {plusPanels,...rest}=target.config;target.config=rest;
     return scenes;
 }
+// 그림의 장면에는 이어 그리기 기록이 없어(그림 쪽에만 있음) AI에게 고쳐 쓰게 할 때 붙여 줍니다. 그래야 그 뒤에 사람이 또 고친 옷을 알아봅니다(64차).
+const linkFrom=slot=>{const link=(slot?.versions?.[slot.selected]?.plusLink?slot.versions[slot.selected]:slot?.versions?.findLast(v=>v.plusLink))?.plusLink;return link?{plusLink:structuredClone(link)}:{};};
 // 연필의 'AI로 고쳐 쓰기': 창에서 고른 형식으로 이 그림 한 장면만 고쳐 씁니다. 형식이 바뀌면 이 그림의 순간만 쓰게 합니다.
 export async function rewriteScene({target,scene,request,want,have,model,analyze,notice,slot=null}){
     const after=Math.min(scene.after??1,target.snapshot.blocks.length),own={...target};
     const config={...target.config,model,maxScenes:1,...(want!==have?{plusFocus:{...focus(target,scene,slot),direction:true}}:{})};
-    return(await writeInFormat({target:own,config,want,existing:[{...scene,after}],direction:request,analyze,notice}))[0];
+    return(await writeInFormat({target:own,config,want,existing:[{...linkFrom(slot),...scene,after}],direction:request,analyze,notice}))[0];
 }
 // 이 그림이 그린 문단. 그림을 '답변 아래'에 두면 장면의 문단 번호가 모두 마지막 문단이라 믿을 수 없습니다(50차)
 // → 근거 문장이나 그림 자리가 있을 때만 문단을 짚고, 없으면 장면 내용으로만 말합니다.
@@ -166,7 +168,7 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
             await busy?.();
             const after=Math.min(base.after??0,target.snapshot.blocks.length);
             notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔, AI가 이 장면을 한 장 그림으로 다시 씁니다.`);
-            const scenes=await writeInFormat({target,config:{...target.config,model:render.model,maxScenes:1,plusFocus:focus(target,scene,slot)},want,existing:[{...base,...(scene.page?.panels?.length?{page:structuredClone(scene.page)}:{}),after}]/* 고친 칸과 칸 속 인물도 AI에게 보임 */,analyze,notice});
+            const scenes=await writeInFormat({target,config:{...target.config,model:render.model,maxScenes:1,plusFocus:focus(target,scene,slot)},want,existing:[{...linkFrom(slot),...base,...(scene.page?.panels?.length?{page:structuredClone(scene.page)}:{}),after}]/* 고친 칸과 칸 속 인물도 AI에게 보임 */,analyze,notice});
             return{scenes:scenes.slice(0,1),config:size};
         }
         notice?.(`그림 형식을 ${formatLabel('single')}(으)로 바꿔 다시 그립니다.`);
@@ -179,7 +181,7 @@ export async function formatScenes({job,scene,want,target,render,analyze,notice,
     // 삽화 → 만화·웹툰: 이 장면 하나를 새 형식으로 다시 씁니다.
     const after=Math.min(base.after??0,target.snapshot.blocks.length);
     notice?.(`그림 형식을 ${formatLabel(want)}(으)로 바꿔, AI가 이 장면을 새 형식으로 다시 씁니다.`);
-    const scenes=await writeInFormat({target,config:{...target.config,model:render.model,maxScenes:1,plusFocus:focus(target,scene,slot)},want,existing:[{...base,...(scene.page?.panels?.length?{page:structuredClone(scene.page)}:{}),after}]/* 고친 칸과 칸 속 인물도 AI에게 보임 */,analyze,notice}); /* 그릴 모델 기준으로 칸을 씁니다 · 이 그림 한 장면만 */
+    const scenes=await writeInFormat({target,config:{...target.config,model:render.model,maxScenes:1,plusFocus:focus(target,scene,slot)},want,existing:[{...linkFrom(slot),...base,...(scene.page?.panels?.length?{page:structuredClone(scene.page)}:{}),after}]/* 고친 칸과 칸 속 인물도 AI에게 보임 */,analyze,notice}); /* 그릴 모델 기준으로 칸을 씁니다 · 이 그림 한 장면만 */
     return{scenes:scenes.slice(0,1),config:{}};
 }
 

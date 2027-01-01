@@ -41,28 +41,49 @@ export function readSpan(raw,blocks){
         if(!list.length&&held.length===1)list=[held[0].index];
         return{blocks:list,quote,sure:!!key&&held.some(b=>list.includes(b.index)),beat:clean(panel.beat).slice(0,40)};
     });
-    // 칸마다 번호를 안 적었으면 장의 범위라도 씁니다.
-    if(panels.length&&panels.every(p=>!p.blocks.length)){const from=Number(raw?.from),to=Number(raw?.to);if(known.has(from)&&known.has(to)&&to>=from){panels[0].blocks=[from];panels.at(-1).blocks=[...new Set([...panels.at(-1).blocks,to])];panels[0].range=[from,to];}}
+    // 칸마다 번호를 안 적었으면 장의 범위라도 씁니다. 어느 칸이 어느 문단인지는 모르므로, 칸마다 '이 범위의 칸 몇 개 중 하나'라고만 적어 둡니다(64차).
+    // 그 칸이 콘티에 모두 남아 있는 동안만 범위 전체가 들어간 것으로 셉니다.
+    if(panels.length&&panels.every(p=>!p.blocks.length)){
+        const from=Number(raw?.from),to=Number(raw?.to);
+        if(known.has(from)&&known.has(to)&&to>=from){
+            const list=blocks.map(b=>b.index).filter(n=>n>=from&&n<=to),id=crypto.randomUUID().slice(0,8);
+            if(from===to||all.length===1)for(const p of panels)p.blocks=[...list];else panels.forEach((p,i)=>{p.range=[from,to];p.part={id,at:i,of:all.length};});
+        }
+    }
     return{panels,...(all.length>6?{cut:all.length-6}:{})};
 }
-const blocksOf=page=>(page.plusSpan?.panels??[]).flatMap(p=>[...p.blocks,...(p.range?Array.from({length:p.range[1]-p.range[0]+1},(_,i)=>p.range[0]+i):[])]);
-export function spanOf(page){const list=blocksOf(page);return list.length?[Math.min(...list),Math.max(...list)]:null;}
-export const spanText=span=>!span?'문단 모름':span[0]===span[1]?`${span[0]}문단`:`${span[0]}~${span[1]}문단`;
+const through=([a,b])=>Array.from({length:b-a+1},(_,i)=>a+i),ends=list=>list.length?[Math.min(...list),Math.max(...list)]:null;
+const partsOf=pages=>{const map=new Map();for(const page of pages)for(const p of page.plusSpan?.panels??[])if(p.range){const key=p.part?.id??p,own=map.get(key)??{range:p.range,fresh:p.fresh??[],of:p.part?.of??Infinity/* 예전 기록은 확인할 수 없음 */,panels:[]};own.panels.push(p);map.set(key,own);}return[...map.values()];};
+export function spanOf(page){return ends((page.plusSpan?.panels??[]).flatMap(p=>[...p.blocks,...(p.range??[])]));}
+// 순서와 그림 자리에 쓰는 어림 번호: 범위를 칸 수로 고르게 나눈 자리
+const nearOf=page=>ends((page.plusSpan?.panels??[]).flatMap(p=>{if(!p.range||!p.part)return[...p.blocks,...(p.range??[])];const [a,b]=p.range,size=b-a+1,{at,of}=p.part,low=a+Math.floor(at*size/of);return[...p.blocks,low,Math.max(low,a+Math.ceil((at+1)*size/of)-1)];}));
+export const placeOf=page=>nearOf(page)?.[1]??null;
+// page를 주면, 그 범위의 칸이 다른 장에도 있거나 지워졌을 때 '중 일부'를 붙입니다.
+export const spanText=(span,page=null)=>spanName(span)+(page&&partsOf([page]).some(x=>x.of!==Infinity&&x.panels.length<x.of)?' 중 일부':'');
+export const panelSpan=info=>info?.blocks.length?runs(info.blocks).map(x=>spanName(x)).join(', '):info?.range?`${spanName(info.range)} 중 일부`:'문단 모름';
+const spanName=span=>!span?'문단 모름':span[0]===span[1]?`${span[0]}문단`:`${span[0]}~${span[1]}문단`;
 export const beatsOf=page=>page.page.panels.map((panel,i)=>page.plusSpan?.panels[i]?.beat||clean(panel.text).slice(0,24)).join(' → ');
 
 // ---- 검사 ----
 // 번호가 다 있다고 뜻까지 담겼다는 말은 아니므로, 화면에서 원문과 나란히 보게 합니다.
 export function checkEpisode(plan,blocks,limit=6){
-    const seen=new Set(plan.pages.flatMap(blocksOf)),missing=blocks.map(b=>b.index).filter(n=>!seen.has(n)),notes=[];
+    const parts=partsOf(plan.pages),inside=x=>through(x.range).filter(n=>!x.fresh.includes(n)),seen=new Set([...plan.pages.flatMap(page=>(page.plusSpan?.panels??[]).flatMap(p=>p.blocks)),...parts.filter(x=>x.panels.length>=x.of).flatMap(inside)]);
+    const doubt=new Set(parts.filter(x=>x.panels.length<x.of).flatMap(inside)),unsure=blocks.map(b=>b.index).filter(n=>!seen.has(n)&&doubt.has(n)),missing=blocks.map(b=>b.index).filter(n=>!seen.has(n)&&!doubt.has(n)),notes=[];
     let last=0;plan.pages.forEach((page,i)=>{
-        const span=spanOf(page),panels=page.page.panels.length;
+        const span=nearOf(page),panels=page.page.panels.length;
         if(span){if(span[0]<last)notes.push(`${i+1}장이 앞 장보다 이른 문단(${span[0]}문단)부터 시작합니다.`);last=Math.max(last,span[1]);}
         else notes.push(`${i+1}장이 어느 문단인지 AI가 적지 않았습니다.`);
         if(page.plusSpan?.cut)notes.push(`${i+1}장의 칸이 너무 많아 뒤의 ${page.plusSpan.cut}칸은 빠졌습니다.`);
         if(panels<PANELS_MIN||panels>PANELS_MAX)notes.push(`${i+1}장이 ${panels}칸입니다(권장 ${PANELS_MIN}~${PANELS_MAX}칸).`);
         const people=page.page.panels.reduce((sum,p)=>sum+(p.characters?.length??0),0);if(people>limit)notes.push(`${i+1}장은 칸마다 나오는 인물이 모두 ${people}번이라, 인물 자리를 정하지 않고 칸 설명으로만 그립니다.`);
     });
-    return{missing,notes,total:blocks.length,covered:blocks.length-missing.length,panels:plan.pages.reduce((n,p)=>n+p.page.panels.length,0),short:plan.count&&plan.pages.length!==plan.count?plan.count-plan.pages.length:0};
+    return{missing,unsure,notes,total:blocks.length,covered:blocks.length-missing.length-unsure.length,panels:plan.pages.reduce((n,p)=>n+p.page.panels.length,0),short:plan.count&&plan.pages.length!==plan.count?plan.count-plan.pages.length:0};
+}
+// 원문과 견줘 보고 확인했을 때: 지금 남은 칸을 그 범위의 전부로 봅니다. 또 지우면 다시 확인이 필요합니다.
+export function settleSpans(plan){
+    // 예전 콘티는 첫 칸에만 범위가 있습니다 → 그 장의 번호 없는 칸에 나눠 적습니다.
+    for(const page of plan.pages){const list=page.plusSpan?.panels??[],old=list.find(p=>p.range&&!p.part);if(!old)continue;const [a,b]=old.range,own=list.filter(p=>p===old||!p.range&&p.blocks.every(n=>n>=a&&n<=b)),id=crypto.randomUUID().slice(0,8);own.forEach((p,i)=>{p.blocks=[];p.range=[a,b];p.part={id,at:i,of:own.length};});}
+    for(const own of partsOf(plan.pages))if(own.panels.length<own.of){const id=crypto.randomUUID().slice(0,8);own.panels.forEach((p,i)=>{p.part={id,at:i,of:own.panels.length};});}
 }
 // 이어진 번호끼리 [처음, 끝]
 export function runs(list){const out=[];for(const n of list)if(out.length&&n===out.at(-1)[1]+1)out.at(-1)[1]=n;else out.push([n,n]);return out;}
@@ -106,9 +127,11 @@ export function newNo(plan,after){
     while(used.includes(no))no=(no+b)/2;
     plan.used=[...used,no];return no;
 }
+// n문단부터 그린 장을 넣을 때 바로 앞 장
+export const pageBefore=(plan,n)=>plan.pages.findLast(x=>(nearOf(x)?.[0]??0)<=n);
 export function insertPages(plan,pages){
     for(const page of pages){
-        const from=spanOf(page)?.[0]??Infinity;let at=plan.pages.findLastIndex(x=>(spanOf(x)?.[0]??0)<=from);
+        const from=nearOf(page)?.[0]??Infinity;let at=plan.pages.findLastIndex(x=>(nearOf(x)?.[0]??0)<=from);
         page.plusEp={id:plan.id,no:newNo(plan,at)};plan.pages.splice(at+1,0,page);
     }
 }
@@ -125,11 +148,17 @@ export function swapTags(text,change){const gone=new Set(change.gone.map(x=>x.to
 // 답변을 고쳐 문단 번호가 밀렸을 때 콘티의 번호도 옮깁니다. 지워진 문단은 뺍니다.
 export function moveEpisode(plan,before,after){
     if(!plan?.pages?.length)return;
-    const to=new Map(before.map(b=>[b.index,plusNearest(after,{index:b.index,quote:b.content},before)?.index??(before.length===after.length?b.index:null)]));
+    // 글이 그대로인 문단끼리 순서를 지켜 먼저 짝짓고(같은 글이 여러 번 있어도 안 헷갈림), 남은 문단만 비슷한 글로 찾습니다.
+    const text=b=>String(b.content??'').trim(),long=Array.from({length:before.length+1},()=>new Uint16Array(after.length+1)),to=new Map(before.map(b=>[b.index,null])),taken=new Set(),pair=(b,n)=>{to.set(b.index,n);taken.add(n);};
+    for(let i=before.length-1;i>=0;i--)for(let k=after.length-1;k>=0;k--)long[i][k]=text(before[i])===text(after[k])?long[i+1][k+1]+1:Math.max(long[i+1][k],long[i][k+1]);
+    for(let i=0,k=0;i<before.length&&k<after.length;)if(text(before[i])===text(after[k]))pair(before[i++],after[k++].index);else if(long[i+1][k]>=long[i][k+1])i++;else k++;
+    for(const b of before)if(to.get(b.index)===null){const n=plusNearest(after.filter(x=>!taken.has(x.index)),{index:b.index,quote:b.content},before)?.index??(before.length===after.length&&!taken.has(b.index)?b.index:null);if(n!==null)pair(b,n);}
     for(const b of before)if(to.get(b.index)===null){const n=to.get(b.index-1)??(b.index===before[0].index?after[0]?.index-1:null);if(Number.isInteger(n)&&after.some(x=>x.index===n+1)&&![...to.values()].includes(n+1))to.set(b.index,n+1);}
+    // 범위는 이어진 번호 묶음으로. 같은 글('……')이 먼 곳에 또 있어 혼자 멀리 간 번호는 뺍니다. 사이에 새로 생긴 문단(fresh)은 들어간 것으로 세지 않습니다.
+    const used=new Set(to.values()),free=(a,b)=>{for(let n=a+1;n<b;n++)if(used.has(n))return false;return true;},rangeOf=list=>{const groups=[];for(const n of [...new Set(list)].sort((a,b)=>a-b))if(groups.length&&free(groups.at(-1).at(-1),n))groups.at(-1).push(n);else groups.push([n]);return ends(groups.reduce((a,b)=>b.length>a.length?b:a,[]));};
     for(const page of plan.pages)for(const panel of page.plusSpan?.panels??[]){
         panel.blocks=[...new Set((panel.blocks??[]).map(n=>to.get(n)).filter(Number.isInteger))].sort((a,b)=>a-b);
-        if(panel.range){const range=panel.range.map(n=>to.get(n));if(range.every(Number.isInteger)&&range[1]>=range[0])panel.range=range;else delete panel.range;}
+        if(panel.range){const move=list=>list.map(n=>to.get(n)).filter(Number.isInteger),range=rangeOf(move(through(panel.range)));if(range){const fresh=[...new Set([...move(panel.fresh??[]),...through(range).filter(n=>!used.has(n))])];panel.range=range;if(fresh.length)panel.fresh=fresh;else delete panel.fresh;}else{delete panel.range;delete panel.part;delete panel.fresh;}}
     }
     if(before.map(b=>b.content).join('\n\n')!==after.map(b=>b.content).join('\n\n'))plan.textChanged=true;
 }

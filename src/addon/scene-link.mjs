@@ -5,6 +5,7 @@
 // - 기준은 저장하지 않고 채팅 기록에서 매번 찾습니다 → 답변을 고치거나 지우고 넘겨도 그때 보이는 답변을 따릅니다.
 // - 사용자가 [변경] · [해제]한 것만 그 답변에 plusBase로 적습니다.
 import { sourceKey } from '../../plugin/core.mjs';
+import { tagKind, onlyWear, wearBefore, headWord } from './outfit-words.mjs';
 
 export const LINK_KEY='autopic2_scene_link';
 const KEY='autopic2',LOOK_BACK=60,MAX_PLACE=600;
@@ -25,14 +26,32 @@ const tagsOf=text=>clean(text).split(',').map(x=>x.trim()).filter(Boolean),bare=
 // 복장으로 쓴 태그 가운데 프롬프트에 아직 남은 것
 const leftOutfit=ch=>{const has=new Set(tagsOf(ch.prompt).map(bare));return tagsOf(ch.plusLook?.outfit).filter(tag=>has.has(bare(tag)));};
 // 사람이 글로 옷을 고쳤으면 고친 옷, 안 고쳤으면 null. said: AI가 쓴 그대로의 인물 프롬프트(외형, 복장, 동작 순서)
-// 새로 적은 태그는 복장 자리에 있는 것만 옷으로 봅니다. 그래야 함께 고친 자세 · 표정이 다음 그림에 따라가지 않습니다.
-function editedOutfit(ch,said){
-    const outfit=tagsOf(ch.plusLook?.outfit),left=leftOutfit(ch);
-    if(said===ch.prompt||!outfit.length||left.length===outfit.length)return null;
-    const now=tagsOf(ch.prompt).map(tag=>({tag,key:bare(tag)})),first=tagsOf(said).map(bare),worn=new Set(outfit.map(bare)),look=new Set(tagsOf(ch.plusLook?.look).map(bare));
-    const action=new Set(first.slice(first.findLastIndex(key=>worn.has(key))+1)),start=now.findLastIndex(x=>look.has(x.key)&&!worn.has(x.key))+1;
-    let end=now.findIndex((x,i)=>i>=start&&action.has(x.key));if(end<0)end=now.findLastIndex(x=>worn.has(x.key))+1;
-    const known=new Set(first);return now.filter((x,i)=>worn.has(x.key)||i>=start&&i<end&&!known.has(x.key)).map(x=>x.tag).join(', ');
+// 새로 적은 태그는 옷 이름이면 어디에 적었든 옷으로 봅니다. 모르는 낱말은, 원래 옷을 지우고 그 자리(표정 · 동작보다 앞)에 적었을 때만 옷으로 봅니다.
+// 함께 고친 자세 · 표정 · 머리색은 다음 그림에 따라가지 않습니다(64차).
+const spoken=text=>clean(text).replace(/,?\s*speech bubble\b[\s\S]*$/i,'');
+// entry: 등록된 인물. 저장해 둔 복장에 있는 태그는 낱말을 몰라도 옷입니다.
+function editedOutfit(ch,said,entry=null){
+    if(said===ch.prompt)return null;
+    const outfit=tagsOf(ch.plusLook?.outfit),left=leftOutfit(ch),worn=new Set(outfit.map(bare)),lookTags=tagsOf(ch.plusLook?.look),look=new Set(lookTags.map(bare));
+    const own0=new Set([entry?.outfit,...(entry?.profiles??[]).map(x=>x.outfit)].flatMap(tagsOf).map(bare)),now=tagsOf(spoken(ch.prompt)).map(tag=>({tag,key:bare(tag),kind:own0.has(bare(tag))?'wear':tagKind(tag)})),first=tagsOf(spoken(said)).map(bare),known=new Set([...first,...look,...worn]),has=new Set(now.map(x=>x.key));
+    const replaced=left.length<outfit.length;if(replaced)for(const x of now){const tag=known.has(x.key)||x.kind!=='pose'?'':wearBefore(x.tag);if(tag)Object.assign(x,{tag,kind:'wear'});} /* 옷을 바꾸며 'red dress fluttering'처럼 적은 것은 옷만 */
+    const act=new Set(first.slice(first.findLastIndex(key=>worn.size?worn.has(key):look.has(key))+1)),start=now.findLastIndex(x=>look.has(x.key)&&!worn.has(x.key))+1,wear=x=>worn.has(x.key)||x.kind==='wear'&&!known.has(x.key);
+    // 외형에 적힌 장신구의 색만 바꾼 것(red ribbon → blue ribbon)은 외형을 고친 것
+    const swapped=lookTags.filter(tag=>!has.has(bare(tag))),heads=swapped.filter(tag=>tagKind(tag)==='wear').map(headWord),own=new Set();
+    for(const x of now)if(!known.has(x.key)&&x.kind==='wear'){const at=heads.indexOf(headWord(x.key));if(at>=0){heads.splice(at,1);own.add(x);}}
+    const put=now.findIndex(x=>worn.has(x.key));for(const [i,x] of now.entries())if(heads.length&&i<put&&!own.has(x)&&!known.has(x.key)&&x.kind==='wear'){heads.shift();own.add(x);} /* 남은 옷보다 앞, 외형 자리에서 바꾼 것 */
+    const from=Math.max(start,swapped.length?now.findIndex(x=>wear(x)&&!own.has(x)):0),end=now.findIndex((x,i)=>i>=start&&!wear(x)&&(act.has(x.key)||x.kind==='pose'));
+    const kept=now.filter((x,i)=>!own.has(x)&&(wear(x)||replaced&&!x.kind&&!known.has(x.key)&&i>=from&&(end<0?now.some((y,k)=>k>i&&wear(y)):i<end)));
+    return replaced||kept.some(x=>!worn.has(x.key))?kept.map(x=>worn.has(x.key)||own0.has(x.key)?x.tag:onlyWear(x.tag)).join(', '):null;
+}
+// AI가 고쳐 쓴 글을 적어 둡니다. 그 뒤에 사람이 또 고쳤는지 알아보려고.
+// 칸 속 인물은 칸마다 적어 둡니다(뒤 칸을 지워도 남은 칸과 견줄 수 있게).
+const markPanels=scene=>{for(const panel of scene.page?.panels??[])for(const ch of panel.characters??[])if(ch.plusLook)ch.plusLook.said=ch.prompt;};
+export const plusRedo=(link,scene)=>(markPanels(scene),{...link,redo:Object.fromEntries(castOf(scene).filter(ch=>clean(ch.name)).map(ch=>[clean(ch.name),ch.prompt]))});
+// '인물만' 고쳐 쓰기(mergeRevision)는 글만 옮기므로 복장 기록과 위 기록도 맞춥니다.
+export function plusRevised(merged,proposed,scope){
+    if(scope!=='characters'||!merged.plusLink||merged.page?.panels?.length/* 칸은 안 바뀜 */)return merged;
+    merged.characters.forEach((ch,i)=>{const look=proposed.characters[i]?.plusLook;if(look)ch.plusLook=look;});merged.plusLink=plusRedo(merged.plusLink,merged);return merged;
 }
 // 장면 하나 → 장면 상태 {label, place, worn:{이름:{outfit, profileId}}, people:[이름]}
 export function stateOf(scene,library=[]){
@@ -44,7 +63,7 @@ export function stateOf(scene,library=[]){
         for(const [name,ch] of last){
             const said=scene.plusLink.said?.[name];if(!name||said===undefined)continue;
             // AI로 고쳐 쓴 인물은 복장 기록 자체가 다르고, 사람이 고친 인물은 글만 다릅니다.
-            const again=clean(ch.plusLook?.outfit)!==clean(scene.plusLink.wore?.[name]),fixed=again?leftOutfit(ch).join(', '):editedOutfit(ch,said);if(fixed===null)continue;
+            const again=clean(ch.plusLook?.outfit)!==clean(scene.plusLink.wore?.[name]),redo=ch.plusLook?.said??scene.plusLink.redo?.[clean(ch.name)],entry=entryOf(library,ch),fixed=again?(redo===undefined?null:editedOutfit(ch,redo,entry))??leftOutfit(ch).join(', '):editedOutfit(ch,redo??said,entry);if(fixed===null)continue;
             const profileId=clean(ch.profileId)||(said.startsWith(clean(ch.plusLook?.look))?worn[name]?.profileId:'');
             if(!fixed&&!profileId||!profileId&&same(fixed,entryOf(library,ch)?.outfit))delete worn[name];else worn[name]={...(fixed?{outfit:fixed}:{}),...(profileId?{profileId}:{})};
         }
@@ -151,7 +170,7 @@ export function linkReader(config){
                 if(outfit&&!profileId&&same(outfit,entry?.outfit))delete worn[name];else worn[name]={...(outfit?{outfit}:{}),...(profileId?{profileId}:{})};
                 return ch;
             },
-            close(scene){
+            close(scene){markPanels(scene);
                 const place=settingOf(scene.prompt),cast=castOf(scene).filter(ch=>nameOf(library,ch)),said=Object.fromEntries(cast.map(ch=>[nameOf(library,ch),ch.prompt])),wore=Object.fromEntries(cast.map(ch=>[nameOf(library,ch),clean(ch.plusLook?.outfit)]));
                 scene.plusLink={id:crypto.randomUUID().slice(0,8),how,label,worn,place,said,wore}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
                 current={label:label||stateOf(scene,library)?.label||'',place,worn};

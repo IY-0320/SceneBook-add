@@ -10,7 +10,7 @@ import { plusAccountLine } from './account-usage.mjs';
 import { plusLinkLine } from './scene-link-ui.mjs';
 import { plusLinked, stateOf } from './scene-link.mjs';
 import { countBatch } from './scene-count.mjs';
-import { EPISODE_MAX, PANELS_MAX, checkEpisode, runs, spanOf, spanText, beatsOf, canMove, movePanel, dropPanel, canSplit, splitPage, canJoin, joinPage, insertPages, splitLine, joinLine, tagChange, hasTags, swapTags, slotOfPage, pageSig, changedSince } from './episode.mjs';
+import { EPISODE_MAX, PANELS_MAX, checkEpisode, settleSpans, runs, spanOf, placeOf, pageBefore, panelSpan, spanText, beatsOf, canMove, movePanel, dropPanel, canSplit, splitPage, canJoin, joinPage, insertPages, splitLine, joinLine, tagChange, hasTags, swapTags, slotOfPage, pageSig, changedSince } from './episode.mjs';
 
 const LAST='autopic2_episode',FORMATS=[['webtoon','세로 웹툰'],['manga','흑백 만화'],['comic','컬러 만화']];
 const nameOf=format=>FORMATS.find(([id])=>id===format)?.[1]??format;
@@ -129,19 +129,20 @@ function storyboard(deps,plan){
 
     async function again(text,run){if(!await confirmAction('AI에 다시 부탁하기',`${text} AI 요청 1번을 씁니다. 그림은 아직 그리지 않습니다.${plan.pages.some(page=>slotOfPage(view(),plan,page))?' 이미 그린 그림은 채팅에 그대로 남습니다.':''}`,'부탁하기'))return;await run();if(dialog.open)draw();}
     const replan=()=>async()=>{const next=await ask(deps,plan);if(!next.pages.length)throw new Error('AI가 콘티를 쓰지 못했습니다. 지금 콘티는 그대로입니다.');await adopt(deps,next);};
-    const addRange=(from,to)=>async()=>{const before=plan.pages.findLast(page=>(spanOf(page)?.[0]??0)<from),next=await ask(deps,plan,{from,to,count:0,base:before?stateOf(before,target.config.library):null,part:plan.id});if(!next.pages.length)throw new Error('AI가 빠진 문단의 콘티를 쓰지 못했습니다. 지금 콘티는 그대로입니다.');
+    const addRange=(from,to)=>async()=>{const before=pageBefore(plan,from),next=await ask(deps,plan,{from,to,count:0,base:before?stateOf(before,target.config.library):null,part:plan.id});if(!next.pages.length)throw new Error('AI가 빠진 문단의 콘티를 쓰지 못했습니다. 지금 콘티는 그대로입니다.');
         const now=dialog.open?plan:view().plusEpisode;if(now?.id!==plan.id)throw new Error('그사이 콘티가 새것으로 바뀌어, 새로 나눈 장을 넣지 않았습니다.');insertPages(now,next.pages);alive(deps);view().plusEpisode=now;await deps.saveMessage(target);tell(target,now);if(!dialog.open)say('빠진 문단을 새 장으로 넣었습니다.');};
     function drawReport(){
         const check=checkEpisode(plan,blocks,MODELS[target.config.model].characters);report.replaceChildren();
         setText(title,`${nameOf(plan.format)} · ${plan.pages.length}장 ${check.panels}칸`);
-        report.append(el('p','ap2-muted',`${check.total}문단 중 ${check.covered}문단 반영 · 총 ${check.panels}칸. 뜻까지 잘 담겼는지는 각 장을 펼쳐 원문과 나란히 확인해 주세요.`));
+        report.append(el('p','ap2-muted',`${check.total}문단 중 ${check.covered}문단 반영${check.unsure.length?` · ${check.unsure.length}문단 확인 필요`:''} · 총 ${check.panels}칸. 뜻까지 잘 담겼는지는 각 장을 펼쳐 원문과 나란히 확인해 주세요.`));
         const note=(text,...acts)=>{const box=el('div','ap2-note ap2-warning ap2-plus-ep-note');box.append(el('div','',text));if(acts.length){const row=el('div','ap2-plus-ep-acts');row.append(...acts);box.append(row);}report.append(box);};
         if(check.short)note(`${plan.count}장을 골랐는데 지금 ${plan.pages.length}장입니다. 장을 펼쳐 ${check.short>0?'둘로 나누거나':'앞 장과 합치거나'}, 아래에서 고르세요.`,button('다시 구성',()=>again(`${plan.count}장에 맞춰 처음부터 다시 나눕니다.`,replan())),button(`${plan.pages.length}장으로 그리기`,()=>{plan.count=0;redraw();}));
         if(check.missing.length){
-            const parts=runs(check.missing),label=parts.map(spanText).join(', '),acts=[button('전체 다시 구성',()=>again(plan.count?`${plan.count}장 안에 빠진 문단까지 담아 다시 나눕니다.`:'빠진 문단까지 담아 처음부터 다시 나눕니다.',replan()))];
+            const parts=runs(check.missing),label=parts.map(x=>spanText(x)).join(', '),acts=[button('전체 다시 구성',()=>again(plan.count?`${plan.count}장 안에 빠진 문단까지 담아 다시 나눕니다.`:'빠진 문단까지 담아 처음부터 다시 나눕니다.',replan()))];
             if(!plan.count)acts.unshift(button(parts[0][1]===blocks.at(-1).index&&parts.length===1?'이어서 더 나누기':`${spanText(parts[0])}만 나누기`,()=>again(`${spanText(parts[0])}을 새 장으로 나눠 넣습니다.`,addRange(...parts[0]))));
             note(`콘티에 안 들어간 문단이 있습니다: ${label}`,...acts);
         }
+        if(check.unsure.length)note(`${runs(check.unsure).map(x=>spanText(x)).join(', ')}은 확인이 필요합니다. AI가 칸마다 문단을 적지 않아, 이 문단들이 지금 남은 칸에 다 들어 있는지 알 수 없습니다. 장을 펼쳐 원문과 견줘 보고, 빠진 내용은 남은 칸에 적거나 다시 구성하세요.`,button('확인했어요',()=>{settleSpans(plan);redraw();}),button('전체 다시 구성',()=>again('빠진 문단까지 담아 처음부터 다시 나눕니다.',replan())));
         if(plan.textChanged)note('콘티를 만든 뒤 답변이 바뀌었습니다. 칸 내용이 지금 글과 맞는지 확인해 주세요.');
         const lone=(view()?.slots??[]).filter(x=>x.episode?.id===plan.id&&!x.deleted&&x.versions?.length&&!plan.pages.some(page=>page.plusEp.no===x.episode.no)).length;if(lone)note(`지금 콘티에 없는 장의 그림 ${lone}장이 채팅에 남아 있습니다. 필요 없으면 채팅에서 지워 주세요.`);
         if(check.notes.length)note(check.notes.join('\n'));
@@ -152,7 +153,7 @@ function storyboard(deps,plan){
     function draw(){drawReport();list.replaceChildren(...plan.pages.map(pageBox));}
     function pageBox(page,at){
         const box=el('details','ap2-plus-ep-page'),head=el('summary'),beats=el('p','',beatsOf(page)),state=el('span','ap2-plus-ep-state',stateText(page)),no=page.plusEp.no;box.dataset.no=no;box.dataset.busy=String(busy(page));
-        head.append(el('i','fa-solid fa-chevron-right'),el('strong','',`${at+1}장 · ${spanText(spanOf(page))} · ${page.page.panels.length}칸`),state,beats);box.append(head);
+        head.append(el('i','fa-solid fa-chevron-right'),el('strong','',`${at+1}장 · ${spanText(spanOf(page),page)} · ${page.page.panels.length}칸`),state,beats);box.append(head);
         const fill=()=>{if(box.childElementCount>1)return;box.append(pageBody(page,at,()=>setText(beats,beatsOf(page))));};
         box.addEventListener('toggle',()=>{if(box.open){open.add(no);fill();}else open.delete(no);});if(open.has(no)){box.open=true;fill();}
         return box;
@@ -172,7 +173,7 @@ function storyboard(deps,plan){
         common.input.addEventListener('change',()=>{offerLater(commonBox,was,page.prompt,()=>plan.pages.slice(at+1).map(p=>({get:()=>p.prompt,set:v=>{p.prompt=v;}})),'배경');was=page.prompt;});node.append(commonBox);
         if(plan.format!=='webtoon'&&PAGE_GRIDS[page.page.panels.length]){const grids=PAGE_GRIDS[page.page.panels.length],grid=field('칸 배치',grids.some(([id])=>id===page.page.grid)?page.page.grid:grids[0][0],{choices:grids.map(([id,label])=>[id,label])});grid.input.addEventListener('change',()=>{page.page.grid=grid.read();change();});node.append(grid.wrap);}
         page.page.panels.forEach((panel,i)=>{
-            const info=spans[i],card=el('section','ap2-plus-ep-panel'),h=el('h4','',`${i+1}칸${info?.beat?` · ${info.beat}`:''} `);h.append(el('small','',info?.blocks.length?runs(info.blocks).map(spanText).join(', '):'문단 모름'));card.append(h);
+            const info=spans[i],card=el('section','ap2-plus-ep-panel'),h=el('h4','',`${i+1}칸${info?.beat?` · ${info.beat}`:''} `);h.append(el('small','',panelSpan(info)));card.append(h);
             if(info?.quote&&!info.sure)card.append(el('p','ap2-muted',`AI가 적은 근거를 원문에서 찾지 못했습니다: “${info.quote.slice(0,80)}”`));
             const text=field('구도 · 행동',panel.text,{multiline:true,rows:3});text.input.addEventListener('input',()=>{panel.text=text.read().slice(0,1500);change();beats();});card.append(text.wrap);
             if(plan.format==='webtoon'){const height=field('칸 높이',panel.height??'medium',{choices:STRIP_HEIGHTS});height.input.addEventListener('change',()=>{panel.height=height.read();change();});card.append(height.wrap);}
@@ -200,7 +201,7 @@ function storyboard(deps,plan){
     }
     // ---- 그리기: 장마다 NovelAI 요청 1번, 앞 장부터 차례로 ----
     function sceneOf(page,more={}){
-        const no=page.plusEp.no,sig=pageSig(plan,page),block=blocks.find(b=>b.index===(spanOf(page)?.[1]??blocks.at(-1).index))??blocks.at(-1);
+        const no=page.plusEp.no,sig=pageSig(plan,page),block=blocks.find(b=>b.index===(placeOf(page)??blocks.at(-1).index))??blocks.at(-1);
         return{...structuredClone(page),prompt:commonOf(page),after:block.index,evidence:String(block.content??'').replace(/\s+/g,' ').trim().slice(0,200),pageFormat:plan.format,bubbles:plan.bubbles,plusEp:{id:plan.id,no,sig},plusKey:`ep-${plan.id}-${no}`,
             // 실패한 카드의 [다시 그리기]: 그사이 콘티에서 이 장을 고쳤으면 고친 장면
             plusFresh:now=>{const saved=deps.viewState(now,false)?.plusEpisode,own=saved?.id===plan.id?saved.pages.find(x=>x.plusEp?.no===no):null;if(!own||pageSig(saved,own)===sig)return null;return sceneOf(own);},...more};
