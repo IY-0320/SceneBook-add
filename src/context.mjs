@@ -2,6 +2,7 @@ import { renderAnalysis } from './prompts.mjs';
 import { wantedTags, unfeminize } from './gender.mjs';
 import { autoPosition } from './addon/auto-placement.mjs'; // [add]
 import { quoteContinues, plusFence } from './addon/paragraphs.mjs'; // [add] 씬북+ 문단 나누기 보정
+import { ofSomeone as plusKin } from './addon/dialogue.mjs'; // [add] 씬북+ '서연 엄마'는 서연이 아님
 import { plusBare } from './addon/outfit-words.mjs'; // [add] 씬북+ 벗은 안경
 import { plusHiddenReply } from './addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변
 // Story data is kept separate from render settings and from generated observations.
@@ -144,7 +145,7 @@ const filled=value=>typeof value==='string'?value.trim():'';
 function looseEntry(library,name){
     const words=value=>String(value??'').toLowerCase().split(/[\s,.·:;()\[\]{}"'“”‘’!?~-]+/).filter(Boolean);
     const wanted=words(name);if(!wanted.length)return null;
-    return library.find(x=>x.name&&words(x.name).length&&words(x.name).every(w=>wanted.includes(w)))??null;
+    return library.find(x=>x.name&&words(x.name).length&&words(x.name).every(w=>wanted.includes(w))&&!(/* [add] */plusKin(name)&&!plusKin(x.name)))??null;
 }
 export function compileCharacter(character, library, playerMode = 'auto') {
     const entry = /* [add] 씬북+ id와 이름이 서로 다른 인물을 가리키면 이름을 믿음 */(character.name?library.find(x => x.name === character.name && x.id === character.id) ?? library.find(x => x.name === character.name):null) ?? library.find(x => x.id === character.id) ?? looseEntry(library, character.name);

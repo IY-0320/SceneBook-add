@@ -15,10 +15,11 @@ export function plusCast(characters){
 export function plusPageShape(raw){
     if(!object(raw))return raw;
     const from=[raw.panels,raw.page?.panels,raw.page,raw.pages?.[0]?.panels].map(value=>value===raw.page&&!Array.isArray(value)?[]:list(value)).find(x=>x.length);
-    if(!from)return raw;
+    if(!from)return raw.panels===undefined||Array.isArray(raw.panels)?raw:{...raw,panels:[]}; /* 'panels: 3'처럼 못 읽는 값은 칸 없음으로(65차) */
+    const names=[...from.flatMap(p=>plusCast(p?.characters??p?.people??[])),...list(raw.characters)].map(c=>c?.name); /* 다른 칸에 나오는 이름(대사의 이름표를 알아보려고) */
     const panels=from.map(panel=>{
         if(!object(panel))return panel;
-        const {characters,...own}=shapeTalk({...panel,...(typeof panel.text==='string'&&panel.text.trim()?{}:{text:said(panel,TEXT)}),characters:plusCast(panel.characters??panel.people??[])}); /* 대사는 인물의 line으로(65차) */
+        const {characters,...own}=shapeTalk({...panel,...(typeof panel.text==='string'&&panel.text.trim()?{}:{text:said(panel,TEXT)}),characters:plusCast(panel.characters??panel.people??[])},names); /* 대사는 인물의 line으로(65차) */
         const text=own.text||[said(panel,['camera','shot']),...characters.map(c=>said(c,['action','prompt']))].filter(Boolean).join(', ');
         return{...own,text,characters};
     });

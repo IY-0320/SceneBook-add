@@ -49,7 +49,7 @@ export function readSpan(raw,blocks){
     const rest=panels.filter(p=>!p.blocks.length&&!p.range);
     if(rest.length&&rest.length<panels.length&&panels.some(p=>p.blocks.length)){
         const from=Number(raw?.from),to=Number(raw?.to),own=new Set(panels.flatMap(p=>p.blocks)),left=known.has(from)&&known.has(to)?blocks.map(b=>b.index).filter(n=>n>=from&&n<=to&&!own.has(n)):[];
-        if(left.length)part(rest,[left[0],left.at(-1)]);
+        if(left.length){part(rest,[left[0],left.at(-1)]);const held=blocks.map(b=>b.index).filter(n=>n>left[0]&&n<left.at(-1)&&own.has(n));if(held.length)for(const p of rest)p.fresh=[...held];} /* 사이에 낀 번호는 번호를 적은 칸의 것 → 그 칸을 지우면 빠진 문단으로 */
     }
     // 칸마다 번호를 안 적었으면 장의 범위라도 씁니다. 어느 칸이 어느 문단인지는 모르므로, 칸마다 '이 범위의 칸 몇 개 중 하나'라고만 적어 둡니다(64차).
     // 그 칸이 콘티에 모두 남아 있는 동안만 범위 전체가 들어간 것으로 셉니다.

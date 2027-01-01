@@ -3,11 +3,11 @@
 // 이 번역은 NovelAI에 보내기 전에 지우고(그림에는 원래 대사만), 말풍선 · 효과음 창에서
 // '원문 / 한국어'를 눌러 대사 칸에 바로 넣을 수 있게 합니다. 추가 AI 호출은 없습니다.
 import { el, button } from '../ui.mjs';
+import { unquote } from './dialogue.mjs';
 
 // AI가 조금 다르게 적어도 찾습니다: [ko: …] · [ko：…] · (ko: …) · 【한국어: …】 · [kr: …] · 닫는 괄호를 빠뜨린 것(그 줄의 마지막 한글까지). (50차)
 const LABEL='(?:ko|kr|kor|korean|한국어)\\s*[:：]\\s*';
 const KO=new RegExp(`\\s*(?:[\\[［【]\\s*${LABEL}([^\\]］】\\[［【]*)[\\]］】]|[(（]\\s*${LABEL}([^)）\\[［【]*)[)）]|[\\[［【(（]\\s*${LABEL}([^\\n\\[［【]*[가-힣][.!?…~]*)["”'’」』]*)`,'i');
-const unquote=text=>String(text??'').replace(/^["“”'‘’「」『』\s]+|["“”'‘’「」『』\s]+$/g,'').trim();
 const HANGUL=/[가-힣]/;
 
 // 장면 쓰기 지시에 덧붙이는 문장 (설정이 켜져 있을 때만)

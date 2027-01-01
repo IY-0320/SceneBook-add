@@ -1,32 +1,51 @@
 // 씬북+ · 빠진 대사 조용히 채우기 (65차)
 // AI가 대사를 하나도 안 넣은 장에, 원문에서 '누가 말했는지'와 '어느 칸인지'가 분명한 대사만 넣습니다. AI 요청도 알림도 없습니다.
 // 분명하지 않으면 넣지 않고 그대로 그립니다. 없는 말을 짓거나, 한 사람의 말을 다른 사람에게 주지 않습니다.
-import { spokenIn, speakerOf, splitTalk, joinTalk, shortLine, loose } from './dialogue.mjs';
+import { spokenIn, sayerOf, splitTalk, joinTalk, shortLine, loose, pullTalk, shapeTalk, sameName, turns } from './dialogue.mjs';
 import { aliases } from './scene-state.mjs';
 import { readSpan } from './episode.mjs';
 import { plusPageShape } from './page-shape.mjs';
 
-const SILENT=/(?:대사|말풍선|글자|텍스트)\s*(?:은|는|을|를|도)?\s*(?:모두|전부|다)?\s*(?:없|빼|빼고|말고|지우|제거|넣지)|\b(?:no|without|remove)\s+(?:any\s+)?(?:dialogue|text|speech|bubbles?|words)\b/i;
+// 대사를 빼 달라는 부탁. '빼먹지 말고 · 지우지 말아 · 대사 없는 칸도'는 아닙니다.
+const SILENT=/(?:대사|말풍선|글자|텍스트)\s*(?:은|는|을|를|도|이|가)?\s*(?:모두|전부|다|아예|절대|하나도|한 줄도)?\s*(?:없(?!는\s*(?:\S{1,4}\s+)?(?:칸|컷)|으면|어지|애지)|빼(?!먹|지|놓|앗)|말고|지우(?!지)|제거(?!하지)|(?:넣|그리|쓰)지\s*(?:마|말)|안\s*(?:넣|쓰|그리)|필요\s*없|금지)|(?<!(?:\bnot|n['’]t|\bnever)\s+)\b(?:no|without|remove)\s+(?:any\s+)?(?:dialogue|text|speech|bubbles?|words)\b/i;
 const lineOf=c=>splitTalk(c?.prompt).line,panelsOf=scene=>scene?.page?.panels??[];
 export const hasTalk=scene=>panelsOf(scene).some(p=>(p.characters??[]).some(lineOf));
 
+// AI가 적었지만 칸에 안 들어간 대사를 제자리에: 장면 쪽 인물에 적은 대사, 라이브러리에만 있는 사람의 이름표('민준: ...')
+function settle(scene,raw,library){
+    const panels=panelsOf(scene),all=panels.flatMap(p=>p.characters??[]),names=library.map(x=>x.name).filter(Boolean);
+    if(Array.isArray(raw?.characters))for(const own of shapeTalk({characters:raw.characters},[...names,...all.map(c=>c.name)]).characters){
+        if(!own?.line)continue;
+        const named=(all.length?all:scene.characters??[]).filter(c=>sameName(c.name,own.name)),c=named[0];if(named.length!==1||lineOf(c))continue; /* 여러 칸에 나오면 어느 칸인지 모름 */
+        c.prompt=joinTalk(pullTalk(c.prompt)?.tags??c.prompt,own.line,own.voice);
+    }
+    for(const c of all){
+        const {tags,line,voice}=splitTalk(c.prompt);if(!/[:：]/.test(line))continue;
+        const list=turns(line,names);if(!list.some(t=>t.who))continue;
+        c.prompt=joinTalk(tags,list.filter(t=>!t.who||sameName(c.name,t.who)).map(t=>t.line).join(' '),voice);
+    }
+}
 // 한 번의 AI 답을 읽는 동안 씁니다. fill(scene, raw): scene은 읽은 장면, raw는 AI가 쓴 그 장면
 export function talkFiller(config,blocks,scenes,{existing=[],direction=''}={}){
-    if(!config?.speechBubbles||!blocks?.length||existing.some(x=>x?.page)||SILENT.test(String(direction??'')))return()=>{};
-    const items=spokenIn(blocks).filter(x=>x.sure);if(!items.length)return()=>{};
+    const fill=fillFrom(config,blocks,scenes,existing,direction);
+    return(scene,raw)=>{if(panelsOf(scene).length){settle(scene,raw,config?.library??[]);fill?.(scene,raw);}};
+}
+function fillFrom(config,blocks,scenes,existing,direction){
+    if(!config?.speechBubbles||!blocks?.length||existing.some(x=>x?.page)||[direction,config.direction].some(x=>SILENT.test(String(x??''))))return;
+    const items=spokenIn(blocks).filter(x=>x.sure);if(!items.length)return;
     const used=new Set(scenes.flatMap(raw=>(plusPageShape(raw)?.panels??[]).flatMap(p=>(p?.characters??[]).map(c=>loose(c?.line)).filter(Boolean))));
     const taken=text=>{const key=loose(text);return[...used].some(x=>x===key||x.length>3&&key.includes(x)||key.length>3&&x.includes(key));};
     return(scene,raw)=>{
-        const panels=panelsOf(scene);if(!panels.length)return;
+        const panels=panelsOf(scene);
         const names=new Set([...(config.library??[]).map(x=>x.name),...panels.flatMap(p=>(p.characters??[]).map(c=>c.name))].filter(Boolean)),people=[...names].map(key=>({key,names:aliases(key)}));
         // 본문에서 부르는 이름이 두 사람에게 겹치면 그 이름으로는 정하지 않습니다.
         for(const p of people)p.names=p.names.filter(n=>!people.some(o=>o!==p&&o.names.includes(n)));
-        const said=items.map(x=>({...x,who:speakerOf(x,blocks.find(b=>b.index===x.block),people)}));
+        const said=items.map(x=>({...x,...sayerOf(x,blocks.find(b=>b.index===x.block),people)}));
         const at=(panel,who)=>(panel.characters??[]).filter(c=>c.name===who);
-        // 원문과 똑같은 말을 다른 사람에게 준 것: 말한 사람이 같은 칸에 있고 아직 말이 없으면 돌려줍니다.
+        // 원문과 똑같은 말을 다른 사람에게 준 것: 원문에 '누가 말했다'고 분명히 적혀 있고(told), 말한 사람이 같은 칸에 있고 아직 말이 없으면 돌려줍니다.
         for(const panel of panels)for(const c of panel.characters??[]){
             const {tags,line,voice}=splitTalk(c.prompt),key=loose(line.replace(/[[(（]\s*ko\s*:[\s\S]*$/i,''));if(key.length<3)continue;
-            const same=said.filter(x=>loose(x.text)===key),owner=same.length===1?same[0].who:'';if(!owner||owner===c.name)continue;
+            const same=said.filter(x=>loose(x.text)===key),owner=same.length===1&&same[0].told?same[0].who:'';if(!owner||owner===c.name)continue;
             const right=at(panel,owner);if(right.length!==1||lineOf(right[0]))continue;
             right[0].prompt=joinTalk(right[0].prompt,line,voice);c.prompt=tags;
         }

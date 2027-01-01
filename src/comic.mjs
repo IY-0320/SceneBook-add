@@ -1,4 +1,4 @@
-import { talkRule, sayLine, splitTalk } from './addon/dialogue.mjs'; // [add] 씬북+ 말풍선 대사
+import { talkRule, sayLine, splitTalk, unquote } from './addon/dialogue.mjs'; // [add] 씬북+ 말풍선 대사
 import { exactCount, exactStrips } from './addon/scene-count.mjs'; // [add] 씬북+ 정확한 장수
 import { MODELS } from '../plugin/core.mjs';
 import { withoutConflicts, splitTags, blushEars } from './prompt-order.mjs';
@@ -148,7 +148,7 @@ export function readPage(raw,compile=character=>character){
 // A bubble's line as the plan wrote it, at the end of a person's action.
 // The lines of a page in reading order, each with the panel it is spoken in.
 export function pageLines(page){
-    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:splitTalk(c.prompt).line/* [add] */.replace(/^["“”'‘’]+|["“”'‘’]+$/g,'').trim()})).map(plusKoLine)/* [add] 씬북+ 대사와 [ko:] 번역 나누기 */.filter(line=>line.text));
+    return(page?.panels??[]).flatMap((panel,index)=>(panel.characters??[]).map(c=>({panel:index,name:c.name??'',x:Number.isFinite(c.x)?c.x:.5,y:Number.isFinite(c.y)?c.y:.5,text:unquote(splitTalk(c.prompt).line)/* [add] */})).map(plusKoLine)/* [add] 씬북+ 대사와 [ko:] 번역 나누기 */.filter(line=>line.text));
 }
 // The scene and settings NovelAI receives for a page. The whole prompt is built
 // here and sent as written; each character is drawn once per panel they are in.

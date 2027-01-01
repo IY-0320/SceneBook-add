@@ -2,11 +2,14 @@
 // opened by a line reading "scene". It costs fewer reply tokens than JSON and
 // has no brackets or escapes for a model to get wrong.
 const SCENE_KEYS={camera:'camera',view:'camera',shot:'shot',prompt:'prompt',negative:'negative',uc:'negative',quote:'evidence',evidence:'evidence',title:'ignored',layout:'layout',grid:'grid',size:'size',ratio:'size',after:'after',paragraph:'after',link:'link'/* [add] 씬북+ 이어 그리기 */};
-const CHARACTER_KEYS={action:'action',outfit:'outfit',appearance:'appearance',profile:'profileId',profileid:'profileId',change:'change'/* [add] 씬북+ 옷이 바뀐 근거 */,line:'line',dialogue:'line',speech:'line',says:'line',voice:'voice'/* [add] 씬북+ 말풍선 대사 */};
+const CHARACTER_KEYS={action:'action',outfit:'outfit',appearance:'appearance',profile:'profileId',profileid:'profileId',change:'change'/* [add] 씬북+ 옷이 바뀐 근거 */,line:'line',lines:'line',dialogue:'line',dialog:'line',speech:'line',says:'line',say:'line',spoken:'line',bubble:'line',thought:'thought',thoughts:'thought',voice:'voice'/* [add] 씬북+ 말풍선 대사 */};
 // Models dress the keys up despite the layout: "- **prompt:** ...", "1. camera: ...",
 // "char 2: ...". The key is read through bullets, numbering and bold marks.
 const header=/^[\s#\[\-=*]*scene\s*\d*[\s\]:\-=*]*$/i,field=/^\s*(?:[-*•]\s*|\d+[.)]\s*)?\*{0,2}([A-Za-z]+)(?:[ \t]*\d+)?\*{0,2}[ \t]*[:=]\s*(.*)$/;
+/* [add] 씬북+ 'Panel 1 (top): …', '[Panel 1] …', 'panel 1 - …', 'First panel: …', '1컷: …', '1コマ目：…'도 칸 줄로 읽음 */
+const PANEL_LINE=/^[\s#>*•[(【-]{0,12}(?:\d{1,2}[.)]\s{0,3})?[*[【]{0,3}(?:panel\s?#?\s?\d{1,2}(?![\d'’])|panel(?=\s?\([^)]{0,60}\)\s?[:：=\-–—])|(?:first|second|third|fourth|fifth|sixth)\s+panel(?=\s?[\])】*(:：=\-–—])|\d{1,2}\s?(?:번째\s?)?[칸컷](?=\s?[\])】*(:：=\-–—])|[칸컷]\s?\d{1,2}(?=\s?[\])】*(:：=.\-–—])|\d{1,2}\s?コマ目?)\s*(?:\([^)]{0,60}\))?\s*[\])】*]{0,4}\s*[:：=.,\-–—]?\s*(.*)$/i;
 const clean=value=>{const v=value.trim().replace(/^\*{1,2}\s*/,'').replace(/\s*\*{1,2}$/,'');return v.length>1&&v.startsWith('"')&&v.endsWith('"')?v.slice(1,-1).trim():v;};
+/* [add] 씬북+ 'speech bubble: 대사' 줄도 대사로 */const plusBubbleKey=text=>text.replace(/^([ \t]*(?:[-*•][ \t]*|\d+[.)][ \t]*)?\*{0,2})(speech|thought)[ \t_-]?bubbles?(?=(?:[ \t]*\d+)?\*{0,2}[ \t]*[:=])/gim,(_,a,kind)=>a+(/^t/i.test(kind)?'thought':'line'));
 const KEYS=new Set([...Object.keys(SCENE_KEYS),...Object.keys(CHARACTER_KEYS),'char','character','name','pos','position','xy','panel','height']);
 // True when the body opens like a line plan: a scene heading or a known key.
 export function looksLikeLinePlan(input){
@@ -20,15 +23,19 @@ export function parsePlanText(input){
     if(typeof input!=='string'||input.length>60000)throw new Error('삽화 지시의 길이가 너무 큽니다.');
     const scenes=[],repairs=[];let scene=null,character=null,last=null,panel=null;
     const open=()=>{scene={characters:[]};character=null;last=null;panel=null;scenes.push(scene);};
-    for(const line of input.replace(/\r\n?/g,'\n').split('\n')){
+    for(const line of plusBubbleKey(input.replace(/\r\n?/g,'\n'))/* [add] */.split('\n')){
         if(!line.trim()||/^\s*(`{3,}|~{3,})/.test(line))continue;
         if(header.test(line)){open();continue;}
         const match=line.match(field),key=match?.[1].toLowerCase();
         // A page: each panel line, then the characters visible in that panel.
-        if(match&&key==='panel'){
+        if(match&&key==='panels'&&/^\W*\d/.test(match[2]))continue; /* [add] 씬북+ 'panels: 3'은 칸 수를 적은 것뿐 */
+        const own=line.match(PANEL_LINE); /* [add] 씬북+ */
+        if(own||match&&key==='panel'){
             if(!scene)open();
-            panel={text:clean(match[2]),characters:[]};(scene.panels??=[]).push(panel);character=null;last=[panel,'text'];continue;
+            panel={text:clean(own?own[1]:match[2]),characters:[]};(scene.panels??=[]).push(panel);character=null;last=[panel,'text'];continue;
         }
+        /* [add] 씬북+ 'Panel 1' 아래 줄에 따로 적은 칸 글 */
+        if(match&&panel&&!character&&(['text','description'].includes(key)||!panel.text&&['prompt','camera','shot'].includes(key))){panel.text=[panel.text,clean(match[2])].filter(Boolean).join(', ');last=[panel,'text'];continue;}
         // A webtoon panel's height belongs to the panel, wherever it is written inside it.
         if(match&&panel&&key==='height'){panel.height=clean(match[2]).toLowerCase();last=null;continue;}
         if(match&&['char','character','name'].includes(key)){
@@ -45,7 +52,8 @@ export function parsePlanText(input){
                 if(wx!==null||wy!==null){character.x=wx??.5;character.y=wy??.5;}}
             last=null;continue;
         }
-        if(match&&panel&&!character&&CHARACTER_KEYS[key]==='line'){(panel.dialogue??=[]).push(clean(match[2]));last=[panel.dialogue,panel.dialogue.length-1];continue;} /* [add] 씬북+ 인물 없이 적은 대사 */
+        if(match&&panel&&!character&&['line','thought'].includes(CHARACTER_KEYS[key])){const own=panel[CHARACTER_KEYS[key]==='line'?'dialogue':'thought']??=[];own.push(clean(match[2]));last=[own,own.length-1];continue;} /* [add] 씬북+ 인물 없이 적은 대사 */
+        if(match&&character&&['line','thought'].includes(CHARACTER_KEYS[key])&&character[CHARACTER_KEYS[key]]){const k=CHARACTER_KEYS[key],own=character[k]=[].concat(character[k],clean(match[2]));last=[own,own.length-1];continue;} /* [add] 씬북+ 같은 사람의 둘째 대사 */
         if(match&&character&&Object.hasOwn(CHARACTER_KEYS,key)){if(key==='change'){(character.change??=[]).push(clean(match[2]));last=[character.change,character.change.length-1];continue;} /* [add] 씬북+ 여러 줄 */last=[character,CHARACTER_KEYS[key]];character[last[1]]=clean(match[2]);continue;}
         if(match&&Object.hasOwn(SCENE_KEYS,key)){
             const name=SCENE_KEYS[key];

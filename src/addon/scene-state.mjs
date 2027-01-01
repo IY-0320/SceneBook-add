@@ -6,9 +6,10 @@
 import { illustrationBlocks, matchParagraph, cardKinds } from '../context.mjs';
 import { splitTags } from '../prompt-order.mjs';
 import { tagKind, headWord } from './outfit-words.mjs';
-import { peopleOf, readEvents, readChange, decideOutfit, applyEvents, standing, unseenIn, narration, inStory, unknownTongue } from './outfit-proof.mjs';
-import { mergePlace, settingTags, movedPlace, samePlace, placesOf, passed, groupOf, heldIn, canHold, putDown } from './place-words.mjs';
+import { peopleOf, readEvents, readChange, decideOutfit, applyEvents, standing, unseenIn, narration, inStory, unknownTongue, plainOutfit, wearsIt, packEvent, unpackEvent } from './outfit-proof.mjs';
+import { mergePlace, settingTags, movedPlace, sharePlace, placesOf, clockOf, passed, heldIn, canHold, putDown } from './place-words.mjs';
 import { plusPageShape } from './page-shape.mjs';
+import { ofSomeone } from './dialogue.mjs';
 
 const clean=value=>typeof value==='string'?value.trim():'',low=value=>clean(value).toLowerCase().replace(/\s+/g,' ');
 export const UNCHANGED=/^(?:same(?: as (?:before|usual|default|always))?|unchanged|default|usual|as before|as usual|기본|그대로|평소|원래)$/i;
@@ -29,7 +30,7 @@ const one=list=>list.length===1?list[0]:null;
 // 적힌 이름이 아는 사람 가운데 누구인지. 둘 이상이 맞으면 묶지 않습니다.
 function match(names,given){
     const wanted=words(given);if(!wanted.length)return null;
-    const exact=names.filter(n=>low(n)===low(given));if(exact.length)return one(exact);
+    const exact=names.filter(n=>low(n)===low(given));if(exact.length)return one(exact);if(ofSomeone(given))return null;
     const held=names.filter(n=>{const own=words(n).filter(w=>!TITLE.test(w));return own.length&&own.every(w=>wanted.includes(w));});if(held.length)return one(held);
     // 서연 ↔ 이서연, 서연이, 김민준 대리 ↔ 민준
     const near=(a,b)=>HANGUL.test(a)&&HANGUL.test(b)&&a.length>1&&b.length>1&&(a===b||a===`${b}이`||b===`${a}이`||a.length===b.length+1&&a.endsWith(b)&&b.length===2||b.length===a.length+1&&b.endsWith(a)&&a.length===2);
@@ -54,9 +55,9 @@ function readStory(link,library,known,looks){
     const keyOf=name=>personOf(library,known,{name})?.key??clean(name),player=library.find(x=>x.player)?.name??(link.player?keyOf(link.player):null),rows=[...(link.tale??[]),...(link.own?[{...link.own,own:true}]:[])];
     const list=new Map(library.filter(x=>x.name).map(x=>[x.name,{key:x.name,names:aliases(x.name),kind:kindOf(x,'',x.name)}]));
     for(const name of [...known,...rows.map(x=>keyOf(x.name)),player].filter(Boolean))if(!list.has(name))list.set(name,{key:name,names:aliases(name),kind:kindOf(null,looks[name],name)});
-    const people=peopleOf([...list.values()]),all=rows.map(x=>x.text).join('\n'),unseen=unseenIn(all,people.filter(p=>library.some(x=>x.name===p.key)||known.includes(p.key))),ctx={people,me:null,you:null,carry:null,last:[],unseen,garment:null},out=[];
+    const people=peopleOf([...list.values()]),all=rows.map(x=>x.text).join('\n'),unseen=new Set(people.filter(p=>(library.some(x=>x.name===p.key)||known.includes(p.key))&&unseenIn(all,[p])).map(p=>p.key)),ctx={people,me:null,you:null,carry:null,main:null,last:[],unseen:!!unseen.size,garment:null},out=[];out.unseen=unseen;
     for(const row of rows){
-        const me=row.user?player:keyOf(row.name)||null;Object.assign(ctx,{me,you:row.user?null:player,garment:null});
+        const me=row.user?player:keyOf(row.name)||null;Object.assign(ctx,{me,you:row.user?undefined:player,garment:null,alien:null,off:null,recall:false});
         for(const block of illustrationBlocks(row.text)){if(row.from!==undefined&&block.index<=row.from)continue;ctx.carry=row.user?me:null;out.push({pos:row.own?block.index:0,text:block.content,events:readEvents(block.content,{ctx})});}
     }
     return out;
@@ -70,18 +71,26 @@ export function readLink(value){
 }
 const SLEPT=/(?:입은|입고 있던|걸친)\s?채[^.]{0,14}(?:잠|누웠|쓰러)|(?:옷|차림|교복|정장|드레스|코트)[^.]{0,14}(?:채|그대로)[^.]{0,14}(?:잠|눈을|쓰러|누웠)|服のまま[^。]{0,10}(?:寝|眠)|(?:fell asleep|slept|passed out) in (?:her|his|their|my|your) (?:clothes|uniform|dress|suit)/i;
 // 이번 장면이 앞 장면과 어떤 사이인지: first · same · move · later · day · past · back
+const HOURS=['dawn','day','dusk','night'];
 function relation(asked,now,story,prompt){
     if(!now)return'first';
-    const t=passed(story),how=asked.how,inside=!!now.hold,day=t.day||t.years,clock=(a,b)=>settingTags(a).map(groupOf).find(x=>x?.[0]==='time')?.[1]!==settingTags(b).map(groupOf).find(x=>x?.[0]==='time')?.[1];
-    const near=()=>{const a=placesOf(now.place),b=placesOf(prompt);return!!b.length&&a.some(x=>b.includes(x));};
-    if(inside){if(how==='back'||['move','later','day','new'].includes(how)||t.awake&&how!=='past')return'back';return how==='past'||how==='same'?near()||!placesOf(prompt).length?'same':'move':'move';}
+    const t=passed(story),how=asked.how,day=t.day||t.years,here=placesOf(prompt).length>0,near=()=>here&&sharePlace(now.place,prompt),moved=()=>movedPlace(now.place,prompt);
+    // 회상 · 꿈 속. AI가 돌아왔다는 표시를 빠뜨려도, 적은 장소가 두고 온 현재와만 같으면 현재입니다. 꿈에서 눈만 뜬 것은 깬 것이 아닙니다.
+    if(now.hold){
+        const stay=()=>!here||near()?'same':'move',home=here&&sharePlace(now.hold.place,prompt)&&!near();
+        if(how==='back')return'back';if(how==='past'||t.dream)return stay();
+        if(['move','later','day','new'].includes(how)||home||t.awake&&!(t.eyes&&near()))return'back';
+        return how==='same'||near()?stay():'move';
+    }
     if(how==='past')return'past';
+    // 하루나 몇 년이 지났다고 본문이 분명히 말하면, AI가 move나 later로 적었어도 날이 바뀐 것입니다.
+    if(how==='same')return!moved()?'same':day?'day':'move';
+    if(day&&how!=='back')return t.memory&&how==='new'&&!t.day?'past':'day';
     if(how==='back')return'move';
-    if(how==='same')return movedPlace(now.place,prompt)?'move':'same';
     if(how==='later')return'later';
-    if(how==='day')return day||unknownTongue(story)||clock(now.place,prompt)?'day':'later';
+    if(how==='day'){const a=HOURS.indexOf(clockOf(now.place)),b=HOURS.indexOf(clockOf(prompt));return t.woke||unknownTongue(story)||a>=0&&b>=0&&b<a?'day':b>=0?'later':moved()?'move':'same';} /* 밤 → 아침처럼 시간이 앞으로 돌아가면 다음 날 */
     if(how==='move')return'move';
-    if(day)return'day';if(t.memory&&how==='new')return'past';
+    if(t.memory&&how==='new')return'past';
     return how!=='new'&&how!=='unsure'&&near()?'same':'move';
 }
 
@@ -96,6 +105,11 @@ export function keepLook(was,now){
 // existing: 이미 있는 그림을 고쳐 쓸 때 그 장면들의 상태. directed: 사람이 지시를 적음 → 옷도 AI가 쓴 대로
 export function sceneReader({library=[],link,existing=null,directed=false,total=1,stateOf,mark,note}){
     let now=existing?null:link.base?structuredClone({label:link.base.label??'',place:link.base.place??'',worn:link.base.worn??{},known:link.base.known??link.base.people??[],hold:link.base.hold??null}):null,story=null,at=0,index=0,turn=0;const spent=new Map(),pool=[];
+    // 글에는 나왔는데 아직 그림에 못 쓴 일(w.due): 그때 입고 있던 옷(at)이 그대로일 때만 이어받습니다. 사람이 옷을 고쳤으면 버립니다.
+    const ownBy=(key,state=now)=>{const w=state?.worn?.[key],entry=library.find(x=>x.name===key)??null;return clean(w?.outfit)||clean(profileOf(entry,w?.profileId)?.outfit)||(w?.outfit===''?'':ownOutfit(entry));};
+    const recallDue=()=>{pool.length=0;for(const [key,w] of Object.entries(now?.worn??{}))if(w?.due)if(low(w.due.at)===low(ownBy(key))&&Array.isArray(w.due.list))pool.push(...w.due.list.slice(0,3).map(d=>unpackEvent(d,key)).filter(Boolean));};
+    const saveDue=names=>{for(const key of names){const all=pool.filter(e=>!e.far&&(e.who??e.guess)===key),from=all.findLastIndex(e=>e.kind==='all'),left=standing(all.slice(Math.max(0,from))),list=left.filter((e,i)=>!spent.get(e)?.has(key)&&(e.kind==='all'||e.kind==='on'&&(e.items.length||e.clothes)&&!wearsIt(ownBy(key),e)||e.kind==='off'&&e.clothes&&!left.slice(i+1).some(x=>x.kind==='on'&&wearsIt(ownBy(key),x)))).slice(-3);if(list.length)now.worn[key]={...now.worn[key],due:{at:ownBy(key),list:list.map(packEvent)}};else if(now.worn[key]?.due){delete now.worn[key].due;if(!Object.keys(now.worn[key]).length)delete now.worn[key];}}};
+    recallDue();
     const looks=()=>Object.fromEntries(Object.entries(now?.worn??{}).map(([k,w])=>[k,w.look??'']));
     return{open(raw){
         if(!raw||typeof raw!=='object')return{wear:ch=>ch,close(){}};
@@ -117,20 +131,21 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
         if(how==='first')now={label,place:'',worn:{},known:[],hold:null};
         else if(how==='past')now={label,place:'',worn:Object.fromEntries(Object.entries(now.worn).filter(([,w])=>w.look).map(([k,w])=>[k,{look:w.look}])),known:[],hold:{label:now.label,place:now.place,worn:now.worn,known:now.known}};
         else if(how==='back')now={...now.hold,hold:null};
-        const from=how==='same'||how==='later'?now.place:'',anew=how==='day'&&!slept;if(how==='same'||how==='later')label=label||now.label;
+        if(how==='past')pool.length=0;else if(how==='back')recallDue();
+        const from=how==='same'||how==='later'?now.place:'',anew=how==='day'&&!slept;if(anew)pool.length=0;if(how==='same'||how==='later')label=label||now.label;
         const entryOf=key=>library.find(x=>x.name===key)??null,worn=now.worn,knownList=new Set(now.known);
-        const wornBy=key=>{const w=worn[key],entry=entryOf(key);return clean(w?.outfit)||clean(profileOf(entry,w?.profileId)?.outfit)||(w?.outfit===''?'':ownOutfit(entry));};
+        const wornBy=key=>ownBy(key);
         // 주어가 없는 '코트를 벗어 걸었다': 그 옷을 입은 사람이 하나뿐이면 그 사람
-        const settle=events=>{pool.push(...events);if(anew||existing)return;for(const e of events){if(!e.who&&e.kind==='off'&&e.items.length){const own=[...knownList].filter(k=>{const s={[k]:{outfit:wornBy(k)}};return applyEvents(s,[{...e,who:k}]).has(k)&&s[k].outfit!==wornBy(k);});if(own.length===1)e.guess=own[0];}}
+        const settle=events=>{pool.push(...events);if(anew||existing)return;for(const e of events){if(!e.who&&!e.far&&e.kind==='off'&&e.items.length){const own=[...knownList].filter(k=>{const s={[k]:{outfit:wornBy(k)}};return applyEvents(s,[{...e,who:k}]).has(k)&&s[k].outfit!==wornBy(k);});if(own.length===1)e.guess=own[0];}}
             const list=standingOnly(events).map(e=>({...e,who:e.who??e.guess??null})).filter(e=>e.who&&knownList.has(e.who)||e.give);
             for(const key of applyEvents(worn,list,key=>wornBy(key)))knownList.add(key);};
         settle(fresh);let panelAt=0;
-        const mine=key=>standing(pool.filter(e=>(!e.who||e.who===key)&&!spent.get(e)?.has(key)));
+        const mine=key=>standing(pool.filter(e=>(e.who?e.who===key:e.not!==key&&(e.far!=='named'||story.unseen.has(key)&&script(key)!==script(e.src)))&&!spent.get(e)?.has(key)));
         const opened=new Set();
         return{
             wear(ch){
                 if(!ch||typeof ch!=='object')return ch;
-                const {plusAt,change,...rest}=ch;let out=rest;
+                const {plusAt,change,plusDay,...rest}=ch;let out=rest;
                 if(panels.length&&plusAt!==undefined&&plusAt>panelAt){for(let i=panelAt+1;i<=plusAt;i++)settle(walk(upto(i)));panelAt=plusAt;}
                 if(twins.has(low(ch.name)))return out;
                 const who=personOf(library,[...knownList],out);if(!who)return out;const {entry,key}=who,quiet=panels.length>0&&plusAt===undefined;
@@ -141,13 +156,16 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 let profileId=clean(out.profileId);const wanted=profileOf(entry,profileId),wearing=clean(w.profileId)||clean(entry?.defaultProfileId);
                 if(wanted&&wanted.id!==wearing&&!first&&!directed&&!quiet&&!(changed||clean(wanted.name).length>1&&narration(window).toLowerCase().includes(low(wanted.name))||decideOutfit(wornBy(key),{outfit:wanted.outfit},events).outfit===clean(wanted.outfit)))profileId='';
                 if(!wanted)profileId='';
-                const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=first||swap?null:wornBy(key)||null;
+                const swap=!!profileId&&(profileId=wanted.id)!==wearing,prev=swap||first&&!(anew&&knownList.has(key)&&!outfit&&!ownOutfit(entry))?null:wornBy(key)||null;/* 다음 날인데 정해 둔 옷도 적힌 옷도 없으면 입던 옷 */
                 const ask={outfit,change:readChange(change)},story_=window;
                 const r=quiet&&!first?{outfit:prev}:directed&&outfit?{outfit}:decideOutfit(prev,ask,events,{foreign:q=>unknownTongue(q)&&inStory(q,narration(story_))});
+                // '잠옷으로 갈아입었다'가 분명한데 AI가 옷을 빠뜨림(또는 앞 옷을 그대로 적음): 그 옷으로. 자세한 옷은 AI가 적을 때 받습니다.
+                if(!quiet&&!first&&!directed&&!existing&&r.by!=='all'&&prev!==null&&low(r.outfit)===low(prev)){const e=events.findLast(x=>x.kind==='all'&&x.who===key),plainly=e&&!wearsIt(prev,e)&&!(e.weak&&/모습|차림/.test(e.src))?plainOutfit(e,[ownOutfit(entry),...(entry?.profiles??[]).map(x=>clean(x.outfit))]):'';if(plainly)r.outfit=plainly;}
+                if((first||swap)&&outfit&&!quiet)r.use=new Set(events); /* 첫 그림의 옷에는 그때까지의 일이 이미 들어 있음 */
                 if(r.use)for(const e of r.use)spent.set(e,(spent.get(e)??new Set()).add(key));
                 const next={...w};if(first){delete next.outfit;delete next.profileId;delete next.spare;if(anew){delete next.bare;delete next.held;}}
                 if(swap){next.profileId=profileId;delete next.outfit;}
-                const now_=r.outfit??(first?ask.change.filter(c=>c.kind!=='remove').map(c=>c.tags).filter(Boolean).at(-1)??null:null);
+                let now_=r.outfit??(first?ask.change.filter(c=>c.kind!=='remove').map(c=>c.tags).filter(Boolean).at(-1)??null:null),day_=plusDay&&!quiet&&!existing&&!directed?clean(out.plusOwn):'';if(day_){now_=day_;delete next.spare;delete next.held;delete next.bare;}/* 앞 장면과 한 장이 된 다음 날 칸(page-rescue): 그 옷이 뒤로도 이어짐 */
                 if(now_!==null&&now_!==undefined){const base=clean(profileOf(entry,next.profileId)?.outfit)||ownOutfit(entry);if(low(now_)===low(base)&&now_)delete next.outfit;else next.outfit=now_;out={...out,outfit:now_||out.outfit};}
                 else delete out.outfit;
                 if(next.profileId)out={...out,profileId:next.profileId};else if(out.profileId)out={...out,profileId:''};
@@ -164,9 +182,9 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
             },
             close(scene){
                 mark?.(scene);for(let i=panelAt+1;i<panels.length;i++)settle(walk(upto(i)));
-                if(existing||!note)return;
-                if(from&&!movedPlace(from,scene.prompt))scene.prompt=mergePlace(from,scene.prompt,window,{how})||scene.prompt;
-                else if(how==='move'&&before?.place)scene.prompt=carryAir(before.place,scene.prompt,window);
+                if(existing||!note)return;saveDue(knownList);
+                const was=how==='back'?before?.hold?.place:from||how==='move'&&before?.place;/* 회상에서 돌아오면 두고 온 현재의 배경 */
+                if(was)scene.prompt=mergePlace(was,scene.prompt,window,{how})||scene.prompt;
                 const place=settingOf(scene.prompt),seen=Math.max(...spot);
                 now={label,place,worn,known:[...knownList].slice(-40),hold:now.hold};
                 scene.plusLink=note(scene,{how,label,worn:structuredClone(worn),place,known:now.known,seen,...(now.hold?{hold:structuredClone(now.hold)}:{})});
@@ -175,10 +193,6 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
         };
     }};
 }
+// 모르는 이름은 글자가 다를 때만(등록은 Kael, 본문은 카엘) 그 사람일 수 있습니다.
+const script=value=>/[가-힣]/.test(value)?'ko':/[\u3040-\u30ff\u4e00-\u9fff]/.test(value)?'ja':'en';
 const standingOnly=events=>standing(events.map(e=>e));
-// 장소를 옮겨도 하루의 때는 이어집니다. 날씨는 바깥일 때만.
-function carryAir(prev,next,story){
-    const tags=splitTags(next),has=g=>tags.some(t=>groupOf(t)?.[0]===g),inside=/\b(?:room|cafe|bedroom|kitchen|bathroom|hallway|corridor|classroom|library|office|hospital|restaurant|bar|indoors?|interior|store|shop|gym|studio|lobby|elevator)\b/i.test(next),add=[];
-    for(const t of settingTags(prev)){const k=groupOf(t);if(!k||t.split(' ').length>3)continue;if(k[0]==='time'&&!has('time')||k[0]==='sky'&&!has('sky')&&!inside&&placesOf(next).length)add.push(t);}
-    if(!add.length)return next;const kept=splitTags(mergePlace(add.join(', '),next,story,{how:'same'}));return kept.join(', ');
-}

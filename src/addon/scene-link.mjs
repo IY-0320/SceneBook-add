@@ -8,7 +8,7 @@
 import { sourceKey } from '../../plugin/core.mjs';
 import { tagKind, onlyWear, wearBefore, headWord } from './outfit-words.mjs';
 import { sceneReader, settingOf, personOf } from './scene-state.mjs';
-import { heldIn, groupOf } from './place-words.mjs';
+import { heldIn } from './place-words.mjs';
 export { settingOf };
 export { readLink } from './scene-state.mjs';
 
