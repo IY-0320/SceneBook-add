@@ -41,6 +41,15 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
   const old=`${out}/${tag}-old.json`,o=R(fa);delete o.addon;fs.writeFileSync(old,JSON.stringify(o));await load(old);await answer('전부');r=await now();eq('예전 파일 전부 가져오기는 전과 같음',[r.presets,r.library.map(x=>x[0]),r.world,r.automatic],[full.presets,['서연','지호'],'seoul','off']);
   await set(mine);await wait(400);was=await now();const broke=`${out}/${tag}-bad.json`;fs.writeFileSync(broke,JSON.stringify({schema:1,kind:'people',people:{account:{library:Array.from({length:120},(_,i)=>({name:'P'+i}))}}}));await load(broke);ok('100명이 넘으면 안 바꾸고 알림',/100명/.test(await toast()),await toast());eq('그대로',await now(),was);
   fs.writeFileSync(broke,'{"schema":1}');await load(broke);ok('엉뚱한 파일은 오류만',/설정 파일이 아닙니다/.test(await toast()),await toast());eq('그대로 2',await now(),was);
+  // 재검토에서 나온 것: 빈 캐릭터 목록 · 그림체만 다른 프리셋 · 적용 중 프리셋 · 적다 만 인물 칸
+  const put=x=>{const f=`${out}/${tag}-made.json`;fs.writeFileSync(f,JSON.stringify(x));return load(f);};
+  await set({...mine,visuals:{}});await wait(400);await put({schema:1,kind:'people',people:{account:{library:[{name:'민지',appearance:'girl, red hair'}]},characters:{[AV]:{library:[],world:'',direction:'',playerMode:'auto'}}}});eq('빈 캐릭터 목록이 계정 인물을 가리지 않음',(await now()).visuals,{});
+  await p.evaluate(()=>{const s=SillyTavern.getContext().extensionSettings.autopic2;delete s.presets[0].config.look;});await put({schema:1,kind:'presets',presets:[{name:'펜',config:{...R(fp).presets[1].config,style:'my pen',look:'manga'}}]});ok('그림체만 달라도 물음',/펜/.test(await top().innerText()),await top().innerText());await answer('파일 것으로 바꾸기');eq('그림체 들어옴',await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2.presets[0].config.look),'manga');
+  await set(mine);await wait(400);await p.evaluate(async()=>{const m=await import(X+'src/addon/host.mjs'),s=m.host.settings();m.host.saveSettings({...s,...s.presets[0].config});(await import(X+'src/addon/style-presets.mjs')).writeActiveStyle('펜');});await wait(600);const drift=()=>p.evaluate(async()=>!!(await import(X+'src/addon/style-presets.mjs')).driftedPreset());ok('적용 중이고 같음',!await drift());
+  await load(fp);await answer('파일 것으로 바꾸기');ok('적용 중 프리셋을 바꿔도 되덮는 물음이 안 뜸',!await drift()&&await page().locator('.ap2-plus-drift:not([hidden])').count()===0);ok('다시 적용하라고 알림',/다시 적용해 주세요/.test(await toast()),await toast());eq('그리는 설정은 그대로',(await now()).style,'my pen');
+  await set({...mine,visuals:{}});await wait(400);await tab('인물');const P=()=>page().locator('.ap2-stack>details.ap2-character');await page().getByRole('button',{name:'인물 추가'}).click();await wait(300);await P().first().locator('textarea').first().fill('girl, silver hair');await wait(900);
+  for(const [what,f] of [['프리셋',fp],['인물',fc]]){await tab('그림 설정');await load(f);await answer('지금 것 유지');await tab('인물');ok(`${what}만 가져와도 적다 만 칸이 남음`,await P().first().locator('textarea').first().inputValue()==='girl, silver hair',await P().locator('summary').allInnerTexts());}
+  await P().first().locator('input').first().fill('유나');await wait(1000);r=await now();ok('이름을 적으면 모두 함께 저장',['유나','서연','민지'].every(x=>JSON.stringify([r.library,r.visuals]).includes(x)),[r.library,r.visuals]);await tab('그림 설정');await set(mine);await wait(400);
   // 가져온 뒤 인물 탭에 보임 · 새로고침 뒤에도 남음
   await load(fc);await answer('지금 것 유지');await tab('인물');ok('인물 탭에 보임',/美咲|지호/.test(await page().innerText()));
   await p.evaluate(()=>SillyTavern.getContext().saveSettingsDebounced?.());await wait(1800);const keep=await now();await p.reload();await p.waitForFunction(()=>window.SillyTavern?.getContext?.()?.characters?.length>0,null,{timeout:60000});await wait(800);eq('새로고침 뒤에도 남음',(({automatic,...x})=>x)(await now()),(({automatic,...x})=>x)(keep));
@@ -62,7 +71,12 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
    await page().getByRole('button',{name:'되돌리기'}).first().isDisabled().catch(()=>{});
    await studio.evaluate(d=>d.close());await wait(500);await show();await tab('인물');await scope();n=await names();eq(`${t}: 창을 다시 연 뒤`,n,folder?['가','나','바다','마루','다','라']:['바다','마루','가','나','다','라']);
    await page().getByRole('button',{name:'인물 추가'}).click();await wait(300);await first().locator('input').first().fill('사라');await wait(900);await first().getByRole('button',{name:'아래로'}).click();await wait(900);n=await names();ok(`${t}: 아래로 누르면 내려감`,n[0]!=='사라'&&n.includes('사라'),n);
-   await page().getByRole('button',{name:'되돌리기'}).first().click();await wait(600);ok(`${t}: 되돌리기`,(await names()).includes('사라'));await studio.evaluate(d=>d.close());await wait(400);
+   await page().getByRole('button',{name:'되돌리기'}).first().click();await wait(600);ok(`${t}: 되돌리면 다시 맨 위`,(await names())[0]==='사라',await names());
+   // 새 인물 여럿의 순서 바꾸기
+   const at=x=>page().locator('.ap2-stack>details.ap2-character').filter({has:p.locator(':scope>summary',{hasText:new RegExp(`^\\s*${x}\\s*$`)})}).first(),go=async(x,way)=>{if(!await at(x).evaluate(d=>d.open))await at(x).locator(':scope>summary').click();await at(x).getByRole('button',{name:way}).click();await wait(800);return names();};
+   await page().getByRole('button',{name:'인물 추가'}).click();await wait(300);await first().locator('input').first().fill('세나');await wait(900);n=await go('세나','아래로');eq(`${t}: 새 인물끼리 한 칸만 내려감`,n.slice(0,2),['사라','세나']);n=await go('세나','위로');eq(`${t}: 새 인물끼리 올라감`,n.slice(0,2),['세나','사라']);
+   if(!folder){const third=n[2];n=await go(third,'위로');eq(`${t}: 원래 있던 인물도 새 인물 위로`,n.slice(0,3),['세나',third,'사라']);await page().evaluate(x=>x.querySelector('.ap2-stack')._plusMove(3,0));await wait(800);const m=await names();ok(`${t}: 끌어서 맨 위로`,m[0]===n[3],[n,m]);eq(`${t}: 저장된 순서도 같음`,await saved(),m);}
+await studio.evaluate(d=>d.close());await wait(400);
   }
  }
  ok('AI · 그림 요청 0',st.gens.length===0&&await p.evaluate(()=>(window.asks??[]).length)===0);ok('오류 없음',!errors.filter(e=>!/Internal S/.test(e)).length,errors);

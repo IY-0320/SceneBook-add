@@ -5,6 +5,7 @@
 //  · '현재 채팅' 범위의 인물은 그 채팅 파일에 저장되는 것이라 백업에 들어가지 않습니다.
 import { chooseAction, downloadJson } from '../ui.mjs';
 import { addonBackup, cleanAddon } from './backup.mjs';
+import { driftedPreset, writeActiveStyle } from './style-presets.mjs';
 
 const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const listOf=value=>Array.isArray(value)?value.filter(x=>plain(x)&&typeof x.name==='string'&&x.name.trim()):[];
@@ -32,7 +33,7 @@ function merge(now,incoming,over,sameItem,put){
     return{list,...done};
 }
 // 저장할 때 빠진 칸이 기본값으로 채워지므로(예전 버전의 파일), 양쪽에 다 있는 칸만 견줍니다.
-const samePreset=(a,b)=>{const x=a.config??{},y=b.config??{},keys=Object.keys(x).filter(key=>Object.hasOwn(y,key));return same(pick(x,keys),pick(y,keys));};
+const samePreset=(a,b)=>{const x=a.config??{},y=b.config??{},keys=Object.keys(x).filter(key=>Object.hasOwn(y,key));return same(pick(x,keys),pick(y,keys))&&(x.look??'')===(y.look??'');}; /* 그림체는 빈 값이면 아예 안 적힐 수 있음 */
 const person=({id,folder,...x})=>({appearance:'',outfit:'',negative:'',...x,player:!!x.player,profiles:x.profiles??[],folder:folder||''});
 const samePerson=(a,b)=>same(person(a),person(b));
 const putPerson=(item,old,list)=>({...structuredClone(item),id:old?.id??(item.id&&!list.some(x=>x.id===item.id)?item.id:crypto.randomUUID())});
@@ -62,6 +63,7 @@ export function mergePeople(settings,people,over){
     for(const [key,file]of Object.entries(plain(people.characters)?people.characters:{})){
         if(!plain(file)||key==='__proto__')continue;
         const own=Object.hasOwn(saved,key)&&saved[key];
+        if(!own&&!listOf(file.library).length)continue; /* 빈 목록을 새로 만들면 그 캐릭터에서 쓰던 계정 전체 인물이 가려짐 */
         saved[key]=into(own||{...pick(file,['world','direction','playerMode']),library:[]},file);
     }
     next.characterVisuals=saved;
@@ -86,12 +88,17 @@ async function importPresets(api,part){
     let made=mergePresets(api.settings().presets??[],file,false),over=false;
     if(made.kept.length){const how=await clashAsk('프리셋',made.kept);if(!how)return null;over=how==='over';}
     const settings=api.settings();made=mergePresets(settings.presets??[],file,over);
-    if(made.added.length||made.changed.length)api.saveSettings({...settings,presets:made.list});
+    let note='';
+    if(made.added.length||made.changed.length){
+        api.saveSettings({...settings,presets:made.list});
+        // 적용 중이던 프리셋이 파일 것으로 바뀌면 '고친 내용을 반영할까요?'가 떠서 가져온 것을 옛 설정으로 덮게 됩니다 → 적용 중 표시만 풉니다.
+        const now=driftedPreset()?.preset.name;if(now&&[...made.added,...made.changed].includes(now)){writeActiveStyle('');note=` 적용 중이던 “${now}”의 내용이 바뀌었습니다. 새 내용으로 그리려면 프리셋을 다시 적용해 주세요.`;}
+    }
     if(made.added.length){
         const c=SillyTavern.getContext();Object.assign(c.extensionSettings,mergeMarks(addonBackup(),cleanAddon(part.addon),made.added));
         c.saveSettingsDebounced();document.dispatchEvent(new CustomEvent('ap2-plus-favorites'));
     }
-    return told('프리셋','개',made.added.length,made.changed.length,made.kept.length);
+    return told('프리셋','개',made.added.length,made.changed.length,made.kept.length)+note;
 }
 async function importPeople(api,people){
     if(!heads(people))throw new Error('이 파일에는 인물이 없습니다.');
@@ -101,7 +108,7 @@ async function importPeople(api,people){
     api.saveSettings({...settings,...made.next});
     return told('인물','명',made.added,made.changed,made.kept.length);
 }
-// 돌려주는 값: 'all' = 전처럼 전부 가져오기, null = 그만둠, {text} = 나눠 가져왔고 알릴 말
+// 돌려주는 값: 'all' = 전처럼 전부 가져오기, null = 그만둠, {text, how} = 나눠 가져왔고 알릴 말과 가져온 것('presets' | 'people')
 export async function importPart(api,data){
     if(data?.schema!==1)return'all'; /* 원본이 형식 오류를 알림 */
     let how=data.kind,presets=data,people=data.people;
@@ -114,5 +121,5 @@ export async function importPart(api,data){
         if(!how)return null;if(how==='all')return'all';
     }
     const text=how==='presets'?await importPresets(api,presets):await importPeople(api,people);
-    return text?{text}:null;
+    return text?{text,how}:null;
 }

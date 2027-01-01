@@ -372,7 +372,7 @@ function imagePage(page,{api,open,listen}){
     transfer.append(button('내보내기',()=>exportBackup(api)/* [add] 씬북+ 전부 · 프리셋만 · 인물만 */,false,'fa-file-export'));
     const upload=el('input');upload.type='file';upload.accept='.json';upload.hidden=true;
     transfer.append(upload,button('가져오기',()=>upload.click(),false,'fa-file-import'));
-    upload.addEventListener('change',async event=>{event.stopPropagation();try{const file=upload.files[0];if(!file)return;if(file.size>20000000)throw new Error('20MB 이하 설정 파일을 선택하세요.');/* [add] 프리셋이 많으면 1MB를 넘음 */const data=JSON.parse(await file.text()),part=await importPart(api,data);if(part!=='all'){if(part){document.dispatchEvent(new Event('scenebook-plus-imported'));await open('image',true);notice(part.text);}return;}/* [add] 씬북+ 프리셋만 · 인물만 */const extra=await askAddonRestore(data);if(!extra)return;/* [add] 씬북+ 자료도 */api.importSettings(data);restoreAddon(extra);document.dispatchEvent(new Event('scenebook-plus-imported'));/* [add] 인물 탭도 늘 다시 그림 */await open('image',true);notice('설정을 가져왔습니다. 자동 삽화는 꺼져 있습니다.');}catch(e){notice(e.message,true);}finally{upload.value='';/* [add] 씬북+ 같은 파일을 다시 고를 수 있게 */}});
+    upload.addEventListener('change',async event=>{event.stopPropagation();try{const file=upload.files[0];if(!file)return;if(file.size>20000000)throw new Error('20MB 이하 설정 파일을 선택하세요.');/* [add] 프리셋이 많으면 1MB를 넘음 */const data=JSON.parse(await file.text()),part=await importPart(api,data);if(part!=='all'){if(part){document.dispatchEvent(new CustomEvent('scenebook-plus-imported',{detail:part.how}));await open('image',true);notice(part.text);}return;}/* [add] 씬북+ 프리셋만 · 인물만 */const extra=await askAddonRestore(data);if(!extra)return;/* [add] 씬북+ 자료도 */api.importSettings(data);restoreAddon(extra);document.dispatchEvent(new Event('scenebook-plus-imported'));/* [add] 인물 탭도 늘 다시 그림 */await open('image',true);notice('설정을 가져왔습니다. 자동 삽화는 꺼져 있습니다.');}catch(e){notice(e.message,true);}finally{upload.value='';/* [add] 씬북+ 같은 파일을 다시 고를 수 있게 */}});
     tidyBackupBox(presets); // [add] 씬북+ 이전 설정·내보내기·가져오기를 ⋯ 메뉴로
 }
 function displayPage(page,{api}){
@@ -507,7 +507,7 @@ export function studio(api,{page:first='home',host=null}={}){
         }
         revisit('home'); /* [add] 씬북+ 시작 탭 프리셋 빠른 선택 */
     });
-    watchers.set('scenebook-plus-imported',()=>{for(const page of cached.values())page.dataset.stale='true';revisit(activeId);}); /* [add] 씬북+ 가져온 지시문 · 폴더가 모든 탭에 보이게 */
+    watchers.set('scenebook-plus-imported',event=>{const people=event.detail?cached.get('characters'):null;for(const page of cached.values())if(page!==people)page.dataset.stale='true';if(people&&event.detail==='people'){if(people._plusDrafting?.())people.dataset.dirty='true';charactersChanged();}/* 나눠 가져올 때는 이름을 아직 안 적은 인물 칸을 지우지 않음 */revisit(activeId);}); /* [add] 씬북+ 가져온 지시문 · 폴더가 모든 탭에 보이게 */
     const charactersChanged=()=>{
         const page=cached.get('characters');if(!page)return;
         page.dispatchEvent(new Event('scenebook-visual-status'));
