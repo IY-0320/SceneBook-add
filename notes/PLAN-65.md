@@ -141,3 +141,39 @@
 - 별이 하나둘 떴다는 서술에서 그림 지시에 시간이 없으면 앞 장면의 노을을 밤으로 바꾼다. 별이 떴으면 좋겠다는 가정은 제외한다.
 - 검사에 쓰는 두 이야기는 `notes/test-kit/outfit-cases.mjs`에 남겼다. `node notes/test-kit/unit-link.mjs`로 실제 변화를 놓친 경우와 근거 없는 변화를 적용한 경우를 따로 센다. 실리에서는 `st-continuity.cjs proof <폴더> [pc]`로 잠옷 → 정장 → 장갑 → 갈아입을 계획과 밤하늘까지 확인한다.
 - 이 검사는 AI가 낸 근거를 포함해 정해 둔 답을 넣고 그림 요청에 들어가는 내용을 본다. 낯선 표현이나 복잡한 문장에서는 여전히 오판할 수 있고, 실제 그림이 지시를 따르는지는 별도 확인이 필요하다.
+
+### 재검사 목록 (실리 155가지)
+
+아래 이름은 `notes/test-kit/st-이름.cjs`의 가운데 부분이다. 같은 파일 옆에 적힌 경우는 하나씩 따로 실행했다. 폴더나 PNG가 필요한 경우 파일 위쪽의 사용법을 확인한다. 실리 1.20.2의 별도 시험용 채팅에서 실행하고 AI와 그림 생성은 가짜 응답을 썼다. 휴대폰은 브라우저로 흉내 냈다.
+
+**65차 24가지**　휴대폰과 PC에서 각각 12가지. 예를 들어 `node notes/test-kit/st-continuity.cjs proof <폴더> pc`에서 끝의 `pc`를 빼면 휴대폰 크기다.
+
+- `continuity`　story, manual, episode, off, proof
+- `talk-panels`　auto, separate, episode
+- `audit65`　setting, bubbles-on, bubbles-off, bubbles-old
+
+**51~64차 67가지**　`audit64`와 `audit63`은 휴대폰과 PC 모두, 나머지는 각 파일의 기본 환경으로 실행했다.
+
+- `audit64`　board, outfit, pencil, span
+- `audit63`　thumb, count, people, send, usage, person
+- `episode`　plan, make, edit, missing, away, fix, race
+- `scene-link`　manual, auto, ui, fix
+- `scene-count`　ui, auto, manual, batch
+- `world-people`　read, open, pick, editor
+- `card-people`　modes, edit, share, safe
+- `account-usage`　home, make, key
+- `preset-thumbs`　png, cover, edge, manage, sync, many, history
+- `save-person`　make, panels, scope, rows
+- `round51`　lost, relink, away, photo, status, retouch, cut, notices, old
+- 하나씩 실행한 파일　thumb-crop
+
+**그 밖의 64가지**　그림이 필요한 `style` · `qe` · `sel` · `gfmt`는 `gen`으로 먼저 그림을 만들어 둔다. `count-tags`는 채팅별 인물이 없는 채팅에서, `round51 away`는 봇 두 개가 있는 환경에서 검사한다. 예전 검사는 종료 코드 외에 출력도 확인한다.
+
+- `deep-fix`　save, reload, move, letter, unsaved, export
+- `fix-settings`　tabs, pics
+- `format-reuse`　webtoon, cuts
+- `gallery-sticky`　drawer, modal
+- `menu-guard`　drawer, modal
+- `format-switch`　webtoon, cuts, manga
+- `format-focus`　기본, wrong
+- 하나씩 실행한 파일　round52 · fix-chat · continue-stream · manual-regen · selection-draw · silent-edit · hidden-goto · count-tags · manual-format · translate-redraw · transparent · tabs · gen · style · qe · merge · merge31 · rules · prompt-presets · gfmt · lenlabel · compact · fix · sel · zoom · ver · len3 · import-preset · plus-features · gallery-pick · preset-drift · preset-refresh · tap-preset · reorder-modal · reorder · fold · tidy · tidy2 · quote · whats-new · char-folders · preset-folders · save-meta · retouch-letters · bubble-lang

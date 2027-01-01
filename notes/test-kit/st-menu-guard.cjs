@@ -22,7 +22,7 @@ const out=process.argv[2]||'.',mode=process.argv[3]||'drawer';
    history.pushState({base:1},'');window.__closedByBack=0;
    window.addEventListener('popstate',()=>{
      const studio=document.querySelector('dialog.ap2-studio[open]');if(studio){studio.close();window.__closedByBack++;return;}
-     const d=document.querySelector('#rm_extensions_block');if(d&&getComputedStyle(d).display!=='none'){document.querySelector('#extensions-settings-button .drawer-toggle, #extensions-settings-button')?.click();window.__closedByBack++;}
+     const d=document.querySelector('#rm_extensions_block');if(d&&getComputedStyle(d).display!=='none'){d.closest('.drawer')?.querySelector(':scope > .drawer-toggle .drawer-icon')?.click();window.__closedByBack++;}
    });
    window.addEventListener('pointerdown',e=>{for(const panel of document.querySelectorAll('.ap2-action-panel:popover-open'))if(!panel.contains(e.target))panel.hidePopover();},true);
  });
@@ -86,7 +86,8 @@ const out=process.argv[2]||'.',mode=process.argv[3]||'drawer';
  console.log('⋯ 두 번 누름 → 메뉴(닫혀야)',await menuOpen(),'| history(메뉴 칸 없어야)',await hist());
  // 메뉴 없을 때 뒤로가기는 평소처럼
  await p.evaluate(()=>{if(!history.state?.base)history.pushState({base:1},'');window.__closedByBack=0;});
- await p.goBack();await p.waitForTimeout(800);
+ await p.goBack();
+ await p.locator(mode==='modal'?'dialog.ap2-studio[open]':'#rm_extensions_block').waitFor({state:'hidden',timeout:5000});
  console.log('메뉴 없이 뒤로가기 → 확장 칸/큰 창(닫혀야)',await hostOpen(),'| 닫는 처리기 불림',await p.evaluate(()=>window.__closedByBack));
  await p.evaluate(async old=>{const c=SillyTavern.getContext();c.extensionSettings.autopic2.presets=JSON.parse(old);c.saveSettingsDebounced();await new Promise(r=>setTimeout(r,2500));},saved);
  console.log('errors',errs);await b.close();})();

@@ -34,7 +34,8 @@ export function initMenuGuard(){
     window.addEventListener('popstate',e=>{
         if(dropping){dropping--;e.stopImmediatePropagation();return;}
         if(history.state?.ap2PlusMenu)return;
-        if(!ours&&!justGone())return;
+        // 메뉴를 닫은 터치와 별개의 뒤로가기입니다. 실리가 창을 닫으려고 보낸 클릭을 막지 않습니다.
+        if(!ours&&!justGone()){tap=null;return;}
         ours=false;e.stopImmediatePropagation();closeQuietly();goneAt=0;
     },true);
     // 메뉴가 닫힌 시각(항목을 눌러 닫힌 것은 빼고)
