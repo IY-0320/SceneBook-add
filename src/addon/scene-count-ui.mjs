@@ -17,7 +17,7 @@ export function plusCountPicker({scenes,fixed=0,row,onMax,onFixed}){
     const max=field('최대 장수',String(scenes),{choices:numbers.map(n=>[String(n),`${n}장`])});max.input.addEventListener('change',()=>{scenes=Number(max.read());sync();onMax(scenes);});
     function sync(){
         max.wrap.hidden=!!fixed;
-        help.textContent=fixed?`답변 하나에 그림을 정확히 ${fixed}장 그립니다. 짧은 답변도 구도를 나눠 ${fixed}장을 맞춥니다. 어떤 장면을 그릴지는 AI가 정합니다.`
+        help.textContent=fixed?`답변 하나에 그림을 정확히 ${fixed}장 그립니다. ${fixed>3?'짧은 답변은 구도를 나눠 맞추고, 그래도 모자라면 그리지 않고 묻습니다.':`짧은 답변도 구도를 나눠 ${fixed}장을 맞춥니다.`} 어떤 장면을 그릴지는 AI가 정합니다.`
             :scenes>1?`답변에 그릴 만한 장면이 얼마나 있는지 AI가 보고 1~${scenes}장을 그립니다.`:`답변마다 1장까지 그립니다.`;
     }
     box.append(title,choice.wrap,max.wrap,help);row.replaceWith(box);sync();

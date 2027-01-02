@@ -1,4 +1,5 @@
 import { el, button, modal, field } from './ui.mjs';
+import { PLUS_GUIDE } from './addon/guide-plus.mjs'; // [add] 씬북+ 새 기능 설명
 
 export const HELP={
     model:'이미지를 그릴 NovelAI 모델입니다. V5는 자유 좌표와 여러 장의 인물·그림체·의상 참조를, V4.5는 5 × 5 인물 배치와 분위기(Vibe)·Precise Reference 1장을 지원합니다.',
@@ -100,6 +101,6 @@ export function showGuide(){
     render();body.append(step,navigation);
     const search=field('기능 찾기','',{type:'search',placeholder:'예: 참조, 시드, 배치, 프롬프트'}),list=el('div','ap2-guide-topics');body.append(search.wrap,list);
     const labels={model:'모델',width:'가로',height:'세로',steps:'Steps',scale:'Guidance',seed:'시드 Seed',sampler:'샘플러',scheduler:'스케줄러',cfgRescale:'CFG rescale',quality:'품질 태그',useCoords:'좌표 적용',useOrder:'인물 순서',profileId:'연결 프로필',analysisMode:'분석 방식',maxScenes:'최대 장면',contextMessages:'이전 메시지',style:'메인 프롬프트',negative:'제외할 요소 (UC)',analysisPrompt:'장면 분석 프롬프트',automatic:'자동 처리',promptInjection:'자동 삽화',every:'답변 간격',budgetGuard:'비용 보호',transparent:'투명 배경',placement:'삽입 위치',displayWidth:'최대 너비',compact:'작게 표시',playerMode:'플레이어'};
-    const topics=[...extra,...Object.entries(HELP).map(([k,v])=>[labels[k],v])];
+    const topics=[.../* [add] */PLUS_GUIDE,...extra,...Object.entries(HELP).map(([k,v])=>[labels[k],v])];
     const filter=()=>{list.replaceChildren();const query=search.read().trim().toLowerCase();for(const [title,description]of topics){if(query&&!`${title} ${description}`.toLowerCase().includes(query))continue;const d=el('details','ap2-guide-topic');d.open=!!query;d.append(el('summary','',title),el('p','',description));list.append(d);}if(!list.children.length)list.append(el('p','ap2-muted','일치하는 설명이 없습니다.'));};search.input.addEventListener('input',filter);filter();
 }

@@ -311,7 +311,7 @@ function imagePage(page,{api,open,listen}){
     const lettering=addField(pageBox,fields,'bubbleLettering','대사는 씬북이 써넣기',c.bubbleLettering!==false,{type:'checkbox',help:'NovelAI가 그린 말풍선을 찾아, 뭉개진 글자를 지우고 대사를 또렷한 글자로 다시 써넣습니다. 끄면 NovelAI가 그린 글자 그대로 둡니다. 처음 쓸 때 말풍선 찾는 도구(약 26MB)를 한 번 불러옵니다.'});
     const bubbleFont=addField(pageBox,fields,'bubbleFont','말풍선 글꼴',BUBBLE_FONTS.some(([id])=>id===c.bubbleFont)?c.bubbleFont:'plex',{choices:BUBBLE_FONTS.map(([id,label])=>[id,label]),help:'목록의 글꼴은 처음 쓸 때 Google Fonts에서 받아옵니다. 받지 못하면 기기 기본 글꼴로 씁니다.'});
     const bubbleFontName=addField(pageBox,fields,'bubbleFontName','글꼴 이름',c.bubbleFontName??'',{placeholder:'예: 나눔스퀘어라운드',help:'기기나 SillyTavern에 이미 있는 글꼴 이름을 적습니다.'});
-    const plusKo=addField(pageBox,fields,'bubbleTranslate','한국어 번역본 생성하기',c.bubbleTranslate===true,{type:'checkbox',help:'영어, 일본어, 중국어 등으로 된 대사의 한국어 번역을 장면을 쓸 때 함께 만들어 둡니다. 그림에는 원래 대사가 들어가고, 말풍선 · 효과음 창에서 [한국어]를 누르면 번역으로 바꿀 수 있습니다. AI를 따로 부르지 않습니다.'});lettering.closest('.ap2-field').after(plusKo.closest('.ap2-field')); /* [add] 씬북+ 한국어 번역본 */
+    const plusKo=addField(pageBox,fields,'bubbleTranslate','한국어 번역본 생성하기',c.bubbleTranslate===true,{type:'checkbox',help:'영어, 일본어, 중국어 등으로 된 대사의 한국어 번역을 장면을 쓸 때 함께 만들어 둡니다. 그림에는 원래 대사가 들어가고, 그림을 크게 보고 왼쪽 아래의 [번역]을 누르면 한국어로 바뀝니다. AI를 따로 부르지 않습니다.'});lettering.closest('.ap2-field').after(plusKo.closest('.ap2-field')); /* [add] 씬북+ 한국어 번역본 */
     for(const input of [bubbles,lettering,bubbleFont])input.addEventListener('change',()=>syncPage());
     fields.pageFormat={read:()=>format};fields.panelCount={read:()=>panels};
     // Panels on one page (pages only).
