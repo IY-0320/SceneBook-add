@@ -2,7 +2,7 @@
 import { el, button, field, modal, notice, setText, setFlag } from '../ui.mjs';
 import { host } from './host.mjs';
 import { sourceKey } from '../../plugin/core.mjs';
-import { LINK_KEY, linkOn, linkBase, slotState, nextSpot } from './scene-link.mjs';
+import { LINK_KEY, LINK_READY, linkOn, linkBase, slotState, nextSpot } from './scene-link.mjs';
 import { wornText } from './link-rebase.mjs';
 
 const CSS=`
@@ -134,6 +134,7 @@ function statusRow(before){
 }
 // 시작 탭 → 자동 삽화 안
 export function plusLinkCard(listen){
+    if(!LINK_READY){const box=el('div');box.hidden=true;return{box,refresh(){}};} /* 배포판에서는 숨김 */
     css();const box=el('div','ap2-plus-link'),f=field('같은 장면 자동 이어 그리기',linkOn(),{type:'checkbox',help:'같은 장면이면 다음 답변의 그림도 배경과 옷을 이어 그립니다. 장소를 옮기면 옷만 이어지고, 다음 날이면 새로 시작합니다. 수동 생성에도 적용되고, AI 요청은 늘지 않습니다.'});
     const {row,paint}=statusRow(()=>nextSpot(ctx().chat??[])),refresh=()=>{const on=linkOn(),has=!!ctx().getCurrentChatId?.();if(f.input.checked!==on)f.input.checked=on;if(row.hidden!==(!on||!has))row.hidden=!on||!has;if(on&&has)paint();};
     f.input.addEventListener('change',()=>{const c=ctx();c.extensionSettings[LINK_KEY]=f.input.checked;c.saveSettingsDebounced();changed();refresh();});

@@ -15,7 +15,10 @@ export { readLink } from './scene-state.mjs';
 export const LINK_KEY='autopic2_scene_link';
 const KEY='autopic2',LOOK_BACK=60,TALE_MAX=60000;
 const stContext=()=>{try{return globalThis.SillyTavern.getContext();}catch{return null;}};
-export const linkOn=()=>stContext()?.extensionSettings?.[LINK_KEY]!==false;
+// 배포판에서는 이어 그리기를 숨깁니다. 다듬기가 끝나 내보낼 때 true로 바꾸면 화면과 기능이 모두 돌아옵니다.
+// 저장해 둔 켬/끔 값과 채팅에 적힌 기준(plusBase)은 지우지 않고 읽지만 않습니다.
+export const LINK_READY=false;
+export const linkOn=()=>LINK_READY&&stContext()?.extensionSettings?.[LINK_KEY]!==false;
 
 const clean=value=>typeof value==='string'?value.trim():'',same=(a,b)=>clean(a).toLowerCase().replace(/\s+/g,' ')===clean(b).toLowerCase().replace(/\s+/g,' ');
 const entryOf=(library,ch,known=[])=>personOf(library??[],known,ch)?.entry??null;
