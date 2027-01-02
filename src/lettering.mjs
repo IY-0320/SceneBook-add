@@ -4,6 +4,7 @@
 import { safeImagePath } from '../plugin/core.mjs';
 import { plusWords, plusJoin } from './addon/cjk-wrap.mjs'; // [add] 씬북+ 일본어·중국어 줄 나누기
 import { plusPlan, plusWrite } from './addon/bubble-fit.mjs'; // [add] 씬북+ 원래 말풍선 안에만 씀(일본어는 세로)
+import { plusDetect } from './addon/detector-idle.mjs'; // [add] 씬북+ 말풍선 찾기를 쓸 때만 켜 둠
 import { plusShownUrl } from './addon/original-view.mjs'; // [add] 씬북+ 원본 · 씬북+ · 번역 가운데 고른 쪽
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
 export const shownUrl=job=>plusShownUrl(job); /* [add] (원래: 대사를 써넣은 사본이 있으면 그것) */
@@ -24,12 +25,12 @@ const overlap=(a,b)=>{const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),h=Math.min
 // Bubbles in reading order, and `marks`: lettering outside any bubble, such as a sound effect.
 // A mark is only a guess, so nothing is done to one unless the user asks.
 export async function findLettering(source){
-    const {ort,session}=await detector(),W=source.width,H=source.height;
+    const W=source.width,H=source.height;
     const small=document.createElement('canvas');small.width=small.height=SIDE;
     const sctx=small.getContext('2d',{willReadFrequently:true});sctx.imageSmoothingQuality='high';sctx.drawImage(source,0,0,SIDE,SIDE);
     const {data}=sctx.getImageData(0,0,SIDE,SIDE),plane=SIDE*SIDE,input=new Float32Array(plane*3);
     for(let i=0;i<plane;i++){input[i]=data[i*4]/255;input[plane+i]=data[i*4+1]/255;input[plane*2+i]=data[i*4+2]/255;}
-    const out=await session.run({images:new ort.Tensor('float32',input,[1,3,SIDE,SIDE]),orig_target_sizes:new ort.Tensor('int64',BigInt64Array.from([BigInt(SIDE),BigInt(SIDE)]),[1,2])});
+    const out=await plusDetect(input,SIDE,BASE.href,async()=>{const {ort,session}=await detector();return session.run({images:new ort.Tensor('float32',input,[1,3,SIDE,SIDE]),orig_target_sizes:new ort.Tensor('int64',BigInt64Array.from([BigInt(SIDE),BigInt(SIDE)]),[1,2])});}); /* [add] plusDetect (원래: 곧바로 session.run) */
     const labels=out.labels.data,boxes=out.boxes.data,scores=out.scores.data,found=[];
     for(let i=0;i<scores.length;i++){
         if(scores[i]<(Number(labels[i])===2?MARK_SCORE:MIN_SCORE))continue;

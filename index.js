@@ -50,7 +50,7 @@ import { rememberFormats } from './src/addon/gallery-format.mjs'; // [add] 갤�
 import { revealTools as plusRevealTools, initChatHelpers, showVersionNow } from './src/addon/chat-helpers.mjs';
 import { plusDisplayParagraph } from './src/addon/auto-placement.mjs';
 import { initSelectionDraw } from './src/addon/selection-draw.mjs'; // [add] 씬북+ 드래그한 부분 그리기
-import { selectionPlace } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
+import { selectionPlace, slotPlacement } from './src/addon/selection-rule.mjs'; // [add] 씬북+ 드래그한 부분 그리기
 import { plusAdoptSilentEdit, plusSwipeDeleted, plusContinued, plusUndrawnPhoto, plusStreamingContinue } from './src/addon/silent-edit.mjs'; // [add] 씬북+ 알림 없이 바뀐 원문 · 스와이프 삭제 · 이어쓰기
 import { plusHiddenReply } from './src/addon/hidden-reply.mjs'; // [add] 씬북+ 숨긴 답변에도 그림
 import { plusPersistChat, plusSaving } from './src/addon/safe-save.mjs'; // [add] 씬북+ 채팅 저장
@@ -392,7 +392,7 @@ async function attach(target,job,slotId=null) {
     let slot=state.slots.find(s=>s.id===slotId);
     // A photo goes where it was sent, whatever the placement setting; one slot per photo.
     if(!slot&&job.photo)slot=state.slots.find(s=>s.photo===job.photo.id&&!s.deleted);
-    if(!slot){slot={id:slotId??crypto.randomUUID(),anchor:job.photo?structuredClone(job.photo.anchor):validateAnchor(scene,target.snapshot,target.config.placement),versions:[],selected:0,...(job.cut?{cut:true,placement:target.config.placement}:{}),...(target.plusPicked&&!job.photo?{plusFormat:target.plusPicked}:{})/* [add] 씬북+ 수동 생성에서 고른 형식 */,...episodeSlot(job,target.config.placement)/* [add] 씬북+ 한 편의 몇 번째 장 */,...(job.photo?{photo:job.photo.id,kind:job.photo.kind}:{})};state.slots.push(slot);orderEpisode(state.slots,slot);/* [add] 씬북+ 한 편은 장 순서대로 */}
+    if(!slot){slot={id:slotId??crypto.randomUUID(),anchor:job.photo?structuredClone(job.photo.anchor):validateAnchor(scene,target.snapshot,target.config.placement),versions:[],selected:0,...(job.cut?{cut:true,placement:target.config.placement}:{}),...(target.plusPicked&&!job.photo?{plusFormat:target.plusPicked}:{})/* [add] 씬북+ 수동 생성에서 고른 형식 */,...episodeSlot(job,target.config.placement)/* [add] 씬북+ 한 편의 몇 번째 장 */,...(target.plusSpot&&!job.photo?{plusSpot:true,placement:target.config.placement}:{})/* [add] 씬북+ 드래그한 문단 뒤 */,...(job.photo?{photo:job.photo.id,kind:job.photo.kind}:{})};state.slots.push(slot);orderEpisode(state.slots,slot);/* [add] 씬북+ 한 편은 장 순서대로 */}
     if(slot.versions.some(v=>v.id===job.id))return;
     if(slot.deleted){slot.versions.push(job);await saveMessage(target);notice('이미 삭제한 삽화의 생성 결과는 갤러리에 보관했습니다.');return false;}
     keepLink(slot,job);/* [add] 씬북+ 이어 그리기 기록 */slot.versions.push(job);slot.selected=slot.versions.length-1;slot.hidden=false;
@@ -888,7 +888,7 @@ function renderMessage(index,shared=null) {
             figure.append(navigation);
         }
         // Cuts stay where they were planned: after their paragraphs, or all below the reply. A photo stays where it was sent.
-        place(markFigure(figure,slot.episode,slot.anchor)/* [add] */,slot.anchor,!!slot.photo||byParagraph((slot.cut||slot.episode/* [add] */)&&slot.placement?slot.placement:config.placement),!!slot.photo);
+        place(markFigure(figure,slot.episode,slot.anchor)/* [add] */,slot.anchor,!!slot.photo||byParagraph(slotPlacement(slot,config.placement)/* [add] 씬북+ */),!!slot.photo);
     }
     // A photo not drawn yet: a card with its description, drawn with a tap; or its place while it is drawn.
     for(const p of sent){
@@ -898,7 +898,10 @@ function renderMessage(index,shared=null) {
     }
     // A new picture on its way: its place, the size it will have, below the reply.
     for(const item of pending)if(!item.slotId&&!item.photo)place(markFigure(pendingFigure(item,config,false),item.plusEp,item.anchor)/* [add] */,item.anchor,item.byText);
-    for(const item of failed)place(item.slotId?failedFigure(item,config):markFigure(failedFigure(item,config),item.plusEp,item.anchor)/* [add] */,item.anchor,item.byText);
+    for(const item of failed){
+        const own=item.slotId&&state?.slots.find(s=>s.id===item.slotId&&!s.deleted);/* [add] 씬북+ 다시 그리다 실패한 칸은 그 그림 바로 아래 */
+        place(item.slotId?failedFigure(item,config):markFigure(failedFigure(item,config),item.plusEp,item.anchor)/* [add] */,own?own.anchor:item.anchor,own?!!own.photo||byParagraph(slotPlacement(own,config.placement)):item.byText);
+    }
     sortFigures(nodes); // [add] 씬북+ 한 편은 장 순서대로
 }
 function hidePhotoText(content){

@@ -116,13 +116,23 @@ export async function savePeople({api,people,where,contextKey=api.contextKey(),c
         return done.length?{library,people:done}:null;
     }});
 }
-// 있는 인물의 다른 외형 프로필로 추가. 프로필에는 제외 요소(UC) 칸이 없습니다.
+// 전용 목록이 없는 범위에 외형을 더할 때: 그 인물이 실제로 있는 목록에 더할지, 전용 목록을 새로 만들지 묻습니다. (70차: 전에는 묻지 않고 목록 전체를 복사했음)
+async function lookWhere(api,where,name){
+    if(where==='account'||api.hasVisualOverride(where))return{where};
+    const home=where==='chat'&&api.hasVisualOverride('character')?'character':'account',count=(api.visualSettings(where).library??[]).length,own=where==='chat'?'이 채팅':'이 캐릭터';
+    const pick=await chooseAction(`${LABEL[where]}에 저장`,[`${own} 전용 인물 목록은 아직 없고, “${name}”은(는) ${LABEL[home]} 목록에 있습니다. 거기에 외형을 추가할까요?`,`전용 목록을 새로 만들면 ${where==='chat'?'이 채팅':'이 캐릭터의 채팅'}에서는 그 목록의 인물만 씁니다.`,hiddenNote(api,home)].filter(Boolean).join(' '),
+        [['fresh',`전용 목록: “${name}”만`],...(count>1?[['merge',`전용 목록: ${count}명 모두`]]:[]),['home',`${LABEL[home]}에 추가`,true]]);
+    return pick?{where:pick==='home'?home:where,alone:pick==='fresh'}:null;
+}
+// 있는 인물의 다른 외형 프로필로 추가. 프로필에는 제외 요소(UC) 칸이 없습니다. 돌려주는 값: 저장한 범위. 그만두면 ''.
 export async function saveLook({api,name,look,where,contextKey=api.contextKey()}){
     const title=String(look.name??'').trim();if(!title)throw new Error('프로필 이름을 적어 주세요.');
-    return commit({api,where,contextKey,start:'merge',change:library=>{
-        const person=library.find(x=>x.name===name);if(!person)throw new Error(`${LABEL[where]}에 “${name}”이 없습니다.`);
+    const place=await lookWhere(api,where,name);if(!place)return'';where=place.where;
+    const done=await commit({api,where,contextKey,start:'merge',change:all=>{
+        const library=place.alone?all.filter(x=>x.name===name):all,person=library.find(x=>x.name===name);if(!person)throw new Error(`${LABEL[where]}에 “${name}”이 없습니다.`);
         person.profiles??=[];if(person.profiles.length>=LOOKS_MAX)throw new Error(`“${name}”의 외형 프로필이 이미 ${LOOKS_MAX}개입니다. 인물 탭에서 하나를 지우고 다시 해 주세요.`);
         person.profiles.push({id:crypto.randomUUID(),name:title.slice(0,100),condition:String(look.condition??'').trim(),appearance:look.appearance??'',outfit:look.outfit??''});
         return{library,people:[person]};
     }});
+    return done?where:'';
 }

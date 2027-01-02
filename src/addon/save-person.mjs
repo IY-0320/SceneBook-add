@@ -116,7 +116,7 @@ export function openSavePerson(job){
         const done=form.mode==='look'?await saveLook({api,name:form.owner,look:{...look,name:form.title},where,contextKey})
             :await savePeople({api,people:[{name:form.name,...look,negative:form.negative.trim(),folder}],where,contextKey});
         if(!done||!dialog.open)return;
-        form.saved=true;notice(form.mode==='look'?`“${form.owner}”에 외형 “${form.title.trim()}”을 추가했습니다.`:`“${form.name.trim()}” 저장 · ${scopeLabel(where)}`);
+        form.saved=true;notice(form.mode==='look'?`“${form.owner}”에 외형 “${form.title.trim()}”을 추가했습니다. · ${scopeLabel(done)}`:`“${form.name.trim()}” 저장 · ${scopeLabel(where)}`);
         const next=cast.findIndex((x,i)=>!known(i)&&!forms[i].saved);if(next<0){dialog.close();return;}
         at=next;drawTop();draw(); /* 아직 저장 안 한 인물이 있으면 이어서 */
     }

@@ -22,6 +22,8 @@ export function legacyCount(count){legacy=true;try{return count();}finally{legac
 // before: 고치기 전 문단들. 문단 수가 그대로면, 원래부터 그 글이던 다른 문단은 빼고 봅니다(고친 문단이 바로 그림 자리인 경우).
 export function plusNearest(blocks,anchor,before=null){
     let hits=anchor?.quote?blocks.filter(b=>b.content===anchor.quote):[];
+    /* 같은 글의 문단 수가 그대로면 몇 번째 것인지로 (70차: 앞에 글을 끼워 넣으면 둘째 「……」의 그림이 첫째로 가던 것) */
+    const was=hits.length>1&&before?before.filter(b=>b.content===anchor.quote):[],at=was.findIndex(b=>b.index===anchor.index);if(at>=0&&was.length===hits.length)return hits[at];
     if(before?.length===blocks.length&&before.find(b=>b.index===anchor?.index)?.content===anchor?.quote/* 1.3.0 그림은 번호가 다르므로 글로만 */&&!hits.some(b=>b.index===anchor?.index))hits=hits.filter(b=>before.find(x=>x.index===b.index)?.content!==b.content);
     return hits.length?hits.reduce((a,b)=>Math.abs(b.index-anchor.index)<Math.abs(a.index-anchor.index)?b:a):undefined;
 }

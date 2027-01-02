@@ -16,7 +16,9 @@ export function selectionPlace(scenes,target,config,blocks){
     const head=String(block?.content??'').replace(/\s+/g,' ').trim().slice(0,40);
     const placed=scenes.slice(0,1).map(scene=>scene.after===last&&scene.evidence?{...scene}:{...scene,after:last,evidence:head});
     for(const scene of placed)scene.plusKey=`sel-${sel.blocks.join('-')}`; /* 대기열 이름: 같은 답변의 다른 부분도 이어서 그릴 수 있게 */
-    const {plusSelection,...rest}=config;
-    target.config=rest;
+    const {plusSelection,...given}=config,rest={...given,placement:'auto'}; /* 그림 위치가 '답변 아래'여도 고른 문단 뒤에 (70차) */
+    target.plusSpot=true;target.config=rest;
     return{scenes:placed,config:rest};
 }
+// 이 그림 자리가 따르는 위치: 웹툰 컷 · 한 편 · 드래그해서 그린 그림은 그릴 때 정한 자리, 나머지는 표시 탭의 '그림 위치' (70차)
+export const slotPlacement=(slot,usual)=>(slot.cut||slot.episode||slot.plusSpot)&&slot.placement?slot.placement:usual;
