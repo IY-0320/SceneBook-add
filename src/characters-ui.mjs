@@ -1,8 +1,9 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
 import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
-import { plusNamed, plusCatchUp, heldError, showHeld } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장 · 다른 창에서 바뀐 목록 따라잡기
+import { plusNamed, plusCatchUp, samePerson, heldError, showHeld } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장 · 다른 창에서 바뀐 목록 따라잡기
 import { plusCardItems, plusImportSettings } from './addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
 import { openWorldPeople } from './addon/world-people.mjs'; // [add] 씬북+ 월드인포에서 가져오기
+import { firstListGate } from './addon/first-list.mjs'; // [add] 씬북+ 전용 목록이 처음 생길 때 묻기
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
 
 // The people the AI may draw, with the look each one keeps between pictures.
@@ -71,7 +72,9 @@ export function charactersPage(page,{api,open,state}){
     let plusSeen=structuredClone(c.library);const plusSaved=()=>structuredClone(api.visualSettings(editingScope).library); /* [add] 씬북+ 이 화면이 마지막으로 본 저장 목록 */
     const plusWas=readFields(fields),plusFields=()=>{const now=api.visualSettings(editingScope);for(const key of ['world','direction','playerMode']){const value=String(now[key]??'').replace(/\r\n?/g,'\n');if(fields[key].read()===plusWas[key]&&value!==plusWas[key])fields[key].input.value=value;plusWas[key]=value;}}; /* [add] 이 화면에서 안 고친 세계관 · 연출 · 플레이어도 다른 창에서 바뀐 값으로 */
     const plusCatch=()=>{if(contextKey!==api.contextKey())return;plusFields();const saved=plusSaved(),next=plusCatchUp(drafts,plusSeen,saved);plusSeen=saved;if(next){drafts=next;history.length=0;render();}};page.addEventListener('scenebook-visual-status',()=>{if(page.dataset.dirty==='true')plusCatch();}); /* [add] 다른 창에서 저장하면 바로, 늦어도 저장 직전에 */
-    saveBar(page,()=>{plusCatch();/* [add] */const job=api.saveVisual(readVisual(),editingScope,contextKey);if(contextKey===api.contextKey()){plusSeen=plusSaved();plusFields();}/* [add] */const late=heldError(plusHeld);return late?Promise.resolve(job).then(()=>{throw late;}):job;/* [add] 겹친 이름은 저장 안 됨으로 남김 */});
+    const plusLook=()=>{plusCatch();const now=api.visualSettings(editingScope),made=readVisual(),was=now.library??[],old=new Map(was.map(x=>[x.id,x])),edited=made.library.filter(x=>!samePerson(old.get(x.id),x));return{count:was.length,total:made.library.length,edited,late:heldError(plusHeld),same:!edited.length&&made.library.map(x=>x.id).join()===was.map(x=>x.id).join()&&['world','direction','playerMode'].every(key=>String(made[key]??'')===String(now[key]??'').replace(/\r\n?/g,'\n'))};}; /* [add] 씬북+ 빌려 보던 목록과 달라진 것 */
+    const plusOnly=ids=>{drafts=drafts.filter(x=>ids.includes(x.id));history.length=0;render();},plusMoveTo=async where=>{await api.saveVisual(readVisual(),where,contextKey);if(contextKey!==api.contextKey()||!page.isConnected||page.dataset.replaced)return;page.dataset.dirty='false';state.scope=where;await open('characters',true);}; /* [add] */
+    saveBar(page,firstListGate({page,api,scope:editingScope,contextKey,look:plusLook,only:plusOnly,moveTo:plusMoveTo,save:/* [add] */()=>{plusCatch();/* [add] */const job=api.saveVisual(readVisual(),editingScope,contextKey);if(contextKey===api.contextKey()){plusSeen=plusSaved();plusFields();}/* [add] */const late=heldError(plusHeld);return late?Promise.resolve(job).then(()=>{throw late;}):job;/* [add] 겹친 이름은 저장 안 됨으로 남김 */}})/* [add] */);
     const copyActions=choices.filter(([where])=>where!==editingScope).map(([where,label])=>({label:`${label}로 복사`,icon:'fa-copy',run:async()=>{
         const value=readVisual(),late=heldError(plusHeld);if(late)throw late;/* [add] */
         if(api.hasVisualOverride(where)&&!await confirmAction('인물 설정 복사',`${label}의 기존 인물·세계관 설정을 현재 편집 내용으로 바꿀까요?`,'복사'))return;

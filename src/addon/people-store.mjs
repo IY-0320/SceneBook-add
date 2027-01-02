@@ -52,6 +52,7 @@ export function showHeld(list,held,drafts){
 // 저장하기 직전에 부릅니다. seen: 이 화면이 마지막으로 본 저장 목록, saved: 지금 저장된 목록.
 // 다른 창에서 더한 인물은 넣고, 이 화면에서 손대지 않은 인물은 바뀐 값으로 바꾸거나 뺍니다. 이 화면에서 고친 인물은 그대로 둡니다.
 const flat=x=>JSON.stringify([...['name','appearance','outfit','negative','folder'].map(k=>String(x[k]??'').trim()),!!x.player,(x.profiles??[]).map(p=>['id','name','appearance','outfit','condition'].map(k=>String(p[k]??'').trim()))]);
+export const samePerson=(a,b)=>!!a&&!!b&&flat(a)===flat(b);
 export function plusCatchUp(drafts,seen,saved){
     const was=new Map(seen.map(x=>[x.id,flat(x)])),now=new Map(saved.map(x=>[x.id,x])),mine=new Set(drafts.map(x=>x.id));let changed=false;
     const next=drafts.flatMap(item=>{
