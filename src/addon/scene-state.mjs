@@ -104,8 +104,8 @@ export function keepLook(was,now){
 
 // 장면을 차례로 읽는 동안의 상태. open(raw) → wear(인물), 다 읽은 장면은 close(scene)
 // existing: 이미 있는 그림을 고쳐 쓸 때 그 장면들의 상태. directed: 사람이 지시를 적음 → 옷도 AI가 쓴 대로
-export function sceneReader({library=[],link,existing=null,directed=false,total=1,stateOf,mark,note}){
-    let steps=[],now=existing?null:link.base?structuredClone({label:link.base.label??'',place:link.base.place??'',worn:link.base.worn??{},known:link.base.known??link.base.people??[],hold:link.base.hold??null}):null,story=null,at=0,index=0,turn=0;const spent=new Map(),pool=[];
+export function sceneReader({library=[],link,existing=null,directed=false,total=1,nth=0/* 이 묶음에서 몇째 장부터 읽는지 */,stateOf,mark,note}){
+    let steps=[],now=existing?null:link.base?structuredClone({label:link.base.label??'',place:link.base.place??'',worn:link.base.worn??{},known:link.base.known??link.base.people??[],hold:link.base.hold??null}):null,story=null,at=0,index=0,turn=nth;const spent=new Map(),pool=[];
     // 글에는 나왔는데 아직 그림에 못 쓴 일(w.due): 그때 입고 있던 옷(at)이 그대로일 때만 이어받습니다. 사람이 옷을 고쳤으면 버립니다.
     const ownBy=(key,state=now)=>{const w=state?.worn?.[key],entry=library.find(x=>x.name===key)??null;return clean(w?.outfit)||clean(profileOf(entry,w?.profileId)?.outfit)||(w?.outfit===''?'':ownOutfit(entry));};
     const recallDue=()=>{pool.length=0;for(const [key,w] of Object.entries(now?.worn??{}))if(w?.due)if(low(w.due.at)===low(ownBy(key))&&Array.isArray(w.due.list))pool.push(...w.due.list.slice(0,3).map(d=>unpackEvent(d,key)).filter(Boolean));};
