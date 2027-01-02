@@ -15,7 +15,7 @@ const out=process.argv[2]||'.';
   const lines=pageLines(page),{texts}=pairLines(boxes,lines,null,832,600);
   const shot=document.createElement('canvas');shot.width=832;shot.height=600;shot.getContext('2d').drawImage(c,0,0);letter(shot,boxes,texts);
   window.__saved=null;
-  bubbleEditor({canvas:shot,boxes,texts,plusLang:plusLangs(boxes,lines,null,c,pairLines),onSave:async next=>{const again=document.createElement('canvas');again.width=832;again.height=600;again.getContext('2d').drawImage(c,0,0);letter(again,boxes,next);window.__saved={next,url:again.toDataURL('image/png')};}});
+  bubbleEditor({canvas:shot,boxes,texts,plusLang:(x=>({side:'ours',ours:x.source,ko:x.ko.map((t,i)=>t===x.source[i]?null:t),kept:{ours:[],ko:[]}}))(plusLangs(boxes,lines,null,c,pairLines)),onSave:async(next,_,__,two)=>{window.__two=two;const again=document.createElement('canvas');again.width=832;again.height=600;again.getContext('2d').drawImage(c,0,0);letter(again,boxes,next);window.__saved={next,url:again.toDataURL('image/png')};}});
  });
  await p.waitForTimeout(600);
  const vals=()=>p.locator('dialog .ap2-bubble-list textarea').evaluateAll(t=>t.map(x=>x.value));

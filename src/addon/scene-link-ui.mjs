@@ -79,7 +79,13 @@ export function openLinkEdit({before=nextSpot(ctx().chat),job=null}={}){
     const thumb=item=>{const b=el('button'),no=`#${item.index}`;b.type='button';b.dataset.job=item.job.id;b.setAttribute('aria-label',`${no} 답변의 그림을 기준으로`);b.append(image(item.job.url),el('span','',no));
         b.addEventListener('click',()=>{if(state.jobId===item.job.id)return;/* 이미 고른 그림: 고친 태그를 지우지 않음 */state=pictureState(item);draw();});return b;};
     const thumbs=()=>[...strip.querySelectorAll('[data-job]')],mark=()=>{for(const b of thumbs())b.setAttribute('aria-pressed',String(b.dataset.job===state.jobId));};
-    let next=source.next();const load=n=>{for(;n>0&&!next.done;n--){strip.insertBefore(thumb(next.value),more);next=source.next();}more.hidden=next.done;mark();};
+    // 이미 놓은 그림(맨 앞에 놓은 기준 그림 · 여러 곳에 쓰인 같은 그림)은 건너뜁니다. 그것만 남았으면 [더 보기]도 숨깁니다. (69차)
+    const placed=new Set(),step=()=>{let item=source.next();while(!item.done&&placed.has(item.value.job.id))item=source.next();return item;};
+    let next=step();const load=n=>{
+        if(!next.done&&placed.has(next.value.job.id))next=step();
+        for(;n>0&&!next.done;n--){placed.add(next.value.job.id);strip.insertBefore(thumb(next.value),more);next=step();}
+        more.hidden=next.done;mark();
+    };
     strip.append(more);
     function draw(){
         mark();form.replaceChildren();
@@ -94,7 +100,7 @@ export function openLinkEdit({before=nextSpot(ctx().chat),job=null}={}){
     }
     load(PAGE);
     // 고른 그림이 처음 묶음보다 오래됐으면 맨 앞에도 놓아, 창을 열자마자 보이게 합니다.
-    const chosen=state.jobId&&!thumbs().some(b=>b.dataset.job===state.jobId)?findPicture(state.jobId):null;if(chosen)strip.prepend(thumb(chosen));
+    const chosen=state.jobId&&!thumbs().some(b=>b.dataset.job===state.jobId)?findPicture(state.jobId):null;if(chosen){placed.add(state.jobId);strip.prepend(thumb(chosen));load(0);}
     if(thumbs().length)body.append(el('p','ap2-field-label','기준 그림'),strip);body.append(form);draw();
     const picked=strip.querySelector('[aria-pressed=true]');if(picked)strip.scrollLeft=Math.max(0,picked.offsetLeft-strip.offsetLeft-strip.clientWidth/2+37);
     const footer=el('footer','ap2-footer');
@@ -113,13 +119,16 @@ export const plusLinkItem=job=>linkOn()?[{label:'이어 그리기 기준으로',
 function statusRow(before){
     const row=el('div','ap2-plus-link-row'),pic=image('','ap2-plus-link-pic'),text=el('div','ap2-plus-link-text'),name=el('strong'),how=el('span');text.append(name,how);
     const edit=button('변경',()=>openLinkEdit({before:before()})),cut=button('해제',async()=>{await setBase(before(),{off:true});}),back=button('되돌리기',()=>clearBase(before()));
-    row.append(pic,text,edit,cut,back);let shown='';
+    row.append(pic,text,edit,cut,back);let shown='';const editText=edit.querySelector('span');
     const paint=()=>{
         const chat=ctx().chat??[],at=before(),base=owner(at)?linkBase(chat,at,library()):null,live=base&&!base.off;
-        setText(name,base?.off?'연결을 끊었습니다':live?base.label:'이어 그릴 그림이 아직 없습니다');
-        setText(how,base?.off?'다음 그림은 새 장면으로 시작합니다':live?(base.pinned?'직접 정한 기준':'자동 연결 중'):'그림을 그리면 자동으로 이어집니다');
+        // 가까운 답변에 그림이 없어 자동 기준을 못 찾아도, 예전 그림에서 직접 고를 수 있게 (69차)
+        const older=!base&&!!owner(at)&&!pictures(at-1).next().done;
+        setText(name,base?.off?'연결을 끊었습니다':live?base.label:older?'가까운 답변에 그림이 없습니다':'이어 그릴 그림이 아직 없습니다');
+        setText(how,base?.off?'다음 그림은 새 장면으로 시작합니다':live?(base.pinned?'직접 정한 기준':'자동 연결 중'):older?'예전 그림을 기준으로 고를 수 있습니다':'그림을 그리면 자동으로 이어집니다');
+        setText(editText,older?'기준 선택':'변경');
         const url=live&&base.url&&host.safeImagePath(base.url)?base.url:'';if(url!==shown){shown=url;if(url)pic.src=url;else pic.removeAttribute('src');}
-        const hide=(node,on)=>{if(node.hidden!==on)node.hidden=on;};hide(pic,!url);hide(edit,!live);hide(cut,!live);hide(back,!base?.off);return live?base:null;
+        const hide=(node,on)=>{if(node.hidden!==on)node.hidden=on;};hide(pic,!url);hide(edit,!live&&!older);hide(cut,!live);hide(back,!base?.off);return live?base:null;
     };
     return{row,paint,back};
 }

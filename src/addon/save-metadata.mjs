@@ -41,7 +41,7 @@ export function plusSaveLink(link,name){
         else{link.removeAttribute('href');link.removeAttribute('download');link.setAttribute('role','button');link.tabIndex=0;link.style.cursor='pointer';}
     };
     sync();
-    link.addEventListener('ap2-plus-href',event=>{if(href===event.detail.from){href=event.detail.to;sync();}}); /* 말풍선 그림 파일이 없으면 원본(lettered-fallback.mjs) */
+    link.addEventListener('ap2-plus-href',event=>{if(!event.detail.from||href===event.detail.from){href=event.detail.to;sync();}}); /* 말풍선 그림 파일이 없으면 원본(lettered-fallback.mjs) */
     for(const type of ['pointerdown','touchstart','mouseenter','focus'])link.addEventListener(type,sync,{passive:true});
     link.addEventListener('keydown',event=>{if(!saveMetadataOn()&&(event.key==='Enter'||event.key===' ')){event.preventDefault();link.click();}});
     link.addEventListener('click',async event=>{

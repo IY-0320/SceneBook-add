@@ -78,8 +78,12 @@ export function plusFitV(ctx,inside,text,font,largest,smallest){
     const {centres,cy,top,bottom}=columns(inside),{w}=inside,tokens=splitDots(plusWords(text)),n=tokens.length;
     if(!n)return null;
     const pen=tokens.map((token,j)=>j?breakCost(tokens[j-1],token,j===n-1):0);
-    // unit[i][j]: i~j-1 조각을 한 줄로 이었을 때 글자 크기 1 기준 길이
-    const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1);let line='';for(let j=i;j<n;j++){line=plusJoin(line,tokens[j]);row[j+1]=tall(line);}return row;});
+    // unit[i][j]: i~j-1 조각을 한 줄로 이었을 때 글자 크기 1 기준 길이. 글자 수라서 앞에서부터 더한 값(sum)으로 바로 나옵니다.
+    const sum=new Float64Array(n+1),gaps=tokens.map(token=>token.startsWith(NOSPACE)?0:.5);tokens.forEach((token,j)=>{sum[j+1]=sum[j]+gaps[j]+tall(token.replace(NOSPACE,''));});
+    let longest=0;for(let x=0;x<w;x++)if(top[x]>=0)longest=Math.max(longest,bottom[x]-top[x]);
+    const total=sum[n]-gaps[0],most=(longest-6)/smallest; /* 가장 작은 글자로 가장 긴 줄에 들어가는 글자 수 */
+    if(total*.99-8*.5>Math.min(9,Math.floor(w/(smallest*SPACING.at(-1).gap)))*most)return null;
+    const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1).fill(Infinity);for(let j=i;j<n;j++){row[j+1]=sum[j+1]-sum[i]-gaps[i];if(row[j+1]>most)break;}return row;});unit[0][n]=total;
     // 줄마다 쓸 수 있는 위 · 아래 끝. 말풍선을 벗어나면 null
     const spans=(cx,count,colWidth,pad)=>{
         const right=cx+count*colWidth/2;if(right>w||right-count*colWidth<0)return null;
@@ -107,7 +111,7 @@ export function plusFitV(ctx,inside,text,font,largest,smallest){
                 const ends=spans(cx,count,size*gap,pad);if(!ends)break;
                 const head=Math.max(...ends.map(end=>end[0]));
                 for(const level of [true,false]){
-                    const done=plusLines(n,unit,pen,size*step,count,level?k=>ends[k][1]-head:k=>ends[k][1]-ends[k][0],.9);if(!done)continue;
+                    const done=plusLines(n,unit,pen,size*step,count,level?k=>ends[k][1]-head:k=>ends[k][1]-ends[k][0],.9,.5);if(!done)continue;
                     const score=size*worth*(level?1:.94)*(1-.06*done.penalty-.01*count);
                     if(!best||score>best.score)best={score,size,step,gap,pad,level,cx,cuts:done.cuts};
                 }

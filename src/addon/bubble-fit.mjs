@@ -30,12 +30,16 @@ function rows(inside){
     for(let y=0;y<h;y++){if(!mask[y*w+cx])continue;let l=cx,r=cx;while(l>0&&mask[y*w+l-1])l--;while(r<w-1&&mask[y*w+r+1])r++;half[y]=Math.min(cx-l,r-cx);}
     let most=Math.max(...half),a=-1,b=-1;for(let y=0;y<h;y++)if(half[y]>most*.5){if(a<0)a=y;b=y;}
     const cy=ys[ys.length>>1];
-    return{cx,half,centres:a<0||Math.abs((a+b)/2-cy)<2?[cy]:[cy,(a+b)/2]};
+    return{cx,half,wide:most,centres:a<0||Math.abs((a+b)/2-cy)<2?[cy]:[cy,(a+b)/2]};
 }
 export function plusFitH(ctx,inside,text,font,largest,smallest){
-    const {cx,half,centres}=rows(inside),{h}=inside,{tokens,pen}=pieces(text),n=tokens.length;if(!n)return null;
+    const {cx,half,centres,wide}=rows(inside),{h}=inside,{tokens,pen}=pieces(text),n=tokens.length;if(!n)return null;
     ctx.font=`${font.weight} 100px ${font.family}`;
-    const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1);let line='';for(let j=i;j<n;j++){line=plusJoin(line,tokens[j]);row[j+1]=ctx.measureText(line).width/100;}return row;});
+    const size1=line=>ctx.measureText(line).width/100,total=size1(tokens.reduce(plusJoin,'')),lost=size1(' ')*1.5,most=(wide*2-6)/smallest;
+    // 가장 작은 글자로 10줄을 가득 채워도 안 들어가는 대사는 재 보지 않습니다.
+    if(total*.99-9*lost>Math.min(10,Math.floor(h/(smallest*SPACING.at(-1).line)))*most)return null;
+    // unit[i][j]: i~j-1 조각을 한 줄로 이은 길이. 가장 넓은 줄에도 안 들어가는 길이부터는 재지 않습니다(400자 대사에서 8만 번 → 몇천 번).
+    const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1).fill(Infinity);let line='';for(let j=i;j<n;j++){line=plusJoin(line,tokens[j]);row[j+1]=size1(line);if(row[j+1]>most)break;}return row;});unit[0][n]=total;
     let best=null;
     for(let s=largest;;s-=Math.max(1,s*.06)){
         const size=Math.max(smallest,Math.round(s));
@@ -45,7 +49,7 @@ export function plusFitH(ctx,inside,text,font,largest,smallest){
             for(const cy of centres)for(let count=1;count<=10;count++){
                 const top=cy-count*lineHeight/2;if(top<0||top+count*lineHeight>h)break;
                 const room=k=>{let most=Infinity;for(let y=Math.floor(top+k*lineHeight);y<Math.min(h,Math.ceil(top+(k+1)*lineHeight));y++)most=Math.min(most,half[y]);return most*2-pad*2;};
-                const done=plusLines(n,unit,pen,size,count,room,.8);if(!done)continue;
+                const done=plusLines(n,unit,pen,size,count,room,.8,lost);if(!done)continue;
                 const score=size*worth*(1-.06*done.penalty-.01*count);
                 if(!best||score>best.score)best={score,size,lineHeight,lines:done.cuts.map(([i,j])=>tokens.slice(i,j).reduce(plusJoin,'')),top,cx};
             }

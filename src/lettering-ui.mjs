@@ -17,7 +17,7 @@ export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],on
         row.append(peekAt(canvas,box),input.wrap);plusKeptRow(input.wrap,plusKept.includes(i))/* [add] 씬북+ */;list.append(row);
     }
     if(boxes.length)body.append(list);
-    plusLangSwitch(body,list,inputs,plusLang); /* [add] 씬북+ 원문 · 한국어 바꾸기 */
+    const plusTwo=plusLangSwitch(body,list,inputs,plusLang); /* [add] 씬북+ 원문 · 한국어 나눠 고치기 */
     if(spare.length){const left=el('div','ap2-bubble-spare');left.append(el('p','ap2-muted','말풍선을 찾지 못한 대사'),...spare.map(text=>el('p','',text)));body.append(left);}
     // Lettering outside the bubbles. The detector misses much hand lettering, so a place can
     // also be marked by hand: 자리 표시 is switched on and a box is dragged over the picture.
@@ -61,7 +61,7 @@ export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],on
     const footer=el('footer','ap2-footer'),save=button('적용',async()=>{
         save.disabled=true;
         try{
-            await onSave(inputs.map(input=>input.read().replace(/\s+/g,' ').trim()),sounds.map(({word,wipe,face,size})=>{const text=word.read().replace(/\s+/g,'').slice(0,8);return text?{text,face:face.read(),...(size.read()?{size:size.read()}:{}),...(face.read()==='custom'?{named:named.read().trim()}:{})}:wipe.read()?{erase:true}:{};}),sounds.map(s=>s.box));
+            await onSave(inputs.map(input=>input.read().replace(/\s+/g,' ').trim()),sounds.map(({word,wipe,face,size})=>{const text=word.read().replace(/\s+/g,'').slice(0,8);return text?{text,face:face.read(),...(size.read()?{size:size.read()}:{}),...(face.read()==='custom'?{named:named.read().trim()}:{})}:wipe.read()?{erase:true}:{};}),sounds.map(s=>s.box),plusTwo?.read()/* [add] */);
             dialog.close();
         }finally{save.disabled=false;}
     },true);

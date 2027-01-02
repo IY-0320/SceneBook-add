@@ -4,9 +4,9 @@
 import { safeImagePath } from '../plugin/core.mjs';
 import { plusWords, plusJoin } from './addon/cjk-wrap.mjs'; // [add] 씬북+ 일본어·중국어 줄 나누기
 import { plusPlan, plusWrite } from './addon/bubble-fit.mjs'; // [add] 씬북+ 원래 말풍선 안에만 씀(일본어는 세로)
-import { plusOriginal } from './addon/original-view.mjs'; // [add] 씬북+ 원본으로 보기
+import { plusShownUrl } from './addon/original-view.mjs'; // [add] 씬북+ 원본 · 씬북+ · 번역 가운데 고른 쪽
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
-export const shownUrl=job=>safeImagePath(job?.lettered)&&!plusOriginal(job)/* [add] */?job.lettered:job?.url;
+export const shownUrl=job=>plusShownUrl(job); /* [add] (원래: 대사를 써넣은 사본이 있으면 그것) */
 const BASE=new URL('./vendor/bubbles/',import.meta.url);
 const SIDE=640,MIN_SCORE=.45,MARK_SCORE=.05;
 let loading=null;

@@ -1,6 +1,9 @@
 import { sceneLabel, sceneHint } from './scene-label.mjs';
 import { el, button, iconButton, actionMenu, modal, inspect, confirmAction, notice, setText, setFlag, choiceChips } from './ui.mjs';
 import { openViewer } from './addon/viewer.mjs'; // [add] 씬북+ 큰 그림 보기
+import { shownUrl } from './lettering.mjs'; // [add]
+import { plusLive } from './addon/original-view.mjs'; // [add]
+import { plusPlainOf } from './addon/lettered-fallback.mjs'; // [add]
 import { formatFilter, rememberFormats } from './addon/gallery-format.mjs'; // [add] 씬북+ 그림 형식 칸
 import { plusCoverItem } from './addon/preset-cover.mjs'; // [add] 씬북+ 프리셋 대표 그림
 import { plusPersonItem } from './addon/save-person.mjs'; // [add] 씬북+ 인물로 저장
@@ -120,7 +123,7 @@ export async function galleryPage(page,{api,open,isCurrent,forced,previous:oldPa
             });
             card.className='ap2-gallery-item';card.replaceChildren();card.title=title;card.setAttribute('aria-label',`${title} · ${selecting?'고르기':isReady?'이미지 보기':'작업 확인'}`);
             if(selecting)setFlag(card,'aria-pressed',chosen.has(job.id));
-            if(isReady){const img=el('img');img.loading='lazy';img.decoding='async';img.alt='';img.src=job.url;card.append(img);if(view==='hidden'||job.plusOld)img.addEventListener('error',()=>{img.replaceWith(el('span','ap2-gallery-failed','파일 없음'));},{once:true});/* [add] 예전에 파일까지 지운 그림 */}
+            if(isReady){const img=el('img');img.loading='lazy';img.decoding='async';img.alt='';if(view==='hidden'||job.plusOld)img.src=job.url;else plusPlainOf(plusLive(img,job),job).src=shownUrl(job);/* [add] 씬북+ 채팅 · 크게 보기와 같은 쪽 */card.append(img);if(view==='hidden'||job.plusOld)img.addEventListener('error',()=>{img.replaceWith(el('span','ap2-gallery-failed','파일 없음'));},{once:true});/* [add] 예전에 파일까지 지운 그림 */}
             else card.append(el('span','ap2-gallery-failed',job.status==='failed'?'실패':job.status==='running'?'생성 중':'확인 필요'));
             // Only a title someone wrote is shown over the picture; the prompt is the tooltip.
             if(label)card.append(el('span','ap2-gallery-title',label));

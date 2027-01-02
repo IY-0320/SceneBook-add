@@ -73,9 +73,9 @@ import { captionFor } from './src/captions.mjs';
 import { retouchEditor } from './src/retouch.mjs';
 import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
-import { plusShowOriginal } from './src/addon/original-view.mjs'; // [add] 씬북+ 원본으로 보기
 import { plusKeptNotice } from './src/addon/original-switch.mjs'; // [add] 씬북+
-import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
+import { plusWriteBubbles, plusEditBubbles, plusEditSides } from './src/addon/bubble-sides.mjs'; // [add] 씬북+ 원본 · 씬북+ · 번역
+import { plusDropFile } from './src/addon/file-sweep.mjs'; // [add] 씬북+
 import { plusAnlasSpent, plusWatchKey } from './src/addon/account-usage.mjs'; // [add] 씬북+ 안라스 · V5 잔여량
 import { plusWatchRerender } from './src/addon/rerender-watch.mjs'; // [add] 씬북+ 답변 글이 새로 그려지면 그림 다시 넣기
 import { plusRelink, plusKeep, plusReturn, plusCheckAnalysis, plusDraftStamp, plusReturnDrafts } from './src/addon/relink.mjs'; // [add] 씬북+ 다른 채팅에 다녀와도 그림을 제자리에
@@ -656,21 +656,22 @@ async function saveLettered(canvas){
 }
 async function dropLettered(jobs){
     /* [add] 씬북+ 동시에 지움 */await Promise.all(jobs.map(async job=>{
-        if(!safeImagePath(job?.lettered))return;
+        if(safeImagePath(job?.letteredKo)){const ko=job.letteredKo;delete job.letteredKo;await plusDropFile(ko);}/* [add] 씬북+ 번역 그림도 */if(!safeImagePath(job?.lettered))return;
         await fetch('/api/images/delete',{method:'POST',headers:context().getRequestHeaders(),body:JSON.stringify({path:job.lettered.replace(/^\//,'')})}).catch(()=>{});
         delete job.lettered;
     }));
 }
 // Typesets `texts` into the bubbles at `boxes` on a fresh copy of the picture as drawn, and
 // rewrites or wipes the lettering outside bubbles that `effects` asks for.
-async function writeBubbles(job,boxes,texts,spare=[],marks=[],effects=[]){
+async function writeBubbles(job,boxes,texts,spare=[],marks=[],effects=[],plusTwo=null/* [add] */){
+    /* [add] 씬북+ 원래 말풍선 안에만 · 원문과 번역 따로 · 옛 파일은 저장이 확인된 뒤에 지움 */return plusWriteBubbles(job,boxes,texts,spare,marks,effects,plusTwo);
     const font=bubbleFont(settings().bubbleFont,settings().bubbleFontName);await readyFont(font,texts.join(''));
     for(const e of effects)if(e?.text)await readyFont(effectFont(e.face,e.named),e.text);
-    const canvas=await pictureCanvas(job.url),plusDone=letter(canvas,boxes,texts,font,marks,effects),plusKept=plusDone.flatMap((d,i)=>d?.kept?[i]:[]);
-    /* [add] 씬북+ 모두 그림 그대로 두었으면 똑같은 그림을 또 저장하지 않음 */const url=plusKept.length===boxes.length&&!effects.some(e=>e?.text||e?.erase)?'':await saveLettered(canvas);
+    const canvas=await pictureCanvas(job.url);letter(canvas,boxes,texts,font,marks,effects);
+    const url=await saveLettered(canvas);
     await dropLettered([job]);
     const box=({x0,y0,x1,y1})=>({x0,y0,x1,y1});
-    if(url)job.lettered=url;plusShowOriginal(job,false);/* [add] */job.letters={boxes:boxes.map(box),texts,...(plusKept.length?{kept:plusKept}:{})/* [add] 씬북+ 그림 그대로 둔 말풍선 */,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].size&&EFFECT_SIZES.some(([id])=>id===effects[i].size)?{size:effects[i].size}:{}),...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
+    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].size&&EFFECT_SIZES.some(([id])=>id===effects[i].size)?{size:effects[i].size}:{}),...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
 }
 // A page that has just been drawn: find its bubbles and write the planned lines into them.
 // The picture is kept as drawn when anything here fails.
@@ -702,12 +703,13 @@ async function editBubbles(target,slot,job){
     }
     return new Promise(resolve=>{
         let saved=false;
-        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,plusLang:plusLangs(boxes,pageLines(job.pageScene?.page),job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas,pairLines)/* [add] 씬북+ 원문 · 한국어 */,plusKept:job.letters?.kept/* [add] */,onSave:async(next,sounds,places)=>{
+        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,plusLang:plusEditSides(job,boxes,texts,canvas)/* [add] 씬북+ 원문 · 한국어 */,plusKept:job.letters?.kept/* [add] */,onSave:async(next,sounds,places,plusTwo)=>{
             ensureCurrent();
+            /* [add] 씬북+ 저장이 확인될 때까지 옛 그림을 남겨 두고, 실패하면 되돌림 */{const {message}=target,done=await plusEditBubbles({job,boxes,texts:next,spare,marks:places,effects:sounds,two:plusTwo,check:ensureCurrent,hidden:whenHidden,sync:()=>{const kept=message.swipe_info?.[message.swipe_id??0];if(kept)kept.extra=structuredClone(message.extra);}});saved=true;scheduleRender();notice(plusKeptNotice(done)||'말풍선과 효과음을 바꿨습니다.');return;}
             const before={lettered:job.lettered,letters:job.letters};
             await writeBubbles(job,boxes,next,spare,places,sounds);
             try{await saveMessage(target);}catch(error){await dropLettered([job]);Object.assign(job,before);if(!before.lettered)delete job.lettered;if(!before.letters)delete job.letters;throw error;}
-            saved=true;scheduleRender();notice(plusKeptNotice(job.letters?.kept)/* [add] */||'말풍선과 효과음을 바꿨습니다.');
+            saved=true;scheduleRender();notice('말풍선과 효과음을 바꿨습니다.');
         }});
         dialog.addEventListener('close',()=>resolve(saved),{once:true});
     });
@@ -1194,7 +1196,7 @@ const api={settings,saveSettings,visualSettings,hasVisualOverride:where=>hasVisu
     recover:async job=>{const target=capture();const copy=structuredClone(job);copy.scene.after=target.snapshot.blocks.at(-1).index;copy.scene.evidence='';await attach(target,copy);notice('마지막 답변 아래에 삽입했습니다.');},
 };
 function initialize() {
-    connectAddon({KEY,api,drawing:()=>plusSaving()||queue.running||!!analysisLocks.size||queue.items.some(x=>x.state==='waiting'),persistChat,settings,saveSettings,scheduleRender,notice,safeImagePath,account:()=>request('account'),queueBusy:()=>queue.running||!queue.paused&&queue.items.some(x=>x.state==='waiting')});initChatHelpers(); // [add] 씬북+
+    connectAddon({KEY,api,saveLettered,drawing:()=>plusSaving()||queue.running||!!analysisLocks.size||queue.items.some(x=>x.state==='waiting'),persistChat,settings,saveSettings,scheduleRender,notice,safeImagePath,account:()=>request('account'),queueBusy:()=>queue.running||!queue.paused&&queue.items.some(x=>x.state==='waiting')});initChatHelpers(); // [add] 씬북+
     {const c=context();if(c.eventTypes.CHAT_CHANGED)c.eventSource.on(c.eventTypes.CHAT_CHANGED,()=>rememberFormats(api.chatImages()));} // [add] 채팅을 열 때 그림 형식 기록
     const c=context();const moved=migrateAddonSettings(c.extensionSettings); /* [add] */if(initializeSettings(c.extensionSettings)||moved)c.saveSettingsDebounced();
     const container=document.getElementById('extensions_settings2')??document.getElementById('extensions_settings');

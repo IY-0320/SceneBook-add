@@ -28,11 +28,15 @@ export function plusJoin(line,token){
     return line?(glued?line+bare:`${line} ${bare}`):bare;
 }
 // 조각들을 count줄로 나누는 가장 나은 방법. unit[i][j]: i~j-1 조각을 한 줄로 이은 길이(글자 크기 1 기준),
-// pen[j]: j번째 조각 앞에서 끊는 어색함, room(k): k번째 줄에 쓸 수 있는 길이, even: 줄 길이를 고르게 하는 정도.
-export function plusLines(n,unit,pen,size,count,room,even=0){
+// (그 줄에 절대 못 들어가는 길이부터는 Infinity. 전체 길이 unit[0][n]만은 늘 맞음)
+// pen[j]: j번째 조각 앞에서 끊는 어색함, room(k): k번째 줄에 쓸 수 있는 길이, even: 줄 길이를 고르게 하는 정도,
+// lost: 줄을 나눌 때 없어지는 띄어쓰기 하나의 길이(글자 크기 1 기준). 모든 줄을 합쳐도 모자라면 나눠 보지 않고 바로 그만둡니다.
+export function plusLines(n,unit,pen,size,count,room,even=0,lost=Infinity){
+    const rooms=[];let all=0;for(let k=0;k<count;k++){const most=room(k);if(!(most>0))return null;rooms.push(most);all+=most;}
+    if((unit[0][n]*.99-(count-1)*lost)*size>all)return null;
     const cost=Array.from({length:count+1},()=>new Float64Array(n+1).fill(Infinity)),from=Array.from({length:count+1},()=>new Int32Array(n+1).fill(-1)),each=unit[0][n]/count;
     cost[0][0]=0;
-    for(let k=0;k<count;k++){const most=room(k);if(!(most>0))return null;for(let i=0;i<n;i++){if(cost[k][i]===Infinity)continue;
+    for(let k=0;k<count;k++){const most=rooms[k];for(let i=0;i<n;i++){if(cost[k][i]===Infinity)continue;
         for(let j=i+1;j<=n;j++){
             if(unit[i][j]*size>most)break;
             const off=even?(unit[i][j]-each)/each:0,v=cost[k][i]+(j<n?pen[j]:0)+even*off*off;

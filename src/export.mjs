@@ -13,8 +13,8 @@ export function exportMessages(chat,placement='end'){
     });
 }
 export function exportHtml(messages,assets,title='삽화 채팅'){
-    const figure=({job})=>{
-        const image=assets.get(shownUrl(job));if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image??''))throw new Error('내보낼 PNG를 확인할 수 없습니다.');
+    const figure=({job,url})=>{
+        const image=assets.get(url??shownUrl(job));/* [add] 씬북+ 받기 시작한 때의 주소 */if(!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(image??''))throw new Error('내보낼 PNG를 확인할 수 없습니다.');
         const label=sceneLabel(job.scene);
         return `<figure><img src="${image}" alt="${escape(label||'삽화')}">${label?`<figcaption>${escape(label)}</figcaption>`:''}</figure>`;
     };
@@ -28,8 +28,8 @@ export function exportHtml(messages,assets,title='삽화 채팅'){
     return `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${escape(title)}</title><style>body{background:#171c24;color:#ebeae6;font:16px/1.8 system-ui,sans-serif;margin:0}main{max-width:850px;padding:24px;margin:auto}article{padding:24px 0;border-bottom:1px solid #48505a}h1{font-size:26px}h2{font-size:16px;color:#b7d5bd}.text{white-space:pre-wrap;overflow-wrap:anywhere}figure{max-width:640px;margin:24px auto}img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:13px;opacity:.7;text-align:center;margin-top:8px}</style><main><h1>${escape(title)}</h1>${content}</main></html>`;
 }
 export async function downloadChat(chat,title,placement='end'){
-    const messages=exportMessages(structuredClone(chat),placement),assets=new Map();
-    const urls=[...new Set(messages.flatMap(m=>m.images.map(i=>shownUrl(i.job))))],plusPlain=new Map(messages.flatMap(m=>m.images.map(i=>[shownUrl(i.job),i.job.url])));/* [add] 씬북+ 말풍선 그림 파일이 없으면 원본 */
+    const messages=exportMessages(structuredClone(chat),placement),assets=new Map();for(const m of messages)for(const i of m.images)i.url=shownUrl(i.job);/* [add] 씬북+ */
+    const urls=[...new Set(messages.flatMap(m=>m.images.map(i=>i.url)))],plusPlain=new Map(messages.flatMap(m=>m.images.map(i=>[i.url,i.job.url])));/* [add] 씬북+ 말풍선 그림 파일이 없으면 원본 */
     if(urls.length>200)throw new Error('한 번에 최대 200개의 삽화를 내보낼 수 있습니다.');
     let total=0;
     for(const url of urls){
