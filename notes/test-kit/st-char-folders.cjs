@@ -47,7 +47,7 @@ const dir=process.argv[2]||'.';
  const items=await p.locator('.ap2-action-panel:popover-open button').allTextContents();console.log('폴더 메뉴',items);
  await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'폴더째 현재 채팅으로 이동'}).click();await p.waitForTimeout(400);
  d=dlg('현재 채팅으로 보내기');await d.getByRole('button',{name:/^\d+명 (\+|모두)/}).click();await p.waitForTimeout(400);
- d=dlg('같은 이름의 인물');console.log('같은 이름',await d.locator('p').first().textContent());await d.getByRole('button',{name:'덮어쓰기'}).click();await p.waitForTimeout(1500);
+ console.log('똑같은 인물은 다시 묻지 않음',await dlg('같은 이름의 인물').count()===0);await p.waitForTimeout(1500);
  console.log('이동 뒤',JSON.stringify(await lib()));
  await page.screenshot({path:`${dir}/c3-moved.png`});
  // 4) 전체 선택 → 삭제

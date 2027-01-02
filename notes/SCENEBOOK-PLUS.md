@@ -22,7 +22,8 @@
   - **'인물로 저장' 미리 채우기**(`save-person.mjs` `guess`)　나뉜 기록이 없는 예전 그림은 `tagKind`로 외형 · 복장을 채우고 태그를 모두 보여 줌(들어간 것은 눌린 모양, 누르면 빠짐). 머리 모양 · 안경은 외형, 벗은 상태 · 수건 · 모르는 태그는 안 넣음.
   - **목록이 없는 범위에 처음 넣을 때의 물음**(`people-store.mjs` `askStart`, 인물 저장과 '다른 범위로' 보내기가 함께 씀)　"이 채팅 전용 인물 목록을 새로 만듭니다. 지금 쓰고 있는 현재 캐릭터의 15명도 함께 담을까요?" → [이 인물만] [15명 + 이 인물]. 이미 들어 있는 인물이면 [15명 모두]이고 같은 이름을 다시 묻지 않음.
   - **콘티 인원수**(`count-tags.mjs` `refitCount`)　칸을 지우거나 옮기거나 나누거나 합칠 때, 인물을 뺄 때 공통 칸의 `2girls, 3boys`를 남은 인물에 맞춤. 고치기 전 수가 인물과 딱 맞았을 때만(엑스트라 · 직접 고친 글 · 성별 모름은 그대로).
-  - **검사**　휴대폰 · PC에서 새 시험 `st-round67.cjs [photo|names|fold|count] <폴더> [pc]`과 `unit-people.mjs` 통과. 기존 시험은 아직 도는 중(끝나면 여기에 적음).
+  - **검사**　휴대폰 · PC에서 새 시험 `st-round67.cjs [photo|names|fold|count] <폴더> [pc]`과 `unit-people.mjs` 통과. 바뀐 코드가 닿는 시험까지 모두 71가지를 돌려 문제없음(AI · NovelAI는 가짜, 안라스 0). 판정 글이 없는 12가지는 고치기 전 코드(`a7a3c02`)와 나란히 돌려 출력을 비교했고, 일부러 바꾼 물음 말고는 같음. `st-char-folders` · `st-save-person` · `st-card-people` · `st-deep-fix` · `st-split-backup` · `st-preset-thumbs`는 바뀐 글과 자리에 맞춤. `st-round51 away`는 봇이 둘 이상 있어야 함(시험용 실리 `characters`에 PNG를 하나 복사). 그리기 · 이어 그리기 전체 회귀는 안 돌림(그쪽 코드는 안 건드림).
+  - **컨테이너가 바뀌어 시험용 실리를 새로 만듦(2027-01-02)**　실리 1.20.2. 시험 전에 `extension_settings.autopic2_folds={all:true}`를 넣어야 접힌 구역 안의 버튼을 찾음. 생성 정보 PNG는 파이썬으로 만든 것을 씀.
 
 - **66차 · 프리셋과 인물 따로 백업 · 인물 추가 칸은 맨 위** (사용자 건의, 버전 1.6.3 유지, `dev`만)
   - **백업**(`src/addon/split-backup.mjs`)　그림 설정 → 프리셋 · 백업 → ⋯ → 내보내기에서 전부 / 프리셋만 / 인물만을 고름. 파일은 `scenebook-settings.json`(전과 같은 모양) · `scenebook-presets.json`(`kind:'presets'`, 폴더 · ★ 포함) · `scenebook-people.json`(`kind:'people'`, 계정 전체 + 캐릭터별 인물 · 폴더 · 다른 외형 · 세계관).
