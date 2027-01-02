@@ -3,6 +3,7 @@
 // 그림 분석 · 업로드 · AI 요청은 없고, 원래 그림과 생성 기록은 바꾸지 않습니다.
 import { el, button, field, modal, segmented, choiceChips, notice } from '../ui.mjs';
 import { splitTags } from '../prompt-order.mjs';
+import { tagKind, headWord } from './outfit-words.mjs';
 import { host } from './host.mjs';
 import { askFolder } from './folder-ui.mjs';
 import { savePeople, saveLook, scopeChoices, scopeLabel, defaultScope, hiddenNote } from './people-store.mjs';
@@ -13,11 +14,19 @@ const SPOKEN=/,?\s*(speech bubble|thought bubble|sound effect),?\s*Text:[\s\S]*$
 const bare=tag=>String(tag).trim().toLowerCase().replace(/_/g,' '),join=tags=>tags.join(', ');
 const tagsOf=text=>splitTags(String(text??'').replace(SPOKEN,'').replace(/\[ko:[^\]]*\]/gi,'')).map(x=>x.trim()).filter(Boolean);
 // 그릴 때 외형 · 복장으로 쓴 값(plusLook)이 남아 있으면 나누고, 나중에 프롬프트에서 지운 태그는 뺍니다.
-// 합쳐진 프롬프트만 있는 예전 그림은 나누지 않고(split:false) 사용자가 태그를 직접 고르게 합니다.
+// 합쳐진 프롬프트만 있는 예전 그림은 낱말로 미리 나눠 채우고(split:false · guessed), 태그를 모두 보여 줘 사용자가 눌러서 고치게 합니다(67차).
+// 머리 모양 · 안경은 외형으로, 벗은 상태는 평소 복장이 아니므로 어디에도 넣지 않습니다. 모르는 태그도 넣지 않습니다.
+const SEX=/^(?:1?(?:girl|boy|other)|(?:fe)?male|(?:wo)?man)$/,BARE=/\b(?:naked|nude|topless|bottomless|shirtless|undressed|unbuttoned|barefoot|bare (?:feet|shoulders)|towels?|open (?:clothes|shirt))\b/;
+function guess(tag){
+    const text=bare(tag);if(SEX.test(text))return'appearance';if(BARE.test(text))return'';
+    const kind=tagKind(tag);return kind==='body'||kind==='wear'&&headWord(tag).startsWith('#')?'appearance':kind==='wear'?'outfit':'';
+}
 function readLook(character){
     const all=tagsOf(character.prompt),has=new Set(all.map(bare)),kept=text=>tagsOf(text).filter(tag=>has.has(bare(tag)));
-    const look=kept(character.plusLook?.look),outfit=kept(character.plusLook?.outfit),used=new Set([...look,...outfit].map(bare));
-    return{split:!!(look.length||outfit.length),appearance:join(look),outfit:join(outfit),negative:String(character.negative??'').trim(),rest:all.filter((tag,i)=>!used.has(bare(tag))&&all.findIndex(x=>bare(x)===bare(tag))===i)};
+    const look=kept(character.plusLook?.look),outfit=kept(character.plusLook?.outfit);
+    const split=!!(look.length||outfit.length);if(!split)for(const tag of all){const at={appearance:look,outfit}[guess(tag)];if(at&&!at.some(x=>bare(x)===bare(tag)))at.push(tag);}
+    const used=new Set([...look,...outfit].map(bare));
+    return{split,guessed:!split&&!!(look.length||outfit.length),appearance:join(look),outfit:join(outfit),negative:String(character.negative??'').trim(),rest:all.filter((tag,i)=>(!split||!used.has(bare(tag)))&&all.findIndex(x=>bare(x)===bare(tag))===i)};
 }
 // 그림의 인물 목록: [{name, looks:[{where, ...readLook}]}]. 만화 · 웹툰은 같은 사람을 하나로 묶고 칸마다 다른 모습을 남깁니다.
 export function castOf(job){
@@ -72,7 +81,7 @@ export function openSavePerson(job){
         else content.append(el('p','ap2-muted','다른 외형에는 제외 요소 칸이 없어, 그 인물의 제외 요소를 그대로 씁니다.'));
         if(look.rest.length){
             const box=el('details','ap2-character ap2-plus-person-tags');box.open=!look.split;box.append(el('summary','',look.split?'저장에서 뺀 태그 (표정 · 동작 등)':'이 그림에 쓴 태그에서 고르기'));
-            box.append(el('p','ap2-muted',look.split?'외형이나 복장에 넣고 싶은 것이 있으면 누르세요. 다시 누르면 빠집니다.':'외형과 복장이 나뉘어 있지 않은 그림입니다. 넣을 곳을 고르고 태그를 누르세요. 표정 · 동작은 빼 두는 게 좋습니다.'));
+            box.append(el('p','ap2-muted',look.split?'외형이나 복장에 넣고 싶은 것이 있으면 누르세요. 다시 누르면 빠집니다.':look.guessed?'외형과 복장이 나뉘어 있지 않은 그림이라, 낱말을 보고 먼저 나눠 채웠습니다. 표시된 태그가 들어간 것입니다. 누르면 빠지고, 다시 누르면 고른 곳에 들어갑니다.':'외형과 복장이 나뉘어 있지 않은 그림입니다. 넣을 곳을 고르고 태그를 누르세요. 표정 · 동작은 빼 두는 게 좋습니다.'));
             const to=segmented('넣을 곳',[['appearance','외형에'],['outfit','복장에']],'appearance');box.append(to.wrap);
             const chips=el('div','ap2-chips'),fields={appearance,outfit};
             const inField=(key,tag)=>splitTags(form[key]).some(x=>bare(x)===bare(tag));

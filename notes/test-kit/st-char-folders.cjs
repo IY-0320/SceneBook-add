@@ -39,14 +39,14 @@ const dir=process.argv[2]||'.';
  if(!(await card('나').evaluate(x=>x.dataset.plusPicked==='true')))await card('나').locator(':scope>summary').click();
  await page.locator('.ap2-plus-cbar').getByRole('button',{name:'다른 범위로'}).click();await p.waitForTimeout(300);
  await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'현재 캐릭터로 복사'}).click();await p.waitForTimeout(400);
- d=dlg('현재 캐릭터로 보내기');console.log('묻기',await d.locator('p').first().textContent());await d.getByRole('button',{name:'보낸 인물만으로 새 목록'}).click();await p.waitForTimeout(1200);
+ d=dlg('현재 캐릭터로 보내기');console.log('묻기',await d.locator('p').first().textContent());await d.getByRole('button',{name:/^이 .*만$/}).click();await p.waitForTimeout(1200);
  console.log('복사 뒤',JSON.stringify(await lib()));
  console.log('복사 뒤 화면',await studio.evaluate(d=>{const pg=[...d.querySelectorAll('.ap2-page')].filter(x=>!x.hidden);return pg.map(x=>[x.dataset.page??x.className,x.querySelectorAll('.ap2-plus-folder-head').length,x.querySelectorAll('.ap2-stack>details.ap2-character').length,x.querySelector('select')?.value]);}));await page.screenshot({path:`${dir}/c2b-after-copy.png`});
  // 3) 폴더째 현재 채팅으로 이동 → 계정 목록에 더하기 → 같은 이름(나) 덮어쓰기
  await page.locator('.ap2-plus-folder-head .ap2-menu-trigger').first().click();await p.waitForTimeout(300);
  const items=await p.locator('.ap2-action-panel:popover-open button').allTextContents();console.log('폴더 메뉴',items);
  await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'폴더째 현재 채팅으로 이동'}).click();await p.waitForTimeout(400);
- d=dlg('현재 채팅으로 보내기');await d.getByRole('button',{name:'현재 캐릭터 목록에 더하기'}).click();await p.waitForTimeout(400);
+ d=dlg('현재 채팅으로 보내기');await d.getByRole('button',{name:/^\d+명 (\+|모두)/}).click();await p.waitForTimeout(400);
  d=dlg('같은 이름의 인물');console.log('같은 이름',await d.locator('p').first().textContent());await d.getByRole('button',{name:'덮어쓰기'}).click();await p.waitForTimeout(1500);
  console.log('이동 뒤',JSON.stringify(await lib()));
  await page.screenshot({path:`${dir}/c3-moved.png`});

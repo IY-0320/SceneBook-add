@@ -5,6 +5,7 @@
 //  · 같은 계정이면 PC와 휴대폰이 같은 파일을 봅니다. 설정 내보내기 파일에는 넣지 않습니다(backup.mjs 목록에 없음).
 // 사진은 프리셋 고르기 창(preset-picker.mjs)의 '사진' 보기에서만 보입니다.
 import { el, button, iconButton, modal, confirmAction, notice } from '../ui.mjs';
+import { host } from './host.mjs';
 
 export const THUMB_KEY='autopic2_preset_thumbs';
 const FOLDER='scenebook-presets',WIDTH=480,HEIGHT=640;
@@ -91,6 +92,7 @@ const CSS=`
 .ap2-plus-photo-tool i{color:#fff!important}.ap2-plus-photo-tool[aria-pressed=true] i{color:#f5b301!important}
 .ap2-dialog .ap2-plus-photo-star.ap2-icon-button{left:6px}.ap2-dialog .ap2-plus-photo-zoom.ap2-icon-button{right:6px}
 .ap2-plus-photo-big{display:block;max-width:100%;max-height:62vh;margin:0 auto;border-radius:14px}
+.ap2-plus-photo-acts{display:flex;justify-content:center;gap:8px;margin:12px 0}
 `;
 export function addThumbStyle(){if(document.getElementById('ap2-plus-thumbs-css'))return;const style=document.createElement('style');style.id='ap2-plus-thumbs-css';style.textContent=CSS;document.head.append(style);}
 
@@ -137,28 +139,50 @@ const VIEW_KEY='autopic2_preset_view';let view=null;
 export function presetView(){if(view===null)try{view=localStorage.getItem(VIEW_KEY)==='photo'?'photo':'list';}catch{view='list';}return view;}
 export function setPresetView(value){view=value;try{localStorage.setItem(VIEW_KEY,value);}catch{}}
 
-// 사진 보기의 카드 하나. 카드를 누르면 적용, 돋보기는 크게 보기만, ★은 즐겨찾기.
+// 기기의 사진첩(파일)에서 대표 그림 고르기: 고른 사진은 자리를 맞춘 만큼만 작게 저장하고, 원본은 올리지 않습니다. 프리셋 설정은 그대로입니다.
+export function pickOwnPhoto(name,onDone=()=>{}){
+    document.querySelector('body>input.ap2-plus-photo-file')?.remove(); /* 취소를 알려 주지 않는 웹뷰에서 남은 것 */
+    const input=el('input','ap2-plus-photo-file');input.type='file';input.accept='image/*';input.hidden=true;document.body.append(input); /* 화면에 붙어 있어야 고른 뒤 사라지지 않는 웹뷰가 있음 */
+    input.addEventListener('change',()=>{const file=input.files?.[0];input.remove();if(file)openOwnPhoto(name,file,onDone);},{once:true});
+    input.addEventListener('cancel',()=>input.remove(),{once:true});input.click();
+}
+function openOwnPhoto(name,file,onDone){
+    const url=URL.createObjectURL(file),{dialog,body}=modal('썸네일 자리 맞추기',name);dialog.classList.add('ap2-compact');
+    dialog.addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});
+    const crop=cropFrame(url),note=el('p','ap2-muted','보이는 자리만 작게 저장합니다. 프리셋 설정은 바뀌지 않습니다.');note.setAttribute('role','status');
+    const save=button('등록',async()=>{
+        let done=false;
+        try{done=await savePresetThumb(name,await crop.read(),{exists:now=>dialog.open&&(host.settings().presets??[]).some(p=>p.name===now)});}catch(e){if(!dialog.open)return; /* 올리는 중에 취소함: 전 그림 그대로 */throw e;}
+        dialog.close();if(done){onDone();notice(`“${name}”의 썸네일로 등록했습니다.`);}
+    },true,'fa-check');save.disabled=true;
+    body.append(crop.wrap,note);const footer=el('footer','ap2-footer');footer.append(button('취소',()=>dialog.close()),save);dialog.append(footer);
+    crop.ready.then(()=>{save.disabled=false;},()=>{crop.wrap.hidden=true;note.textContent='이 사진은 열 수 없는 형식입니다. JPG · PNG · WebP 사진을 골라 주세요.';});
+}
+
+// 사진 보기의 카드 하나. 카드를 누르면 적용, 돋보기는 크게 보기만, ★은 즐겨찾기. 사진이 없는 카드는 돋보기 자리에 사진 고르기.
 export function photoCard({name,text,thumb=null,current=false,currentLabel='적용 중',fav=false,onPick,onStar,onChange}){
     const card=el('div','ap2-plus-photo-card');card.dataset.current=String(current);
     const main=el('button','ap2-plus-photo-main');main.type='button';main.title=name;
     const frame=el('span','ap2-plus-photo-frame'),none=()=>frame.append(el('span','ap2-plus-photo-none',text));
     const star=iconButton(fav?'즐겨찾기에서 빼기':'즐겨찾기','fa-star',onStar);star.classList.add('ap2-plus-photo-tool','ap2-plus-photo-star');star.setAttribute('aria-pressed',String(fav));
+    const add=()=>{const b=iconButton(`${name} 썸네일 고르기`,'fa-image',()=>pickOwnPhoto(name,onChange));b.classList.add('ap2-plus-photo-tool','ap2-plus-photo-zoom','ap2-plus-photo-add');return b;};
     let zoom=null;
     if(thumb){
         const img=el('img');img.loading='lazy';img.decoding='async';img.alt='';frame.append(img);
-        img.addEventListener('error',()=>{img.remove();zoom?.remove();none();},{once:true}); /* 파일이 없으면 사진 없는 카드로 */
+        img.addEventListener('error',()=>{img.remove();const next=add();zoom.replaceWith(next);zoom=next;none();},{once:true}); /* 파일이 없으면 사진 없는 카드로 */
         img.src=thumb.path;
         zoom=iconButton(`${name} 크게 보기`,'fa-magnifying-glass-plus',()=>openThumb({name,text,thumb,onPick,onChange}));zoom.classList.add('ap2-plus-photo-tool','ap2-plus-photo-zoom');
-    }else none();
+    }else{none();zoom=add();}
     const label=el('span','ap2-plus-photo-name');label.append(el('span','',name));if(current)label.append(el('b','',currentLabel));
     main.append(frame,label);main.addEventListener('click',onPick);
-    card.append(main,star);if(zoom)card.append(zoom);return card;
+    card.append(main,star,zoom);return card;
 }
 function openThumb({name,text,thumb,onPick,onChange}){
     const {dialog,body}=modal(name);dialog.classList.add('ap2-compact','ap2-plus-thumb-view');
-    const img=el('img','ap2-plus-photo-big');img.src=thumb.path;img.alt=`${name} 대표 그림`;body.append(img,el('p','ap2-muted',text));
+    const img=el('img','ap2-plus-photo-big');img.src=thumb.path;img.alt=`${name} 대표 그림`;const acts=el('div','ap2-plus-photo-acts');body.append(img,acts,el('p','ap2-muted',text));
     const footer=el('footer','ap2-footer');
-    footer.append(button('대표 그림 빼기',async()=>{if(!await confirmAction('대표 그림 빼기',`“${name}”의 대표 그림만 뺍니다. 프리셋과 원래 삽화는 그대로입니다.`,'빼기'))return;dropPresetThumbs([name]);dialog.close();onChange();notice(`“${name}”의 대표 그림을 뺐습니다.`);},false,'fa-image'),
-        button('이 프리셋 고르기',()=>{dialog.close();onPick();},true,'fa-check'));
+    acts.append(button('사진 바꾸기',()=>pickOwnPhoto(name,()=>{if(dialog.open)dialog.close();onChange();}),false,'fa-image'),
+        button('썸네일 삭제',async()=>{if(!await confirmAction('썸네일 삭제',`“${name}”의 썸네일만 지웁니다. 프리셋과 원래 삽화는 그대로입니다.`))return;dropPresetThumbs([name]);dialog.close();onChange();notice(`“${name}”의 썸네일을 지웠습니다.`);},false,'fa-trash-can'));
+    footer.append(button('이 프리셋 고르기',()=>{dialog.close();onPick();},true,'fa-check'));
     dialog.append(footer);
 }

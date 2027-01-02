@@ -5,6 +5,7 @@ import { plusPageShape } from './page-shape.mjs';
 import { splitTalk, joinTalk } from './dialogue.mjs';
 import { plusNearest } from './paragraphs.mjs';
 import { settingOf } from './scene-link.mjs';
+import { refitCount, castOfPanels } from './count-tags.mjs';
 import { sourceKey } from '../../plugin/core.mjs';
 
 export const EPISODE_MAX=6,PANELS_MIN=2,PANELS_MAX=4;
@@ -102,7 +103,8 @@ export function runs(list){const out=[];for(const n of list)if(out.length&&n===o
 // ---- 장 · 칸 고치기 ----
 export const episodeScene=(page,span)=>({...page,plusSpan:span});
 const spans=page=>{const list=page.plusSpan?.panels??[];return page.page.panels.map((_,i)=>list[i]??{blocks:[],quote:'',sure:false,beat:''});};
-function set(page,panels,list){page.page.panels=panels;page.plusSpan={panels:list};delete page.page.grid;page.page.layout='';}
+// cast: 칸을 바꾸기 전 이 장의 인물. 공통 칸의 인원수(2girls, 3boys)를 남은 인물에 맞춥니다(67차).
+function set(page,panels,list,cast=castOfPanels(page.page.panels)){page.prompt=refitCount(page.prompt,cast,castOfPanels(panels));page.page.panels=panels;page.plusSpan={panels:list};delete page.page.grid;page.page.layout='';}
 // 다른 배경의 장으로 옮긴 칸은 원래 배경을 칸 글에 적어 둡니다(되돌아오면 뺌).
 // plusHome: 칸 글 앞에 이미 적어 둔 배경. 두 번 옮겨도 배경이 겹치지 않습니다.
 function carry(panel,from,to){
@@ -119,6 +121,11 @@ export function movePanel(plan,at,delta){
     set(a,pa,la);set(b,pb,lb);return true;
 }
 export function dropPanel(page,i){if(page.page.panels.length<=1)return false;const list=spans(page),panels=[...page.page.panels];panels.splice(i,1);list.splice(i,1);set(page,panels,list);return true;}
+// 한 칸에서 인물 하나 빼기: 그 칸과 공통 칸의 인원수도 맞춥니다.
+export function dropPerson(page,i,k){
+    const panel=page.page.panels[i],cast=castOfPanels(page.page.panels),was=[...panel.characters];panel.characters.splice(k,1);
+    panel.text=refitCount(panel.text,was,panel.characters);page.prompt=refitCount(page.prompt,cast,castOfPanels(page.page.panels));
+}
 export const canSplit=page=>page.page.panels.length>=PANELS_MIN*2;
 export function splitPage(plan,at){
     const page=plan.pages[at];if(!canSplit(page))return false;

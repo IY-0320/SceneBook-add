@@ -64,9 +64,9 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
    ok(`${t}: 버튼 바로 아래 첫 자리`,await page().evaluate(x=>x.querySelector('.ap2-stack').firstElementChild.matches('details.ap2-character')));ok(`${t}: 펼쳐져 있고 화면에 보임`,await first().evaluate(d=>{const r=d.querySelector('input').getBoundingClientRect();return d.open&&r.top>=0&&r.bottom<=innerHeight;}));
    await p.screenshot({path:`${out}/add-top${folder?'-folder':''}-${tag}.png`});
    await first().locator('input').first().fill('마루');await first().locator('textarea').first().fill('girl, pink hair');await wait(1200);n=await names();ok(`${t}: 적는 동안 자리가 안 바뀜`,n[0]==='마루',n);ok(`${t}: 저장됨`,(await saved()).includes('마루'),await saved());
-   await page().getByRole('button',{name:'인물 추가'}).click();await wait(400);n=await names();ok(`${t}: 또 추가하면 그 위`,/새 인물/.test(n[0])&&n[1]==='마루',n);
-   await first().locator('input').first().fill('바다');await wait(1200);eq(`${t}: 다른 인물은 그대로`,(await names()).slice(2),['가','나','다','라']);
-   if(folder){const g=await page().locator('.ap2-plus-cgroup').allInnerTexts();eq('폴더 없음 줄은 하나',g,['폴더 없음 · 2']);}
+   await page().getByRole('button',{name:'인물 추가'}).click();await wait(400);n=await names();eq(`${t}: 또 추가하면 앞서 적은 인물은 제자리로`,[/새 인물/.test(n[0]),...n.slice(1)],folder?[true,'가','나','마루','다','라']:[true,'마루','가','나','다','라']);
+   await first().locator('input').first().fill('바다');await wait(1200);eq(`${t}: 다른 인물은 그대로`,(await names()).filter(x=>!/마루|바다/.test(x)),['가','나','다','라']);
+   if(folder){const g=await page().locator('.ap2-plus-cgroup').allInnerTexts();eq('폴더 없음 줄은 하나',g,['폴더 없음 · 3']);}
    await tab('시작');await tab('인물');await wait(300);n=await names();ok(`${t}: 탭을 다녀와도 모두 있음`,['가','나','다','라','마루','바다'].every(x=>n.includes(x))&&n.length===6,n);
    await page().getByRole('button',{name:'되돌리기'}).first().isDisabled().catch(()=>{});
    await studio.evaluate(d=>d.close());await wait(500);await show();await tab('인물');await scope();n=await names();eq(`${t}: 창을 다시 연 뒤`,n,folder?['가','나','바다','마루','다','라']:['바다','마루','가','나','다','라']);
@@ -74,7 +74,7 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
    await page().getByRole('button',{name:'되돌리기'}).first().click();await wait(600);ok(`${t}: 되돌리면 다시 맨 위`,(await names())[0]==='사라',await names());
    // 새 인물 여럿의 순서 바꾸기
    const at=x=>page().locator('.ap2-stack>details.ap2-character').filter({has:p.locator(':scope>summary',{hasText:new RegExp(`^\\s*${x}\\s*$`)})}).first(),go=async(x,way)=>{if(!await at(x).evaluate(d=>d.open))await at(x).locator(':scope>summary').click();await at(x).getByRole('button',{name:way}).click();await wait(800);return names();};
-   await page().getByRole('button',{name:'인물 추가'}).click();await wait(300);await first().locator('input').first().fill('세나');await wait(900);n=await go('세나','아래로');eq(`${t}: 새 인물끼리 한 칸만 내려감`,n.slice(0,2),['사라','세나']);n=await go('세나','위로');eq(`${t}: 새 인물끼리 올라감`,n.slice(0,2),['세나','사라']);
+   await page().getByRole('button',{name:'인물 추가'}).click();await wait(300);await first().locator('input').first().fill('세나');await wait(900);n=await go('세나','아래로');if(!folder){eq(`${t}: 한 칸만 내려감`,n.slice(0,2),['사라','세나']);n=await go('세나','위로');eq(`${t}: 다시 올라감`,n.slice(0,2),['세나','사라']);}else eq(`${t}: 폴더 아래로 내려감`,n.slice(0,4),['가','나','세나','사라']);
    if(!folder){const third=n[2];n=await go(third,'위로');eq(`${t}: 원래 있던 인물도 새 인물 위로`,n.slice(0,3),['세나',third,'사라']);await page().evaluate(x=>x.querySelector('.ap2-stack')._plusMove(3,0));await wait(800);const m=await names();ok(`${t}: 끌어서 맨 위로`,m[0]===n[3],[n,m]);eq(`${t}: 저장된 순서도 같음`,await saved(),m);}
 await studio.evaluate(d=>d.close());await wait(400);
   }

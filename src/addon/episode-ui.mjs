@@ -12,7 +12,7 @@ import { plusLinkLine } from './scene-link-ui.mjs';
 import { episodeLink, stateOf, linkOn } from './scene-link.mjs';
 import { plusRebase } from './link-rebase.mjs';
 import { countBatch } from './scene-count.mjs';
-import { EPISODE_MAX, PANELS_MAX, checkEpisode, settleSpans, runs, spanOf, placeOf, pageBefore, panelSpan, spanText, beatsOf, canMove, movePanel, dropPanel, canSplit, splitPage, canJoin, joinPage, insertPages, splitLine, joinLine, tagChange, hasTags, swapTags, slotOfPage, pageSig, changedSince } from './episode.mjs';
+import { EPISODE_MAX, PANELS_MAX, checkEpisode, settleSpans, runs, spanOf, placeOf, pageBefore, panelSpan, spanText, beatsOf, canMove, movePanel, dropPanel, dropPerson, canSplit, splitPage, canJoin, joinPage, insertPages, splitLine, joinLine, tagChange, hasTags, swapTags, slotOfPage, pageSig, changedSince } from './episode.mjs';
 
 const LAST='autopic2_episode',FORMATS=[['webtoon','세로 웹툰'],['manga','흑백 만화'],['comic','컬러 만화']];
 const nameOf=format=>FORMATS.find(([id])=>id===format)?.[1]??format;
@@ -186,7 +186,7 @@ function storyboard(deps,plan){
                 const tags=field(`${name} · 태그`,part.tags,{multiline:true,rows:3});tags.input.addEventListener('input',()=>{part.tags=tags.read();write();});
                 tags.input.addEventListener('change',()=>{const later=()=>plan.pages.flatMap((p,pi)=>p.page.panels.flatMap((x,xi)=>pi>at||pi===at&&xi>i?(x.characters??[]).filter(c=>c.name&&c.name===person.name):[])).map(c=>({get:()=>splitLine(c.prompt).tags,set:v=>{const own=splitLine(c.prompt);c.prompt=joinLine(v,own.line,own.voice);}}));offerLater(box,old,part.tags,later,name);old=part.tags;});box.append(tags.wrap);
                 if(plan.bubbles||part.line){const line=field(`${name} · 대사`,part.line,{placeholder:'비워 두면 말풍선 없음'});line.input.addEventListener('input',()=>{part.line=line.read();write();});box.append(line.wrap);}
-                const out=button(`${name} 빼기`,()=>{free(page);panel.characters.splice(k,1);redraw();});const row=el('div','ap2-plus-ep-acts');row.append(out);box.append(row);card.append(box);
+                const out=button(`${name} 빼기`,()=>{free(page);dropPerson(page,i,k);redraw();});const row=el('div','ap2-plus-ep-acts');row.append(out);box.append(row);card.append(box);
             });
             const acts=el('div','ap2-plus-ep-acts');
             if(i===0&&canMove(plan,at,-1))acts.append(button('앞 장으로 옮기기',()=>{free(page,plan.pages[at-1]);movePanel(plan,at,-1);redraw();},false,'fa-arrow-up'));

@@ -4,6 +4,7 @@
 // - 다른 범위로: 받는 범위의 목록에 더합니다(복사 · 이동). 같은 이름이 있으면 덮어쓸지 건너뛸지 묻습니다.
 // 원본 인물 탭(characters-ui.mjs)은 그대로 그리고, 다 그린 뒤 이 파일이 폴더 머리 줄과 체크 칸을 덧붙입니다.
 import { el, button, actionMenu, chooseAction, confirmAction, notice } from '../ui.mjs';
+import { askStart } from './people-store.mjs';
 import { askFolder, askText, folderHeader, cleanFolder, addFolderStyle } from './folder-ui.mjs';
 
 const CSS=`
@@ -28,7 +29,7 @@ const state={selecting:false,picked:new Set()};
 const folderOf=item=>cleanFolder(item?.folder);
 // 같은 폴더끼리 붙게: 폴더는 처음 나온 순서, 폴더 없는 인물은 맨 아래. 폴더 안 순서는 그대로.
 export function groupByFolder(items,fresh=null){
-    const top=fresh?.size?items.filter(x=>fresh.has(x.id)&&!folderOf(x)):[];if(top.length)return[...top,...groupByFolder(items.filter(x=>!top.includes(x)))]; /* 방금 추가한 인물은 맨 위(66차) */
+    const top=fresh?.size?items.filter(x=>fresh.has(x.id)&&!folderOf(x)):[];if(top.length)return[...top,...groupByFolder(items.filter(x=>!top.includes(x)))]; /* 방금 추가해 아직 적는 중인 인물은 맨 위(66차) */
     const names=[...new Set(items.map(folderOf).filter(Boolean))];
     return[...names.flatMap(name=>items.filter(x=>folderOf(x)===name)),...items.filter(x=>!folderOf(x))];
 }
@@ -55,12 +56,13 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
     async function send(items,where,move){
         if(!items.length)throw new Error('보낼 인물을 골라 주세요.');
         const name=label(where),base=api.visualSettings(where);
-        let target=structuredClone(base.library??[]);const from=where==='chat'&&api.hasVisualOverride('character')?'현재 캐릭터 목록':'계정 전체 목록'; /* 이 범위가 지금 빌려 쓰는 목록 */
+        let target=structuredClone(base.library??[]),lent=false; /* lent: 빌려 쓰던 목록을 담아 새로 만드는 중 */
         if(where!=='account'&&!api.hasVisualOverride(where)){
-            const how=await chooseAction(`${name}${ro(name)} 보내기`,`${name}에는 따로 저장한 인물 목록이 없어 지금은 ${from}(${target.length}명)을 씁니다. 어떻게 할까요?`,[['fresh','보낸 인물만으로 새 목록'],['merge',`${from}에 더하기`,true]]);
-            if(!how)return;if(how==='fresh')target=[];
+            const how=await askStart(`${name}${ro(name)} 보내기`,api,where,items.map(x=>x.name),move);
+            if(!how)return;if(how==='fresh')target=[];else lent=true;
         }
-        const clash=items.filter(x=>target.some(t=>t.name===x.name));
+        const same=(a,b)=>lent&&JSON.stringify(a)===JSON.stringify(b); /* 담은 목록에 이미 똑같이 들어 있음: 묻지 않고 넣은 것으로 */
+        const clash=items.filter(x=>target.some(t=>t.name===x.name&&!same(t,x)));
         let overwrite=false;
         if(clash.length){
             const list=clash.slice(0,6).map(x=>x.name).join(', ')+(clash.length>6?` 외 ${clash.length-6}명`:'');
@@ -70,6 +72,7 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
         const sent=[];
         for(const item of items){
             const copy=structuredClone(item),at=target.findIndex(t=>t.name===item.name);
+            if(at>=0&&same(target[at],item)){sent.push(item.id);continue;}
             if(at>=0){if(!overwrite)continue;copy.id=target[at].id;target[at]=copy;}
             else{if(target.some(t=>t.id===copy.id))copy.id=crypto.randomUUID();target.push(copy);}
             sent.push(item.id);
@@ -179,6 +182,16 @@ export function characterTools(page,list,{get,set,api,scope,choices,contextKey,t
         if(!card||card.parentElement!==list||!card.matches('details.ap2-character'))return;
         event.preventDefault();const id=card.dataset.plusId;if(!id)return;
         if(picked.has(id))picked.delete(id);else picked.add(id);decorate();
+    },true);
+    // 새 인물은 적는 동안만 맨 위에 둡니다: 이름을 적고 접으면 '폴더 없음'의 맨 위로(67차). 이름이 비었거나 겹치면 그대로 둡니다.
+    list.addEventListener('toggle',event=>{
+        const card=event.target;if(card.parentElement!==list||!card.isConnected||card.open||!fresh?.size||document.body.classList.contains('ap2-plus-dragging'))return;
+        const item=get()[[...list.children].filter(n=>n.matches('details.ap2-character')).indexOf(card)];if(!item||!fresh.has(item.id)||!String(item.name??'').trim())return;
+        page.flush?.(); /* 방금 적은 이름을 먼저 저장해 봐야 겹치는지 압니다 */if(card.hasAttribute('data-plus-held'))return;
+        fresh.delete(item.id);const items=get(),next=groupByFolder(items,fresh);if(sameOrder(next,items)){decorate();return;}
+        const open=new Set(items.filter((x,i)=>[...list.querySelectorAll(':scope>details.ap2-character')][i]?.open).map(x=>x.id));
+        set(next,false);[...list.querySelectorAll(':scope>details.ap2-character')].forEach((node,i)=>{if(open.has(get()[i]?.id))node.open=true;}); /* 펼쳐 둔 다른 인물은 그대로 */
+        notice(`${item.name.trim()} · ‘폴더 없음’ 맨 위로 옮겼습니다.`);
     },true);
     const observer=new MutationObserver(()=>{if(!busy)decorate();});
     observer.observe(list,{childList:true});

@@ -61,7 +61,7 @@ let bad=0;const ok=(name,pass,more='')=>{if(!pass)bad++;console.log(`${pass?'OK'
   await p.evaluate(()=>document.querySelectorAll('#ap2-wand .list-group-item')[0].click());await p.waitForSelector('dialog[open] .ap2-nav-item');await p.locator('dialog[open] .ap2-nav-item[data-page=characters]').click();await wait(600);const P='dialog[open] .ap2-page[data-page=characters]';
   await p.locator(`${P} summary`,{hasText:'인물 불러오기'}).click();await p.locator(`${P} [data-plus-import=card]`).selectOption('auto');await p.locator(`${P} [data-plus-import=card]`).scrollIntoViewIfNeeded();await wait(300);await p.screenshot({path:`${out}/card-mode.png`});ok('설정이 저장됨',await p.evaluate(()=>SillyTavern.getContext().extensionSettings.autopic2_people_import.card)==='auto');
   const n=await p.evaluate(()=>window.asks.length);await p.locator(`${P} button`,{hasText:'캐릭터 카드에서'}).first().click();await wait(400);await p.screenshot({path:`${out}/card-menu.png`});await p.locator('button',{hasText:'다솜 · 카드의 외형 태그'}).last().click();await wait(600);
-  const dlg=p.locator('dialog[open]').last();if(/새 목록/.test(await dlg.innerText())&&await dlg.locator('button',{hasText:'더하기'}).count())await dlg.locator('button',{hasText:'더하기'}).click();await wait(600);
+  const dlg=p.locator('dialog[open]').last();if(/함께 담을까요/.test(await dlg.innerText()))await dlg.locator('button',{hasText:/\d+명 (\+|모두)/}).click();await wait(600);
   const all=[...await lib('character'),...await lib('account')];ok('카드 태그를 AI 없이 가져옴',all.some(x=>x.name==='다솜'&&x.outfit==='black coat')&&await p.evaluate(()=>window.asks.length)===n,all.map(x=>x.name));
   ok('설정 백업에 담김',await p.evaluate(async()=>(await import(X+'src/addon/backup.mjs')).addonBackup().autopic2_people_import?.card)==='auto');
  }

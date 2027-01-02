@@ -1,6 +1,6 @@
 import { el, button, iconButton, actionMenu, field, addField, readFields, foldout, saveBar, confirmAction, notice } from './ui.mjs';
 import { plusAddPerson } from './addon/late-person.mjs'; // [add] 씬북+
-import { plusNamed, plusCatchUp } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장 · 다른 창에서 바뀐 목록 따라잡기
+import { plusNamed, plusCatchUp, heldError, showHeld } from './addon/people-store.mjs'; // [add] 씬북+ 이름 없는 칸이 있어도 나머지는 저장 · 다른 창에서 바뀐 목록 따라잡기
 import { plusCardItems, plusImportSettings } from './addon/card-people.mjs'; // [add] 씬북+ 봇카드의 외형 태그
 import { openWorldPeople } from './addon/world-people.mjs'; // [add] 씬북+ 월드인포에서 가져오기
 import { characterTools } from './addon/character-folders.mjs'; // [add] 씬북+ 인물 고르기 · 폴더
@@ -13,7 +13,7 @@ export function charactersPage(page,{api,open,state}){
     const editingScope=state.scope,c=api.visualSettings(editingScope),fields={},contextKey=api.contextKey();page.dataset.contextKey=contextKey;
     page.append(el('p','ap2-lead','등장인물의 외형을 적어 두면 그림마다 같은 모습으로 그립니다. 이름은 채팅에 나오는 이름과 같게 적으세요.'));
     const plusFresh=new Set(); // [add] 씬북+ 이 화면에서 방금 추가해 맨 위에 두는 인물
-    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();const made={id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''};plusFresh.add(made.id);drafts.unshift(made);/* [add] 씬북+ 새 칸은 목록 맨 위에 */render(true);},true,'fa-plus'),cardImport(),button('월드인포에서 가져오기',async()=>{await openWorldPeople({scope:editingScope});},false,'fa-globe')/* [add] 씬북+ */);
+    const toolbar=el('div','ap2-actions');toolbar.append(button('인물 추가',()=>{remember();const made={id:crypto.randomUUID(),name:'',appearance:'',outfit:'',negative:''};for(const x of drafts)if(x.name.trim()&&!plusHeld.some(h=>h.id===x.id))plusFresh.delete(x.id);plusFresh.add(made.id);drafts.unshift(made);/* [add] 씬북+ 새 칸은 목록 맨 위에, 앞서 다 적은 인물은 제자리로 */render(true);},true,'fa-plus'),cardImport(),button('월드인포에서 가져오기',async()=>{await openWorldPeople({scope:editingScope});},false,'fa-globe')/* [add] 씬북+ */);
     // From a card of this chat (the character, a group member or the user's persona): the AI reads
     // the card and writes appearance tags (one request); if it cannot, the description is copied as before.
     function cardImport(){
@@ -67,13 +67,13 @@ export function charactersPage(page,{api,open,state}){
     addField(world,fields,'direction','연출 지시',c.direction,{multiline:true});
     addField(world,fields,'playerMode','플레이어',c.playerMode,{choices:[['auto','본문에 따라 판단'],['pov','화면 밖 · POV'],['visible','등장 가능']]});
     plusImportSettings(page); // [add] 씬북+ 봇카드 · 월드인포에서 불러오기
-    const readVisual=()=>({...readFields(fields),library:plusNamed(structuredClone(drafts),api.visualSettings(editingScope).library)/* [add] 씬북+ */});
+    let plusHeld=[];const readVisual=()=>{const made=plusNamed(structuredClone(drafts),api.visualSettings(editingScope).library);plusHeld=made.held;showHeld(list,plusHeld,drafts);return{...readFields(fields),library:made.library};}; /* [add] 씬북+ 이름이 겹친 인물만 빼고 저장 */
     let plusSeen=structuredClone(c.library);const plusSaved=()=>structuredClone(api.visualSettings(editingScope).library); /* [add] 씬북+ 이 화면이 마지막으로 본 저장 목록 */
     const plusWas=readFields(fields),plusFields=()=>{const now=api.visualSettings(editingScope);for(const key of ['world','direction','playerMode']){const value=String(now[key]??'').replace(/\r\n?/g,'\n');if(fields[key].read()===plusWas[key]&&value!==plusWas[key])fields[key].input.value=value;plusWas[key]=value;}}; /* [add] 이 화면에서 안 고친 세계관 · 연출 · 플레이어도 다른 창에서 바뀐 값으로 */
     const plusCatch=()=>{if(contextKey!==api.contextKey())return;plusFields();const saved=plusSaved(),next=plusCatchUp(drafts,plusSeen,saved);plusSeen=saved;if(next){drafts=next;history.length=0;render();}};page.addEventListener('scenebook-visual-status',()=>{if(page.dataset.dirty==='true')plusCatch();}); /* [add] 다른 창에서 저장하면 바로, 늦어도 저장 직전에 */
-    saveBar(page,()=>{plusCatch();/* [add] */const job=api.saveVisual(readVisual(),editingScope,contextKey);if(contextKey===api.contextKey()){plusSeen=plusSaved();plusFields();}/* [add] */return job;});
+    saveBar(page,()=>{plusCatch();/* [add] */const job=api.saveVisual(readVisual(),editingScope,contextKey);if(contextKey===api.contextKey()){plusSeen=plusSaved();plusFields();}/* [add] */const late=heldError(plusHeld);return late?Promise.resolve(job).then(()=>{throw late;}):job;/* [add] 겹친 이름은 저장 안 됨으로 남김 */});
     const copyActions=choices.filter(([where])=>where!==editingScope).map(([where,label])=>({label:`${label}로 복사`,icon:'fa-copy',run:async()=>{
-        const value=readVisual();
+        const value=readVisual(),late=heldError(plusHeld);if(late)throw late;/* [add] */
         if(api.hasVisualOverride(where)&&!await confirmAction('인물 설정 복사',`${label}의 기존 인물·세계관 설정을 현재 편집 내용으로 바꿀까요?`,'복사'))return;
         await api.saveVisual(value,where,contextKey);
         if(contextKey!==api.contextKey())return;

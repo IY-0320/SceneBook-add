@@ -40,7 +40,7 @@ if(run('move'))parts.push((async()=>{const {p}=await open();
   await p.waitForTimeout(700);let d=p.locator('dialog.ap2-studio');if(!await d.count()){await p.evaluate(()=>document.querySelector('#ap2-menu-open,[id*=scenebook][class*=menu],.ap2-menu')?.click());await p.waitForTimeout(700);}
   await d.locator('.ap2-nav-item',{hasText:'인물'}).click();await p.waitForTimeout(700);const pg=d.locator('.ap2-page:not([hidden])');
   const say=p.locator('dialog[open]').last();await pg.getByRole('button',{name:'고르기'}).click();await pg.getByRole('button',{name:/전체 선택/}).click();await pg.locator('.ap2-plus-cbar').getByRole('button',{name:'다른 범위로'}).click();
-  await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'현재 캐릭터로 이동'}).click();await p.waitForTimeout(400);await say.getByRole('button',{name:'보낸 인물만으로 새 목록'}).click();await p.waitForTimeout(500);
+  await p.locator('.ap2-action-panel:popover-open').getByRole('button',{name:'현재 캐릭터로 이동'}).click();await p.waitForTimeout(400);await say.getByRole('button',{name:/^이 .*만$/}).click();await p.waitForTimeout(500);
   if(answer){await say.getByRole('button',{name:answer}).click();await p.waitForTimeout(600);}
   await p.waitForTimeout(600);const r=await p.evaluate(()=>{const c=SillyTavern.getContext();return{char:Object.values(c.extensionSettings.autopic2.characterVisuals??{})[0]?.library.map(x=>x.name).join(),chat:c.chatMetadata.autopic2?.visual?.library?.length??'해제'};});
   const shown=await pg.locator('.ap2-stack>details.ap2-character>summary').allTextContents();

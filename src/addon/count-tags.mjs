@@ -25,6 +25,17 @@ export function plusFixCount(prompt,characters){
     return [...wanted,...tags.filter(t=>!COUNT.test(bare(t)))].join(', ');
 }
 
+// 답변 전체 그리기 콘티에서 칸 · 인물을 빼거나 옮긴 뒤: 고치기 전 인원수 태그가 그때 인물(before)과 딱 맞았으면 지금 인물(after) 수로 바꿉니다.
+// 엑스트라를 적어 수가 달랐거나, 사람이 고쳐 안 맞거나, 성별을 모르면 손대지 않습니다.
+const wants=people=>{const kinds=people.map(c=>String(c?.prompt??'').match(/^\s*(girl|boy|other)\b/i)?.[1]?.toLowerCase());return kinds.some(k=>!k)?null:['girl','boy','other'].map(k=>[k,kinds.filter(x=>x===k).length]).filter(([,n])=>n).map(([k,n])=>label(n,k));};
+export const castOfPanels=panels=>[...new Map((panels??[]).flatMap(panel=>panel.characters??[]).map(c=>[c?.name||c?.prompt,c])).values()];
+export function refitCount(prompt,before,after){
+    const text=String(prompt??''),was=wants(before),now=wants(after);if(!was?.length||!now||was.join()===now.join())return text;
+    const tags=splitTags(text),have=tags.map(bare).filter(t=>COUNT.test(t)).map(t=>t.replace(/\s+/g,''));
+    if(have.length!==was.length||!was.every(w=>have.includes(w)))return text;
+    return[...now,...tags.filter(t=>!COUNT.test(bare(t)))].join(', ');
+}
+
 // 만화 · 웹툰 페이지: 칸마다 그 칸에 나오는 인물로 칸 글의 인원수 태그를 바로잡습니다.
 // 페이지는 인물이 칸 안에만 있고 장면 인물 목록이 비어 있곤 해서, '모든 칸에 공통'(scene.prompt)은
 // 모든 칸의 인물을 이름으로 한 번씩만 세어 바로잡습니다.
@@ -32,8 +43,7 @@ export function plusFixPanels(page,scene){
     const panels=page?.panels??[];
     for(const panel of panels)panel.text=plusFixCount(panel.text,panel.characters);
     if(scene&&!scene.characters?.length){
-        const people=[...new Map(panels.flatMap(panel=>panel.characters??[]).map(c=>[c?.name||c?.prompt,c])).values()];
-        scene.prompt=plusFixCount(scene.prompt,people);
+        scene.prompt=plusFixCount(scene.prompt,castOfPanels(panels));
     }
     return page;
 }
