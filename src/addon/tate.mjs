@@ -1,8 +1,9 @@
 // 씬북+ · 일본어 대사 세로쓰기
 // 일본 만화처럼 일본어(가나가 든) 대사는 말풍선 안에 세로로, 오른쪽 줄부터 왼쪽으로 써넣습니다.
 // 한국어 · 영어 · 중국어(가나 없음)는 원본처럼 가로쓰기입니다. 한국어로 바꾼 대사도 가로로 들어갑니다.
-// lettering.mjs의 letter()가 [add] 줄로 이 파일의 plusTate · plusFitV · plusDrawV · plusOwnV를 부릅니다.
-import { plusWords, plusJoin } from './cjk-wrap.mjs';
+// bubble-fit.mjs가 이 파일의 plusTate · plusFitV · plusDrawV를 부릅니다.
+// (68차) 원래 말풍선에 안 들어가면 새 타원을 크게 그려 덮던 plusOwnV를 없앴습니다. 안 들어가면 null을 돌려줍니다.
+import { plusWords, plusJoin, plusLines } from './cjk-wrap.mjs';
 
 const KANA=/[぀-ヿㇰ-ㇿｦ-ﾟ]/,HANGUL=/[가-힣ᄀ-ᇿ㄰-㆏]/;
 export const plusTate=text=>KANA.test(String(text??''))&&!HANGUL.test(String(text??''));
@@ -11,38 +12,25 @@ export const plusTate=text=>KANA.test(String(text??''))&&!HANGUL.test(String(tex
 const TURN=/[ー－—―‐\-~〜～…‥「」『』（）()【】〈〉《》〔〕［］\[\]＜＞<>＝=：:；;]/;
 // 칸 오른쪽 위로 붙는 문장부호, 조금 오른쪽 위로 가는 작은 가나
 const CORNER=/[、。，．,.]/,SMALL=/[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ]/;
-const STEP=1.04,GAP=1.32;
-
-// 말 덩어리로 묶은 조각. 1: 문장부호 뒤와 띄어쓰기에서만 끊음, 2: 그에 더해 히라가나 다음에 한자 · 가타카나가 올 때, 3: 글자마다.
-// (작은 말풍선 대신 그리는 새 타원 plusOwnV에서 씀. 말풍선 안 줄 나누기는 아래 breakCost 점수로 고름)
 const NOSPACE='\u2060',BREAK_AFTER=/[、。，．,.!?！？…‥」』）)】〉》〕\s]/;
 const HIRA=/[\u3041-\u309f]/,KATA=/[\u30a1-\u30ff\uff66-\uff9f]/,KANJI=/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff々〆]/;
-export function plusPhrases(text,level){
-    const tokens=plusWords(text);if(level>=3)return tokens;
-    const out=[];
-    for(const token of tokens){
-        if(!token.startsWith(NOSPACE)||!out.length){out.push(token);continue;}
-        const prev=out[out.length-1],bare=token.slice(1),last=[...prev].at(-1),first=[...bare][0];
-        const open=BREAK_AFTER.test(last)||(level===2&&HIRA.test(last)&&(KANJI.test(first)||KATA.test(first)));
-        if(open)out.push(token);else out[out.length-1]=prev+bare;
-    }
-    return out;
-}
+// 글자 칸 사이(step) · 줄 사이(gap) · 말풍선 테두리와의 여백(pad), 모두 글자 크기 기준. 넉넉한 것부터, 아래로 갈수록 빽빽함.
+const SPACING=[{step:1.04,gap:1.32,pad:.45,worth:1},{step:1.02,gap:1.22,pad:.3,worth:.93},{step:1,gap:1.14,pad:.18,worth:.87}];
 
 // 글자 수로 재는 세로 길이(띄어쓰기는 반 칸)
 const chars=text=>[...String(text)];
-const tall=(text,size)=>chars(text).reduce((sum,ch)=>sum+(ch===' '?.5:1),0)*size*STEP;
-function wrap(tokens,measure,limit,count,cap=Infinity){
-    const lines=[];let line='';
-    for(const token of tokens){
-        const max=Math.min(cap,limit(lines.length)),next=plusJoin(line,token);
-        if(measure(next)<=max){line=next;continue;}
-        if(!line||lines.length+1>=count)return null;
-        lines.push(line);line=plusJoin('',token);
-        if(measure(line)>Math.min(cap,limit(lines.length)))return null;
-    }
-    if(line)lines.push(line);
-    return lines.length<=count?lines:null;
+const tall=text=>chars(text).reduce((sum,ch)=>sum+(ch===' '?.5:1),0);
+// 한국어 손글씨 글꼴은 가나가 작고 한자는 없어서(기기 글꼴로 나옴) 한 줄에 큰 글자와 작은 글자가 섞입니다.
+// 실제로 그려지는 크기를 재서, 글자 칸 안에서 가나 · 한자가 보통 일본어 글꼴과 비슷한 크기가 되게 맞춥니다.
+function inks(ctx,font){
+    const look=(sample,want)=>{
+        ctx.save();ctx.font=`${font.weight} 100px ${font.family}`;ctx.textAlign='center';ctx.textBaseline='middle';
+        let size=0,dx=0,dy=0;const list=[...sample];
+        for(const ch of list){const m=ctx.measureText(ch),l=m.actualBoundingBoxLeft,r=m.actualBoundingBoxRight,a=m.actualBoundingBoxAscent,d=m.actualBoundingBoxDescent;size+=Math.max(l+r,a+d)/100;dx+=(l-r)/200;dy+=(a-d)/200;}
+        ctx.restore();const n=list.length,scale=Math.min(1.7,Math.max(.85,want/(size/n)));
+        return Number.isFinite(scale)&&size>0?{scale,dx:dx/n*scale,dy:dy/n*scale}:{scale:1,dx:0,dy:0};
+    };
+    return{kana:look('あのきまれコラメ',.84),kanji:look('国書連絡',.92)};
 }
 // 말풍선 안 세로 줄마다 가운데(cy)에서 위아래로 쓸 수 있는 길이
 function columns(inside){
@@ -55,7 +43,10 @@ function columns(inside){
         let t=cy,b=cy;while(t>0&&mask[(t-1)*w+x])t--;while(b<h-1&&mask[(b+1)*w+x])b++;
         top[x]=t;bottom[x]=b;
     }
-    return{cx,cy,top,bottom};
+    // 꼬리는 빼고, 키가 절반이 넘는 부분의 가운데
+    let most=0;for(let x=0;x<w;x++)if(top[x]>=0)most=Math.max(most,bottom[x]-top[x]);
+    let a=-1,b=-1;for(let x=0;x<w;x++)if(top[x]>=0&&bottom[x]-top[x]>most*.5){if(a<0)a=x;b=x;}
+    return{centres:a<0||Math.abs((a+b)/2-cx)<2?[cx]:[cx,(a+b)/2],cy,top,bottom};
 }
 // 「ね。……」처럼 앞 글자에 붙은 말줄임표를 따로 떼어 둡니다(줄이 넘치면 「……」가 혼자 한 줄로 갈 수 있게).
 function splitDots(tokens){
@@ -75,83 +66,80 @@ function breakCost(prev,token,last_){
     if(ENDING.test(bare)&&(last_||/[、。，．,.!?！？…‥〜～]/.test(bare))&&HIRA.test(last))return 9;
     if(BREAK_AFTER.test(last))return 0;
     if(SMALL.test(last))return 6; /* 待っ|て처럼 작은 가나 뒤 */
-    if(HIRA.test(last))return KANJI.test(first)||KATA.test(first)?.3:HIRA.test(first)?5:2;
+    if(HIRA.test(last))return KANJI.test(first)||KATA.test(first)?.3:HIRA.test(first)?(/[にをはがで]/.test(last)?2.5:5):2; /* 連絡もなしに|こんな처럼 조사 뒤는 조금 나음 */
     if((KANJI.test(last)||KATA.test(last))&&HIRA.test(first))return 3;
+    if((KATA.test(last)&&KANJI.test(first))||(KANJI.test(last)&&KATA.test(first)))return .8; /* キャラメル|両方 */
     if((KATA.test(last)&&KATA.test(first))||(KANJI.test(last)&&KANJI.test(first)))return 8;
     return 4;
 }
-// 말풍선에 들어가는 세로 줄들. 글자 크기와 끊는 자리의 어색함을 함께 따져 가장 나은 것을 고릅니다
-// (어색함 1점마다 글자 크기 6%만큼 손해로 셈). 오른쪽 줄이 첫 줄입니다.
+// 원래 말풍선 안에 들어가는 세로 줄들. 글자 크기 · 간격 · 끊는 자리의 어색함을 함께 따져 가장 나은 것을 고릅니다
+// (어색함 1점마다 글자 크기 6%만큼 손해로 셈). 오른쪽 줄이 첫 줄입니다. smallest로도 안 들어가면 null.
 export function plusFitV(ctx,inside,text,font,largest,smallest){
-    const {cx,cy,top,bottom}=columns(inside),{w}=inside,tokens=splitDots(plusWords(text)),n=tokens.length;
+    const {centres,cy,top,bottom}=columns(inside),{w}=inside,tokens=splitDots(plusWords(text)),n=tokens.length;
     if(!n)return null;
     const pen=tokens.map((token,j)=>j?breakCost(tokens[j-1],token,j===n-1):0);
     // unit[i][j]: i~j-1 조각을 한 줄로 이었을 때 글자 크기 1 기준 길이
-    const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1);let line='';for(let j=i;j<n;j++){line=plusJoin(line,tokens[j]);row[j+1]=tall(line,1);}return row;});
-    const text_=(i,j)=>tokens.slice(i,j).reduce(plusJoin,'');
-    const layout=(size,count,room)=>{
-        const cost=Array.from({length:count+1},()=>new Float64Array(n+1).fill(Infinity)),from=Array.from({length:count+1},()=>new Int32Array(n+1).fill(-1));
-        cost[0][0]=0;
-        for(let k=0;k<count;k++){const r=room(k);for(let i=0;i<n;i++){if(cost[k][i]===Infinity)continue;
-            for(let j=i+1;j<=n;j++){if(unit[i][j]*size>r)break;const v=cost[k][i]+(j<n?pen[j]:0);if(v<cost[k+1][j]){cost[k+1][j]=v;from[k+1][j]=i;}}}}
-        if(cost[count][n]===Infinity)return null;
-        const lines=[];for(let k=count,j=n;k>0;k--){const i=from[k][j];lines.unshift(text_(i,j));j=i;}
-        return{lines,penalty:cost[count][n]};
+    const unit=tokens.map((_,i)=>{const row=new Float64Array(n+1);let line='';for(let j=i;j<n;j++){line=plusJoin(line,tokens[j]);row[j+1]=tall(line);}return row;});
+    // 줄마다 쓸 수 있는 위 · 아래 끝. 말풍선을 벗어나면 null
+    const spans=(cx,count,colWidth,pad)=>{
+        const right=cx+count*colWidth/2;if(right>w||right-count*colWidth<0)return null;
+        const out=[];
+        for(let k=0;k<count;k++){
+            let t=0,b=Infinity;
+            for(let x=Math.floor(right-(k+.9)*colWidth);x<Math.ceil(right-(k+.1)*colWidth);x++){if(!(top[x]>=0))return null;t=Math.max(t,top[x]);b=Math.min(b,bottom[x]);}
+            out.push([t+pad,b-pad]);
+        }
+        return out;
+    };
+    // 줄마다 시작하는 높이. level: 만화처럼 줄 머리를 맞춤, 아니면 줄마다 말풍선 모양에 맞춰 가운데로. 안 들어가면 null
+    const begin=(ends,long,level)=>{
+        if(!level)return ends.every((end,k)=>end[1]-end[0]>=long[k])?ends.map((end,k)=>Math.min(end[1]-long[k],Math.max(end[0],cy-long[k]/2))):null;
+        const head=Math.max(...ends.map(end=>end[0])),free=Math.min(...ends.map((end,k)=>end[1]-head-long[k]));if(free<0)return null;
+        return ends.map(()=>head+Math.min(free,Math.max(0,cy-Math.max(...long)/2-head)));
     };
     let best=null;
-    for(let s=largest;s>=smallest;s-=Math.max(1,s*.06)){
-        const size=Math.round(s);if(best&&size<=best.score)break;
-        const colWidth=size*GAP,pad=Math.max(3,size*.45);
-        for(let count=1;count<=8;count++){
-            const right=cx+count*colWidth/2;if(right>w||right-count*colWidth<0)break;
-            const room=k=>{
-                let half=Infinity;
-                for(let x=Math.floor(right-(k+1)*colWidth);x<Math.ceil(right-k*colWidth);x++){if(top[x]<0)return 0;half=Math.min(half,cy-top[x],bottom[x]-cy);}
-                return Math.max(0,half*2-pad*2);
-            };
-            const done=layout(size,count,room);if(!done)continue;
-            const score=size*(1-.06*done.penalty-.01*count);
-            if(!best||score>best.score)best={score,vertical:true,size,colWidth,lines:done.lines,cx,cy,long:Math.max(...done.lines.map(line=>tall(line,size)))};
+    for(let s=largest;;s-=Math.max(1,s*.06)){
+        const size=Math.max(smallest,Math.round(s));
+        for(const {step,gap,pad:space,worth} of SPACING){
+            if(best&&size*worth<=best.score)break;
+            const pad=Math.max(3,size*space);
+            for(const cx of centres)for(let count=1;count<=9;count++){
+                const ends=spans(cx,count,size*gap,pad);if(!ends)break;
+                const head=Math.max(...ends.map(end=>end[0]));
+                for(const level of [true,false]){
+                    const done=plusLines(n,unit,pen,size*step,count,level?k=>ends[k][1]-head:k=>ends[k][1]-ends[k][0],.9);if(!done)continue;
+                    const score=size*worth*(level?1:.94)*(1-.06*done.penalty-.01*count);
+                    if(!best||score>best.score)best={score,size,step,gap,pad,level,cx,cuts:done.cuts};
+                }
+            }
         }
+        if(size<=smallest)break;
     }
-    if(best)return best;
-    return{vertical:true,size:smallest,colWidth:smallest*GAP,lines:[text],cx,cy,long:tall(text,smallest),loose:true};
+    if(!best)return null;
+    const {size,step,level,cx,cuts}=best,lines=cuts.map(([i,j])=>tokens.slice(i,j).reduce(plusJoin,'')),long=lines.map(line=>tall(line)*size*step);
+    // 크기와 줄 나눔은 그대로 두고, 자리가 남으면 줄 사이만 넉넉하게
+    for(let gap=Math.max(best.gap,SPACING[0].gap);;gap=Math.max(best.gap,gap-.04)){
+        const ends=spans(cx,lines.length,size*gap,best.pad),starts=ends&&begin(ends,long,level);
+        if(starts)return{vertical:true,size,step,colWidth:size*gap,lines,cx,starts};
+        if(gap<=best.gap)return null;
+    }
 }
-// 세로 줄들을 그림. (x0,y0)은 말풍선 안쪽 영역의 왼쪽 위, placed.cx·cy는 그 안의 가운데.
+// 세로 줄들을 그림. (x0,y0)은 말풍선 안쪽 영역의 왼쪽 위, placed.cx · starts는 그 안의 가운데 · 줄마다 시작하는 높이.
 export function plusDrawV(ctx,x0,y0,placed,font,colour){
-    const {size,colWidth,lines,long}=placed,n=lines.length,right=x0+placed.cx+n*colWidth/2,start=y0+placed.cy-long/2;
-    ctx.save();ctx.font=`${font.weight} ${size}px ${font.family}`;ctx.fillStyle=colour;ctx.textAlign='center';ctx.textBaseline='middle';
+    const {size,step,colWidth,lines,starts}=placed,right=x0+placed.cx+lines.length*colWidth/2,ink=inks(ctx,font);
+    ctx.save();ctx.fillStyle=colour;ctx.textAlign='center';ctx.textBaseline='middle';
     for(const [k,line] of lines.entries()){
-        const x=right-(k+.5)*colWidth;let y=start;
+        const x=right-(k+.5)*colWidth;let y=y0+starts[k];
         for(const ch of chars(line)){
-            if(ch===' '){y+=size*STEP*.5;continue;}
-            const cy=y+size*STEP/2;
+            if(ch===' '){y+=size*step*.5;continue;}
+            const cy=y+size*step/2,{scale,dx,dy}=KANJI.test(ch)?ink.kanji:ink.kana;
+            ctx.font=`${font.weight} ${size*scale}px ${font.family}`;
             if(TURN.test(ch)){ctx.save();ctx.translate(x,cy);ctx.rotate(Math.PI/2);ctx.fillText(ch,0,0);ctx.restore();}
             else if(CORNER.test(ch))ctx.fillText(ch,x+size*.55,cy-size*.55);
-            else if(SMALL.test(ch))ctx.fillText(ch,x+size*.1,cy-size*.1);
-            else ctx.fillText(ch,x,cy);
-            y+=size*STEP;
+            else if(SMALL.test(ch))ctx.fillText(ch,x+dx*size+size*.1,cy+dy*size-size*.1);
+            else ctx.fillText(ch,x+dx*size,cy+dy*size);
+            y+=size*step;
         }
     }
     ctx.restore();
-}
-// 원래 말풍선이 너무 작거나 못 찾았을 때: 세로 대사에 맞는 타원을 새로 그리고 그 안에 씀.
-export function plusOwnV(ctx,box,inside,text,font,size,W,H){
-    const measure=value=>tall(value,size),colWidth=size*GAP,grouped=plusPhrases(text,2),tokens=Math.max(...grouped.map(t=>chars(t).length))<=10?grouped:plusPhrases(text,3);
-    const widest=Math.max(...tokens.map(t=>measure(plusJoin('',t)))),whole=measure(tokens.reduce(plusJoin,''));
-    // 세로 대사는 위아래로 긴 타원이 자연스러움: 높이가 너비의 1.5배쯤인 나눔을 고름
-    let best=null;
-    for(let limit=widest;limit<=whole+1;limit+=Math.max(4,size*.5)){
-        const lines=wrap(tokens,measure,()=>limit,12);if(!lines)continue;
-        const w=lines.length*colWidth,h=Math.max(...lines.map(measure)),off=Math.abs(Math.log(h/w/1.5))+(h>H*.7?2:0);
-        if(!best||off<best.off)best={lines,w,h,off};
-    }
-    best??={lines:[text],w:colWidth,h:whole};
-    const rx=Math.min(W/2-4,Math.max(best.w/2*1.42+size*.3,(box.x1-box.x0)/2+3)),ry=Math.min(H/2-4,Math.max(best.h/2*1.42+size*.3,(box.y1-box.y0)/2+3));
-    const cx=Math.min(W-rx-4,Math.max(rx+4,(box.x0+box.x1)/2)),cy=Math.min(H-ry-4,Math.max(ry+4,(box.y0+box.y1)/2));
-    const paper=inside?.paper??[255,255,255],dark=paper[0]*.299+paper[1]*.587+paper[2]*.114<110;
-    ctx.save();ctx.beginPath();ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2);
-    ctx.fillStyle=`rgb(${paper.map(Math.round).join(',')})`;ctx.fill();ctx.lineWidth=Math.max(2,W*.0035);ctx.strokeStyle=dark?'#f4f4f4':'#141414';ctx.stroke();ctx.restore();
-    plusDrawV(ctx,0,0,{size,colWidth,lines:best.lines,cx,cy,long:best.h},font,dark?'#f4f4f4':'#141414');
-    return{size,lines:best.lines.length,loose:false,redrawn:true,vertical:true};
 }

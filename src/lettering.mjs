@@ -3,9 +3,10 @@
 // typeset to the bubble's own shape.
 import { safeImagePath } from '../plugin/core.mjs';
 import { plusWords, plusJoin } from './addon/cjk-wrap.mjs'; // [add] 씬북+ 일본어·중국어 줄 나누기
-import { plusTate, plusFitV, plusDrawV, plusOwnV } from './addon/tate.mjs'; // [add] 씬북+ 일본어 세로쓰기
+import { plusPlan, plusWrite } from './addon/bubble-fit.mjs'; // [add] 씬북+ 원래 말풍선 안에만 씀(일본어는 세로)
+import { plusOriginal } from './addon/original-view.mjs'; // [add] 씬북+ 원본으로 보기
 // The picture to show: the lettered copy when there is one, else the picture as drawn.
-export const shownUrl=job=>safeImagePath(job?.lettered)?job.lettered:job?.url;
+export const shownUrl=job=>safeImagePath(job?.lettered)&&!plusOriginal(job)/* [add] */?job.lettered:job?.url;
 const BASE=new URL('./vendor/bubbles/',import.meta.url);
 const SIDE=640,MIN_SCORE=.45,MARK_SCORE=.05;
 let loading=null;
@@ -167,6 +168,7 @@ function wrap(tokens,measure,limit,count,cap=Infinity){
     if(line)lines.push(line);
     return lines.length<=count?lines:null;
 }
+/* [add] 씬북+ 아래 fit · ownBubble은 안 씁니다(68차). 대사는 addon/bubble-fit.mjs가 원래 말풍선 안에만 넣습니다. */
 // The largest type at which the line sits inside the bubble, as evenly filled lines.
 function fit(ctx,inside,text,font,largest,smallest){
     const {cx,cy,left,right}=rows(inside),{h}=inside;
@@ -350,7 +352,8 @@ function drawEffect(ctx,box,text,light,W,face,plain=false,grow=1){
 export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[]){
     const ctx=canvas.getContext('2d',{willReadFrequently:true}),W=canvas.width,H=canvas.height,image=ctx.getImageData(0,0,W,H);
     const insides=bubbles.map(box=>bubbleInside(image.data,W,H,box));
-    for(const inside of insides)if(inside)wipe(image.data,W,inside);
+    const plus=plusPlan(ctx,insides,lines,font,W,H); /* [add] 씬북+ 못 넣는 말풍선은 지우지 않고 그림 그대로 */
+    for(const [i,inside] of insides.entries())if(inside&&!plus[i]?.kept)wipe(image.data,W,inside);
     const wanted=marks.map((box,i)=>{const text=String(effects[i]?.text??'').replace(/\s+/g,'');if(!text&&!effects[i]?.erase)return null;
         // A sound effect drawn in a small bubble of its own keeps the bubble: only the writing in it goes.
         const own=bubbleInside(image.data,W,H,box),held=own&&own.area>own.w*own.h*.5&&own.mask.includes(2);
@@ -359,24 +362,7 @@ export function letter(canvas,bubbles,lines,font=DEFAULT_FONT,marks=[],effects=[
         return{box:cleared.was,text,held,grow:EFFECT_SIZES.find(([id])=>id===effects[i]?.size)?.[2]??1,face:effectFont(effects[i]?.face,effects[i]?.named),light:cleared.light};
     }).filter(Boolean);
     ctx.putImageData(image,0,0);
-    const scale=font.scale??1,largest=Math.round(W*.048*scale),smallest=Math.max(9,Math.round(W*.02*scale));
-    const set=insides.map((inside,i)=>inside&&lines[i]?.trim()?(plusTate(lines[i])?plusFitV(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.w*.45)),smallest):fit(ctx,inside,lines[i],font,Math.min(largest,Math.round(inside.h*.45)),smallest)):null); /* [add] 씬북+ 일본어는 세로로 맞춤 */
-    // One page, one type size: the commonest fit, and smaller only where a bubble is tight.
-    const sizes=set.filter(s=>s&&!s.loose).map(s=>s.size).sort((a,b)=>a-b),page=sizes.length?sizes[sizes.length>>1]:Math.round(W*.03*scale);
-    const done=[];
-    ctx.textAlign='center';ctx.textBaseline='middle';
-    for(const [i,inside] of insides.entries()){
-        let placed=set[i];
-        // A bubble drawn too small for its line gets a bubble of the size the line needs, over the old one.
-        if(lines[i]?.trim()&&(!inside||placed?.loose)){done.push((plusTate(lines[i])?plusOwnV:ownBubble)(ctx,bubbles[i],inside,lines[i],font,page,W,H)); /* [add] 씬북+ */ctx.textAlign='center';ctx.textBaseline='middle';continue;}
-        if(!inside||!placed){done.push(null);continue;}
-        if(placed.size>page)placed=(placed.vertical?plusFitV:fit)(ctx,inside,lines[i],font,page,smallest); /* [add] 씬북+ */
-        const dark=inside.paper[0]*.299+inside.paper[1]*.587+inside.paper[2]*.114<110;
-        ctx.font=`${font.weight} ${placed.size}px ${font.family}`;ctx.fillStyle=dark?'#f4f4f4':'#141414';
-        if(placed.vertical)plusDrawV(ctx,inside.x0,inside.y0,placed,font,ctx.fillStyle);else /* [add] 씬북+ 세로쓰기 */
-        for(const [k,line] of placed.lines.entries())ctx.fillText(line,inside.x0+placed.cx,inside.y0+placed.top+(k+.5)*placed.lineHeight);
-        done.push({size:placed.size,lines:placed.lines.length,loose:!!placed.loose});
-    }
+    const done=plus.map((placed,i)=>placed&&!placed.kept?plusWrite(ctx,insides[i],placed,font):placed); /* [add] 씬북+ (원래: 말풍선이 작으면 새 말풍선을 크게 그려 덮음) */
     for(const mark of wanted)if(mark.text)drawEffect(ctx,mark.box,mark.text,mark.light,W,mark.face,mark.held,mark.grow);
     return done;
 }

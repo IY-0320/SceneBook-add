@@ -1,5 +1,6 @@
 import { el, button, field, modal } from './ui.mjs';
 import { EFFECT_FONTS, EFFECT_SIZES } from './lettering.mjs';
+import { plusKeptRow } from './addon/original-switch.mjs'; // [add] 씬북+ 대사를 못 넣은 말풍선
 import { plusLangSwitch } from './addon/bubble-translate.mjs'; // [add] 씬북+ 원문 · 한국어
 const peekAt=(canvas,box)=>{
     const peek=el('canvas','ap2-bubble-peek'),pad=8,x=Math.max(0,box.x0-pad),y=Math.max(0,box.y0-pad),w=Math.min(canvas.width,box.x1+pad)-x,h=Math.min(canvas.height,box.y1+pad)-y;
@@ -8,12 +9,12 @@ const peekAt=(canvas,box)=>{
 // One row per bubble, top to bottom: a look at the bubble and the line that goes in it.
 // Below them, lettering outside the bubbles, found or marked by hand: each is left as drawn
 // unless a word is typed for it or it is set to be wiped. `spare` are lines that found no bubble.
-export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],onSave,plusLang=null/* [add] 씬북+ */}){
+export function bubbleEditor({canvas,boxes,texts,spare=[],marks=[],effects=[],onSave,plusLang=null,plusKept=[]/* [add] 씬북+ */}){
     const {dialog,body}=modal('말풍선 · 효과음','말풍선마다 들어갈 대사를 고칩니다. 비워 두면 그 말풍선은 빈 채로 둡니다.');
     const list=el('div','ap2-bubble-list'),inputs=[];
     for(const [i,box] of boxes.entries()){
         const row=el('div','ap2-bubble-row'),input=field(`말풍선 ${i+1}`,texts[i]??'',{multiline:true,rows:2});inputs.push(input);
-        row.append(peekAt(canvas,box),input.wrap);list.append(row);
+        row.append(peekAt(canvas,box),input.wrap);plusKeptRow(input.wrap,plusKept.includes(i))/* [add] 씬북+ */;list.append(row);
     }
     if(boxes.length)body.append(list);
     plusLangSwitch(body,list,inputs,plusLang); /* [add] 씬북+ 원문 · 한국어 바꾸기 */

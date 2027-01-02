@@ -73,6 +73,8 @@ import { captionFor } from './src/captions.mjs';
 import { retouchEditor } from './src/retouch.mjs';
 import { shownUrl, findLettering, letter, pairLines, pictureCanvas, bubbleFont, readyFont, effectFont, BUBBLE_FONTS, EFFECT_FONTS, EFFECT_SIZES } from './src/lettering.mjs';
 import { bubbleEditor } from './src/lettering-ui.mjs';
+import { plusShowOriginal } from './src/addon/original-view.mjs'; // [add] 씬북+ 원본으로 보기
+import { plusKeptNotice } from './src/addon/original-switch.mjs'; // [add] 씬북+
 import { plusLangs } from './src/addon/bubble-translate.mjs'; // [add] 씬북+ 한국어 번역본
 import { plusAnlasSpent, plusWatchKey } from './src/addon/account-usage.mjs'; // [add] 씬북+ 안라스 · V5 잔여량
 import { plusWatchRerender } from './src/addon/rerender-watch.mjs'; // [add] 씬북+ 답변 글이 새로 그려지면 그림 다시 넣기
@@ -664,11 +666,11 @@ async function dropLettered(jobs){
 async function writeBubbles(job,boxes,texts,spare=[],marks=[],effects=[]){
     const font=bubbleFont(settings().bubbleFont,settings().bubbleFontName);await readyFont(font,texts.join(''));
     for(const e of effects)if(e?.text)await readyFont(effectFont(e.face,e.named),e.text);
-    const canvas=await pictureCanvas(job.url);letter(canvas,boxes,texts,font,marks,effects);
-    const url=await saveLettered(canvas);
+    const canvas=await pictureCanvas(job.url),plusDone=letter(canvas,boxes,texts,font,marks,effects),plusKept=plusDone.flatMap((d,i)=>d?.kept?[i]:[]);
+    /* [add] 씬북+ 모두 그림 그대로 두었으면 똑같은 그림을 또 저장하지 않음 */const url=plusKept.length===boxes.length&&!effects.some(e=>e?.text||e?.erase)?'':await saveLettered(canvas);
     await dropLettered([job]);
     const box=({x0,y0,x1,y1})=>({x0,y0,x1,y1});
-    job.lettered=url;job.letters={boxes:boxes.map(box),texts,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].size&&EFFECT_SIZES.some(([id])=>id===effects[i].size)?{size:effects[i].size}:{}),...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
+    if(url)job.lettered=url;plusShowOriginal(job,false);/* [add] */job.letters={boxes:boxes.map(box),texts,...(plusKept.length?{kept:plusKept}:{})/* [add] 씬북+ 그림 그대로 둔 말풍선 */,...(spare.length?{spare}:{}),scan:2,marks:marks.map(box),effects:marks.map((mark,i)=>effects[i]?.text?{text:effects[i].text,face:EFFECT_FONTS.some(([id])=>id===effects[i].face)?effects[i].face:EFFECT_FONTS[0][0],...(effects[i].size&&EFFECT_SIZES.some(([id])=>id===effects[i].size)?{size:effects[i].size}:{}),...(effects[i].face==='custom'&&effects[i].named?{named:String(effects[i].named).slice(0,100)}:{})}:effects[i]?.erase?{erase:true}:{})};
 }
 // A page that has just been drawn: find its bubbles and write the planned lines into them.
 // The picture is kept as drawn when anything here fails.
@@ -700,12 +702,12 @@ async function editBubbles(target,slot,job){
     }
     return new Promise(resolve=>{
         let saved=false;
-        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,plusLang:plusLangs(boxes,pageLines(job.pageScene?.page),job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas,pairLines)/* [add] 씬북+ 원문 · 한국어 */,onSave:async(next,sounds,places)=>{
+        const dialog=bubbleEditor({canvas,boxes,texts,spare,marks,effects,plusLang:plusLangs(boxes,pageLines(job.pageScene?.page),job.pageScene?pageCells(job.pageScene.page,job.pageScene.pageFormat):null,canvas,pairLines)/* [add] 씬북+ 원문 · 한국어 */,plusKept:job.letters?.kept/* [add] */,onSave:async(next,sounds,places)=>{
             ensureCurrent();
             const before={lettered:job.lettered,letters:job.letters};
             await writeBubbles(job,boxes,next,spare,places,sounds);
             try{await saveMessage(target);}catch(error){await dropLettered([job]);Object.assign(job,before);if(!before.lettered)delete job.lettered;if(!before.letters)delete job.letters;throw error;}
-            saved=true;scheduleRender();notice('말풍선과 효과음을 바꿨습니다.');
+            saved=true;scheduleRender();notice(plusKeptNotice(job.letters?.kept)/* [add] */||'말풍선과 효과음을 바꿨습니다.');
         }});
         dialog.addEventListener('close',()=>resolve(saved),{once:true});
     });
@@ -1209,6 +1211,7 @@ function initialize() {
         }
         wand.append(holder);
     }
+    document.addEventListener('ap2-plus-shown',()=>scheduleRender()); /* [add] 씬북+ 원본 | 씬북+ 바꾸면 채팅 그림도 */
     document.addEventListener('scenebook-context-changed',()=>plusReturnDrafts({scope:scope(),chat:context().chat,KEY,viewState,saveMessage,notice})); /* [add] 씬북+ */
     for(const name of ['CHARACTER_MESSAGE_RENDERED','MESSAGE_EDITED','MESSAGE_UPDATED','MESSAGE_SWIPED','MESSAGE_DELETED','CHAT_CHANGED'])if(c.eventTypes[name])c.eventSource.on(c.eventTypes[name],()=>{if(name==='CHAT_CHANGED'){automatic.reset();receivedCount=0;clearInjection();{const lost=queue.items.filter(x=>x.state==='waiting').length;if(lost)notice(`채팅이 바뀌거나 다시 열려, 기다리던 그림 ${lost}장은 그리지 않았습니다. 답변의 수동 생성에서 다시 그릴 수 있습니다.`,true);}/* [add] 씬북+ 말없이 취소하지 않음 */queue.cancelWaiting();for(const x of queue.items)if(['running','failed'].includes(x.state)&&x.plusTarget?.scope===scope()&&(plusRelink(x.plusTarget,context().chat,KEY)||context().chat.includes(x.plusTarget.message)))x.message=x.plusTarget.message;/* [add] 씬북+ 돌아온 채팅에 그리는 중 자리 다시 보이기 */void plusReturn({scope:scope(),chat:context().chat,attach,notice,gone:[...deletedJobIds(),...removedFileIds()]}).catch(e=>notice(e.message,true));/* [add] 씬북+ 그사이 완성된 그림 붙이기 */setWorkflowStatus('');document.dispatchEvent(new Event('scenebook-context-changed'));}scheduleRender();});
     if(c.eventTypes.MORE_MESSAGES_LOADED)c.eventSource.on(c.eventTypes.MORE_MESSAGES_LOADED,scheduleRender); // [add] 씬북+ '더 보기'로 불러온 예전 답변에도 그림
