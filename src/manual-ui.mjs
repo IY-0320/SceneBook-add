@@ -29,7 +29,7 @@ export function manualDialog({excerpt,hasPlan,onGenerate,onEdit,pages=null,headi
         text.input.placeholder=mode==='ai'?'비워 두면 AI가 알아서 고릅니다 · 예: 둘이 마주 보는 순간으로, 비 오는 창가가 보이게':'예: rainy street at night, two people sharing an umbrella, from side';
     }
     body.append(choice.wrap,help,text.wrap,formatRow,shapeRow,...(link?[link.row]:[])/* [add] */);if(plusWhole)choice.wrap.before(wholeCard(()=>{dialog.close();return plusWhole();})); /* [add] 씬북+ 답변 전체 그리기 */sync();
-    const generate=button('생성',async()=>{await onGenerate({mode,text:text.read().trim(),size,format});dialog.close();},true,'fa-wand-magic-sparkles');
+    const generate=button('생성',async()=>{if(await onGenerate({mode,text:text.read().trim(),size,format})===false)return;/* [add] 씬북+ 취소하면 적은 글 그대로 */dialog.close();},true,'fa-wand-magic-sparkles');
     // Ctrl+Enter (Cmd+Enter) generates without leaving the text box.
     text.input.addEventListener('keydown',event=>{if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();generate.click();}});
     const footer=el('footer','ap2-footer ap2-editor-footer'),left=el('div','ap2-actions'),right=el('div','ap2-actions');

@@ -102,6 +102,9 @@ export function keepLook(was,now){
     return[...own,...splitTags(clean(now)).filter(x=>!heads.has(lookHead(x)))].join(', ').slice(0,600);
 }
 
+// 지시를 적어 고쳐 쓴 생김새: AI가 쓴 대로. 바뀐 것만 적었으면(blonde hair) 나머지는 그대로 둡니다.
+export const askedLook=(was,now)=>splitTags(clean(now)).some(x=>lookHead(x)==='kind')?clean(now):keepLook(now,was);
+
 // 장면을 차례로 읽는 동안의 상태. open(raw) → wear(인물), 다 읽은 장면은 close(scene)
 // existing: 이미 있는 그림을 고쳐 쓸 때 그 장면들의 상태. directed: 사람이 지시를 적음 → 옷도 AI가 쓴 대로
 export function sceneReader({library=[],link,existing=null,directed=false,total=1,stateOf,mark,note}){
@@ -187,7 +190,7 @@ export function sceneReader({library=[],link,existing=null,directed=false,total=
                 if(!quiet){if(!bathWear(now_||(swap?wanted?.outfit:'')||''))delete next.bath;else if(next.bath===undefined&&bath)next.bath=first||swap?wornBy(key)||ownOutfit(entry):prev??'';}
                 if(next.profileId)out={...out,profileId:next.profileId};else if(out.profileId)out={...out,profileId:''};
                 // 등록하지 않은 사람의 생김새는 처음 정한 대로
-                if(!entry){const look=first&&how==='day'&&passed(said).years?clean(out.appearance)||w.look:changed||events.some(e=>e.kind==='hair')?clean(out.appearance)||w.look:keepLook(w.look,out.appearance);if(look){next.look=look;out={...out,appearance:look};}}
+                if(!entry){const look=first&&how==='day'&&passed(said).years?clean(out.appearance)||w.look:changed||events.some(e=>e.kind==='hair')?clean(out.appearance)||w.look:directed&&clean(out.appearance)?askedLook(w.look,out.appearance)/* 사람이 지시를 적음 */:keepLook(w.look,out.appearance);if(look){next.look=look;out={...out,appearance:look};}}
                 // 벗은 안경은 외형에서도 뺍니다.
                 if(next.bare?.length)out={...out,plusBare:next.bare};
                 // 들고 있던 우산 · 가방: 내려놓지 않았으면 계속 듭니다.

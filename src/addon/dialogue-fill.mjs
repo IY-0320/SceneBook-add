@@ -5,6 +5,7 @@ import { spokenIn, sayerOf, splitTalk, joinTalk, shortLine, loose, pullTalk, sha
 import { aliases } from './scene-state.mjs';
 import { readSpan } from './episode.mjs';
 import { plusPageShape } from './page-shape.mjs';
+import { matchParagraph } from '../context.mjs';
 
 // 대사를 빼 달라는 부탁. '빼먹지 말고 · 지우지 말아 · 대사 없는 칸도'는 아닙니다.
 const SILENT=/(?:대사|말풍선|글자|텍스트)\s*(?:은|는|을|를|도|이|가)?\s*(?:모두|전부|다|아예|절대|하나도|한 줄도)?\s*(?:없(?!는\s*(?:\S{1,4}\s+)?(?:칸|컷)|으면|어지|애지)|빼(?!먹|지|놓|앗)|말고|지우(?!지)|제거(?!하지)|(?:넣|그리|쓰)지\s*(?:마|말)|안\s*(?:넣|쓰|그리)|필요\s*없|금지)|(?<!(?:\bnot|n['’]t|\bnever)\s+)\b(?:no|without|remove)\s+(?:any\s+)?(?:dialogue|text|speech|bubbles?|words)\b/i;
@@ -32,7 +33,12 @@ export function talkFiller(config,blocks,scenes,{existing=[],direction=''}={}){
 }
 function fillFrom(config,blocks,scenes,existing,direction){
     if(!config?.speechBubbles||!blocks?.length||existing.some(x=>x?.page)||[direction,config.direction].some(x=>SILENT.test(String(x??''))))return;
-    const items=spokenIn(blocks).filter(x=>x.sure);if(!items.length)return;
+    // 드래그해서 고른 부분이면 그 문단의 대사만.
+    const picked=config.plusSelection?.blocks?.map(Number),items=spokenIn(blocks).filter(x=>x.sure&&(!picked||picked.includes(x.block)));if(!items.length)return;
+    // 이 장면이 몇째 문단인지. 그림 위치가 '답변 아래'면 scene.after는 늘 마지막 문단이라 쓰지 않습니다. 모르면 null
+    const quoted=x=>{const q=String(x??'').trim();return q?matchParagraph(q,blocks)?.index??null:null;},spotOf=(raw,was)=>{
+        if(was)return config.plusFocus?.after||(was.evidence?quoted(was.evidence)??was.after:null)||quoted(raw?.evidence??raw?.quote);
+        return quoted(raw?.evidence)??blocks.find(b=>b.index===Number(raw?.after??NaN))?.index??null;};
     const used=new Set(scenes.flatMap(raw=>(plusPageShape(raw)?.panels??[]).flatMap(p=>(p?.characters??[]).map(c=>loose(c?.line)).filter(Boolean))));
     const taken=text=>{const key=loose(text);return[...used].some(x=>x===key||x.length>3&&key.includes(x)||key.length>3&&x.includes(key));};
     return(scene,raw)=>{
@@ -50,10 +56,10 @@ function fillFrom(config,blocks,scenes,existing,direction){
             right[0].prompt=joinTalk(right[0].prompt,line,voice);c.prompt=tags;
         }
         if(hasTalk(scene))return;
-        const span=readSpan(raw,blocks).panels,known=span.some(p=>p.blocks.length||p.range),near=x=>{
-            if(known)return true;
-            if(raw?.evidence||Number.isFinite(Number(raw?.after??NaN)))return Math.abs(x.block-(scene.after??0))<=2;
-            return scenes.length===1;
+        const was=existing.length?existing[Math.max(0,scenes.indexOf(raw))]??{}:null,spot=picked?null:spotOf(raw,was),span=readSpan(raw,blocks).panels,known=!picked&&!was&&span.some(p=>p.blocks.length||p.range),near=x=>{
+            if(known||picked)return true;
+            if(was)return spot!==null&&Math.abs(x.block-spot)<=1; /* 있던 그림을 만화로 바꿀 때: 그 그림의 순간만 */
+            return spot!==null?Math.abs(x.block-spot)<=2:scenes.length===1;
         },list=said.filter(x=>x.who&&near(x)&&!taken(x.text)&&panels.some(p=>at(p,x.who).length===1));
         let from=0;
         for(const [i,item]of list.entries()){
