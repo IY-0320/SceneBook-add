@@ -1,0 +1,1 @@
+require('./c2.cjs').run(async(S,p)=>{console.log(await p.evaluate(()=>[SillyTavern.getContext().characters.map(x=>x.name),JSON.stringify(SillyTavern.getContext().chatMetadata.autopic2??null)?.slice(0,200),SillyTavern.getContext().getWorldInfoNames()]))})
