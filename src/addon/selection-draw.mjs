@@ -65,19 +65,44 @@ export function readSelection(selection=globalThis.getSelection?.()){
     return{index,blocks:indexes,original,text:sourceText.length>MAX_TEXT?`${sourceText.slice(0,MAX_TEXT)}…`:sourceText,rect:range.getBoundingClientRect()};
 }
 
+// 그 자리에서 채팅 글 위에 떠 있는 다른 단추들(다른 확장의 [문단 재생성] 등). 없으면 빈 목록 (71차)
+function covering(left,top,w,h){
+    const chat=document.getElementById('chat'),found=new Set();
+    for(const x of [0,.25,.5,.75,1])for(const y of [0,.5,1])for(const el of document.elementsFromPoint(left+4+(w-8)*x,top+2+(h-4)*y)){
+        if(el===button||button.contains(el)||el.closest('#form_sheld'))continue; /* 입력칸 위에는 전처럼 떠도 됨 */
+        if(el===document.documentElement||el.contains(chat)||chat?.contains(el))break; /* 여기부터는 채팅 글과 그 뒤 */
+        found.add(el);
+    }
+    return[...found].map(el=>el.getBoundingClientRect());
+}
+// 고른 글 바로 아래. 다른 단추가 있으면 그 아래 → 오른쪽 → 왼쪽 → 고른 글 위. 빈자리가 없으면 바로 아래 그대로
+function freeSpot(rect,w,h){
+    const gap=30 /* 휴대폰 선택 손잡이를 피함 */,low=innerHeight-h-8,right=innerWidth-w-8,above=Math.max(8,rect.top-h-12);
+    const left=Math.min(Math.max(8,rect.left+rect.width/2-w/2),right),first=rect.bottom+gap>low?above:rect.bottom+gap;
+    const fits=(x,y)=>x>=8&&x<=right&&y>=8&&y<=low&&!covering(x,y,w,h).length;
+    let boxes=covering(left,first,w,h);if(!boxes.length)return[left,first];
+    const edge=side=>(side==='left'||side==='top'?Math.min:Math.max)(...boxes.map(b=>b[side])),sides=[edge('right')+8,edge('left')-w-8];
+    for(let y=first,turn=0;turn<4&&boxes.length;turn++){y=edge('bottom')+8;if(y>low)break;boxes=covering(left,y,w,h);if(!boxes.length)return[left,y];}
+    for(const x of sides)if(fits(x,first))return[x,first];
+    return fits(left,above)?[left,above]:[left,first];
+}
 function place(rect){
     const b=addButton();b.hidden=false;
-    const w=b.offsetWidth||140,h=b.offsetHeight||38,gap=30 /* 휴대폰 선택 손잡이를 피함 */;
-    let top=rect.bottom+gap;if(top+h>innerHeight-8)top=Math.max(8,rect.top-h-12);
-    const left=Math.min(Math.max(8,rect.left+rect.width/2-w/2),innerWidth-w-8);
+    const [left,top]=freeSpot(rect,b.offsetWidth||140,b.offsetHeight||38);
     b.style.top=`${Math.round(top)}px`;b.style.left=`${Math.round(left)}px`;
+}
+// 다른 확장의 단추가 늦게 뜰 수 있어 잠깐 뒤에 두 번 더 봅니다. 지금 자리가 비어 있으면 움직이지 않습니다.
+let checks=[];
+function recheck(){
+    checks.forEach(clearTimeout);
+    checks=[250,800].map(ms=>setTimeout(()=>{if(!picked||button.hidden)return;const r=button.getBoundingClientRect();if(covering(r.left,r.top,r.width,r.height).length)place(picked.rect);},ms));
 }
 function update(){
     let data=null;if(selectionDrawOn())try{data=readSelection();}catch{data=null;}
     // 버튼을 누르는 중에 선택이 풀려도(휴대폰) 버튼과 고른 내용은 그대로 둡니다.
     if(!data&&picked&&Date.now()-pressing<1500)return;
     if(!data||!data.rect.width&&!data.rect.height){hide();return;}
-    picked=data;place(data.rect);
+    picked=data;place(data.rect);recheck();
 }
 const later=()=>{clearTimeout(timer);timer=setTimeout(update,180);};
 
