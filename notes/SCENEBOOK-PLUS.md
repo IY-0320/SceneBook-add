@@ -6,6 +6,7 @@
 ## 0. 지금 상태 (먼저 읽기)
 
 - **52차부터 Codex와 Opus는 `dev`에서 작업을 이어갑니다.** 52차 수정 커밋은 `8d50a87`입니다. 배포용 기본 브랜치 `claude/scenebook-extension-features-jxvwlo`에는 사용자가 배포를 요청할 때 반영합니다.
+- **배포할 때 규칙(사용자 결정 2027-01-02): main에 배포할 때마다 `dev`에도 같은 내용을 합침.** 순서: ① `release-prep`을 `dev`에서 맞추고 `src/addon/scene-link.mjs`의 `LINK_READY=false`(이어 그리기 숨김) 확인 → ② 사용자가 배포를 허락하면 main(`claude/scenebook-extension-features-jxvwlo`)에 올림 → ③ `dev`에 합치고 `LINK_READY=true`로 되돌림 → ④ `git diff --stat origin/claude/scenebook-extension-features-jxvwlo origin/dev -- . ':!notes'`에 그 한 줄만 나오는지 확인. 이어 그리기를 공개하기로 하면 그 줄만 켜서 배포.
 
 - **1.7.0 글 · 사용법(2027-01-02, `release-prep`에만)**　사용법 창의 기능 찾기 맨 위에 새 기능 9개(`src/addon/guide-plus.mjs`, `src/guide.mjs`에 `[add]` 연결). 모두 '여는 곳'부터 적음. 업데이트 카드와 추가 본문 완성([초안과 만드는 법](post/1.7.0-draft.md)). 이어 그리기는 언급 안 함. 검사: `st-guide`(폰 · PC), `st-scene-count ui` 통과, 글 320 · 360 · 414 · 800 폭에서 넘침 없음. **사용자 허락("응 1.7.0으로 올리고 main에 배포까지 해줘!")으로 버전 1.7.0 · 확장 안 업데이트 창 글(새 기능 11 · 오류 수정 7) · main 배포까지 함(2027-01-02).** main은 이어 그리기를 숨긴 판(`LINK_READY=false`), `dev`는 이어 그리기 실험용(`true`). 사용자 요청으로 `dev`에도 1.7.0을 합침 → 두 브랜치의 코드 차이는 `LINK_READY` 한 줄뿐. 다음에 합칠 때도 이 줄만 확인할 것. 서버 플러그인은 0.5.3 그대로라 바꿀 필요 없음.
 - **다음 작업 · 1단계 프리셋 썸네일(53차) · 2단계 안라스·V5(54차) · 3단계 인물 저장(55차) · 4단계 단일봇 카드(56차) · 5단계 월드인포(57차) · 6단계 장수(58차) · 7단계 이어 그리기(59차) · 8단계 답변 전체 그리기(60차) 구현함(`dev`). 남은 것: 사용자 폰 확인(`PHONE-CHECK.md`) → 나온 오류를 한번에 고치기**　[Opus 인수인계와 최신 화면 8장](ui/README.md) → [기획안과 단계별 통과 기준](FEATURE-PLAN.md). [대화형 시안](ui/tour.html)과 [PDF 18쪽](ui/scenebook.pdf)도 저장소에 있습니다.
