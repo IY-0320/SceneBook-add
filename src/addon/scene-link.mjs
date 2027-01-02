@@ -7,8 +7,9 @@
 // - 사용자가 [변경] · [해제]한 것만 그 답변에 plusBase로 적습니다.
 import { sourceKey } from '../../plugin/core.mjs';
 import { tagKind, onlyWear, wearBefore, headWord } from './outfit-words.mjs';
-import { sceneReader, settingOf, personOf } from './scene-state.mjs';
+import { sceneReader, settingOf, personOf, askedLook, UNCHANGED } from './scene-state.mjs';
 import { heldIn } from './place-words.mjs';
+import { plusPageShape } from './page-shape.mjs';
 export { settingOf };
 export { readLink } from './scene-state.mjs';
 
@@ -70,20 +71,8 @@ export function plusRevised(merged,proposed,scope){
     if(scope!=='characters'||merged.page?.panels?.length/* 칸은 안 바뀜 */)return merged;
     merged.characters.forEach((ch,i)=>{const look=proposed.characters[i]?.plusLook;if(look)ch.plusLook=look;});if(merged.plusLink)merged.plusLink=plusRedo(merged.plusLink,merged);return merged;
 }
-// 이어 그리기 기록(plusLink)이 없는 장면: AI가 처음 쓴 글을 인물마다 적어 둡니다. 형식을 바꾸거나 재분석할 때 사람이 고친 옷을 알아보려고.
-const markCast=scene=>{for(const ch of castOf(scene))if(ch.plusLook)ch.plusLook.said=spoken(ch.prompt);}; /* 말풍선 글은 빼고 */
-// 기록이 없는 장면에서 그 인물이 지금 입은 옷. null: 등록한 옷 그대로, '': 알 수 없음(AI가 읽은 대로 받음)
-function wornNow(ch,entry){
-    const own=ch.plusLook,left=leftOutfit(ch).join(', ');
-    if(own)return editedOutfit(ch,own.said??[own.look,own.outfit].filter(Boolean).join(', '),entry)??(left||null);
-    if(!entry)return null; /* 등록하지 않은 사람은 원래 AI가 쓴 대로 */
-    // 예전 버전(1.6.3)의 그림 · 초안: 글에서 옷을 찾습니다.
-    const look=clean(entry.appearance),has=new Set(tagsOf(ch.prompt).map(bare)),kept=tagsOf(entry.outfit);
-    return editedOutfit({...ch,plusLook:{look,outfit:''}},look,entry)??(kept.length&&kept.every(tag=>has.has(bare(tag)))?null:'');
-}
 // 장면 하나 → 장면 상태 {label, place, worn:{이름:{outfit, profileId, look, spare, bare, held}}, known:[옷이 정해진 사람], people:[이 장면에 나온 사람], seen:본문 어디까지, hold:회상 밖의 현재}
-// now: 이미 있는 장면을 고쳐 쓸 때. 기록이 없어도 글에서 지금 옷을 찾습니다.
-export function stateOf(scene,library=[],now=false){
+export function stateOf(scene,library=[]){
     if(!scene||scene.finalPrompt)return null;
     const link=scene.plusLink,known=link?.known??[],place=settingOf(scene.prompt),cast=castOf(scene),worn={};
     const last=new Map(cast.map(ch=>[nameOf(library,ch,known),ch]));
@@ -98,7 +87,6 @@ export function stateOf(scene,library=[],now=false){
             if(plain&&!Object.keys(rest).length)delete worn[name];else worn[name]={...rest,...(fixed&&!plain?{outfit:fixed}:{}),...(profileId?{profileId}:{})};
         }
     }
-    else if(now)for(const ch of cast){const name=nameOf(library,ch),entry=entryOf(library,ch),outfit=wornNow(ch,entry),look=clean(ch.plusLook?.look);if(!name)continue;if(outfit===null||same(outfit,entry?.outfit)&&outfit)delete worn[name]?.outfit;else worn[name]={...worn[name],outfit};if(!entry&&look)worn[name]={...worn[name],look};if(worn[name]&&!Object.keys(worn[name]).length)delete worn[name];}
     else for(const ch of cast.map(c=>({...c,plusLook:{...c.plusLook,outfit:leftOutfit(c).join(', ')}}))){const name=nameOf(library,ch),entry=entryOf(library,ch),outfit=clean(ch.plusLook?.outfit);if(name&&outfit&&!same(outfit,entry?.outfit))worn[name]={outfit};if(name&&!entry&&clean(ch.plusLook?.look))worn[name]={...worn[name],look:clean(ch.plusLook.look)};}
     for(const [name,ch] of last){const held=heldIn(ch.prompt);if(!name)continue;if(held.length)worn[name]={...worn[name],held};else if(worn[name]?.held){delete worn[name].held;if(!Object.keys(worn[name]).length)delete worn[name];}}
     if(!place&&!Object.keys(worn).length&&!last.size)return null;
@@ -107,7 +95,12 @@ export function stateOf(scene,library=[],now=false){
     return{label:!moved&&clean(link?.label)||place.split(', ').slice(0,2).join(', ').slice(0,40)||'앞 장면',place,worn,people,known:[...new Set([...known,...people])],...(link?.seen!==undefined?{seen:link.seen}:{}),...(link?.hold?{hold:structuredClone(link.hold)}:{})};
 }
 // 만화 한 장의 칸마다 누가 무엇을 입었는지: [{이름: {outfit, profileId}}]
-const stepsOf=(scene,library)=>(scene.page?.panels??[]).map(panel=>{const own=stateOf({...scene,characters:[],page:{...scene.page,panels:[panel]}},library,true)?.worn??{};return Object.fromEntries((panel.characters??[]).map(ch=>nameOf(library,ch,scene.plusLink?.known??[])).filter(Boolean).map(name=>[name,{...(own[name]?.outfit!==undefined?{outfit:own[name].outfit}:{}),...(own[name]?.profileId?{profileId:own[name].profileId}:{})}]));});
+const stepsOf=(scene,library)=>(scene.page?.panels??[]).map(panel=>{const own=stateOf({...scene,characters:[],page:{...scene.page,panels:[panel]}},library)?.worn??{};return Object.fromEntries((panel.characters??[]).map(ch=>nameOf(library,ch,scene.plusLink?.known??[])).filter(Boolean).map(name=>[name,{...(own[name]?.outfit!==undefined?{outfit:own[name].outfit}:{}),...(own[name]?.profileId?{profileId:own[name].profileId}:{})}]));});
+// 사람이 지운 생김새(black hair → blonde hair)는 처음 정한 것으로 되돌리지 않게 뺍니다. 등록하지 않은 사람만
+function ownLook(state,scene,library){
+    for(const [name,w] of Object.entries(state?.worn??{})){if(!w.look||library.some(x=>x.name===name))continue;const has=new Set(castOf(scene).filter(ch=>nameOf(library,ch,state.known)===name).flatMap(ch=>tagsOf(ch.prompt).map(bare)));if(has.size)w.look=tagsOf(w.look).filter(tag=>has.has(bare(tag))).join(', ');}
+    return state;
+}
 // 그림 하나 → 장면 상태. 고쳐서 다시 그린 그림은 고친 내용을 따르고, 장면 이름 · 옷은 처음 그릴 때의 기록에서 이어받습니다.
 export function slotState(slot,job,library=[],planned=null){
     const scene=job?.pageScene??job?.plainScene??job?.scene;if(!scene)return null;
@@ -161,16 +154,16 @@ function taleOf(chat,index,base){
 }
 // chosen: 지금 기준이 사람이 정한 것(직접 정함 · 연결 해제)인지
 const pinFor=base=>base?.pin?{pin:base.pin,chosen:!!(base.pinned||base.off)}:{};
-// 장면을 쓰는 요청의 설정에 이어 그리기를 싣습니다. 꺼져 있으면 이번 본문만 싣습니다(만화 한 장 안의 칸끼리는 이어짐).
+// 장면을 쓰는 요청의 설정에 이어 그리기를 싣습니다. 꺼져 있으면 아무것도 싣지 않습니다.
 export function plusLinked(config,chat,index,fresh=false){
-    const {plusLink:old,plusTale:_,...rest}=config;if(!linkOn())return{...rest,plusTale:taleOf(chat,index,null)};
+    const {plusLink:old,...rest}=config;if(!linkOn())return rest;
     const from=config.plusSelection?.blocks?.[0]??0,base=linkBase(chat,index,config.library??[],from,fresh),live=base&&!base.off?base:null;
     return{...rest,plusLink:{base:live,...pinFor(base),...taleOf(chat,index,live)}};
 }
 // 답변 전체 그리기: 이어 그리기를 꺼도 한 편 안에서는 이어집니다. base를 주면 그 장 뒤에서 이어 갑니다.
 export function episodeLink(config,chat,index,base=null){
-    const {plusLink,plusTale}=plusLinked({...config,plusSelection:undefined},chat,index);
-    return base?{base:{...base,at:index,gap:0},...(plusLink?.pin?{pin:plusLink.pin}:{}),...taleOf(chat,index,{...base,at:index})}:plusLink??{base:null,...plusTale};
+    const {plusLink}=plusLinked({...config,plusSelection:undefined},chat,index);
+    return base?{base:{...base,at:index,gap:0},...(plusLink?.pin?{pin:plusLink.pin}:{}),...taleOf(chat,index,{...base,at:index})}:plusLink??{base:null,...taleOf(chat,index,null)};
 }
 // 답변이 오기 전에 지시를 넣을 때, 그 답변의 자리. 다시 쓰는 답변은 자기 자신을 앞 장면으로 보지 않습니다.
 // 이어쓰기는 자기 글이 남으므로 자기 마지막 장면을 봅니다.
@@ -201,17 +194,32 @@ Pose, expression, action, framing, people count and dialogue always belong to th
 }
 
 // ---- AI가 쓴 장면 읽기 ----
+// AI가 적은 차림 그대로. 빠뜨린 것만 채웁니다: 앞 칸에 적은 옷 → 그림에 남아 있는 기록(plusLook). 글에서 옷을 어림하지 않습니다.
+function asWritten(raw,scene,library,directed){
+    const worn=new Map(),looks=new Map(),cast=castOf(scene),by=name=>cast.filter(ch=>clean(ch.name)===name),shaped=plusPageShape(raw),twins=new Set([shaped?.panels??[{characters:shaped?.characters??raw?.characters}]].flat().flatMap(p=>{const names=(Array.isArray(p?.characters)?p.characters:[]).map(c=>clean(c?.name));return names.filter((x,i)=>names.indexOf(x)!==i);}));
+    // 그 사람의 기록이 모든 칸에서 같고, 글에도 그대로 남아 있을 때만
+    const drawn=name=>{const own=by(name),all=new Set(own.map(ch=>{const out=clean(ch.plusLook?.outfit);return leftOutfit(ch).length===tagsOf(out).length?out:'';}));return all.size===1?[...all][0]:'';};
+    const looked=name=>{const own=by(name),was=own.find(ch=>clean(ch.plusLook?.look)),has=new Set(own.flatMap(ch=>tagsOf(ch.prompt).map(bare)));return was?tagsOf(was.plusLook.look).filter(tag=>has.has(bare(tag))).join(', '):'';};
+    return{close(){},wear(ch){
+        const name=clean(ch?.name);if(!name||twins.has(name))return ch;
+        const said=UNCHANGED.test(clean(ch.outfit))?'':clean(ch.outfit),profileId=clean(ch.profileId),now=said||profileId?{outfit:said,profileId}:worn.get(name)??{outfit:directed?'':drawn(name),profileId:''};
+        if(!clean(ch.plusOwn)||ch.plusDay)worn.set(name,now);/* 회상 칸의 옷은 다음 칸으로 잇지 않음 */const look=entryOf(library,ch)?'':askedLook(looks.get(name)??looked(name),ch.appearance);if(look)looks.set(name,look);
+        return{...ch,outfit:now.outfit,...(now.profileId?{profileId:now.profileId}:{}),...(look?{appearance:look}:{})};
+    }};
+}
 // 장면을 차례로 읽는 동안의 상태. open(raw) → wear(인물), 다 읽은 장면은 close(scene)
 // existing: 이미 있는 장면을 고쳐 쓰는 요청이면 그 장면들(지금 옷이 기본), direction: 사람이 적은 지시, total: 이번에 읽을 장면 수
 export function linkReader(config,{existing=[],direction='',total=1}={}){
-    const library=config.library??[],pass={open:()=>({wear:ch=>ch,close(){}})};
+    const library=config.library??[];
     const note=(scene,own)=>{const cast=castOf(scene).filter(ch=>nameOf(library,ch,own.known)),by=f=>Object.fromEntries(cast.map(ch=>[nameOf(library,ch,own.known),f(ch)]));return{id:crypto.randomUUID().slice(0,8),...own,...(config.plusLink?.pin?{pin:config.plusLink.pin}:{}),said:by(ch=>ch.prompt),wore:by(ch=>clean(ch.plusLook?.outfit))};}; /* said · wore · place: 나중에 사람이 고쳤는지 알아보려고 */
     if(existing.length){
-        const reader=sceneReader({library,link:{own:(config.plusLink??config.plusTale)?.own,player:(config.plusLink??config.plusTale)?.player},existing:existing.map(scene=>({...stateOf(scene,library,true),steps:stepsOf(scene,library)})),directed:!!clean(direction)||!!config.plusFocus?.direction,mark:markPanels,stateOf});let n=0;
-        return{open(raw){const was=existing[n++],own=reader.open(raw);return{...own,close(scene){own.close(scene);if(!was?.plusLink)markCast(scene);}};}};
+        // 이어 그리기로 그린 그림만 앞 옷을 지키며 읽습니다. 꺼져 있거나 기록이 없는 그림(1.6.3 등)의 형식을 바꿀 때는 AI가 적은 차림을 그대로 씁니다.
+        // (AI에게 지금 그림의 글을 보내므로 손으로 고친 옷도 AI가 압니다. 글에서 옷을 어림해 되살리면 소품 · 외형 태그까지 옷이 되었습니다, 73차)
+        const kept=scene=>!!config.plusLink&&(!!scene?.plusLink||!config.plusFocus),own=existing.filter(kept),directed=!!clean(direction)||!!config.plusFocus?.direction;let n=0;
+        const reader=own.length?sceneReader({library,link:{own:config.plusLink.own,player:config.plusLink.player},existing:own.map(scene=>({...ownLook(stateOf(scene,library),scene,library),steps:stepsOf(scene,library)})),directed,mark:markPanels,stateOf}):null;
+        return{open(raw){const scene=existing[n++];return kept(scene)?reader.open(raw):asWritten(raw,scene,library,directed);}};
     }
     if(config.plusLink&&!config.plusFocus)return sceneReader({library,link:config.plusLink,total,stateOf,mark:markPanels,note});
-    // 이어 그리기를 껐을 때: 칸이 있는 장면만, 그 한 장 안에서만 잇습니다. 몇째 장인지 알려 줘야 답변 끝에서 갈아입은 옷이 앞 장에 오지 않습니다.
-    let n=0;const open=raw=>{const nth=n++;return config.plusTale&&!config.plusFocus&&raw&&typeof raw==='object'&&(raw.panels||raw.page||raw.pages)?sceneReader({library,link:{own:config.plusTale.own,player:config.plusTale.player},total:Math.max(total,nth+1),nth,stateOf}).open(raw):pass.open();};
-    return{open(raw){const own=open(raw);return{...own,close(scene){own.close(scene);markCast(scene);}};}};
+    // 이어 그리기를 껐을 때: AI가 적은 차림 그대로. 본문에서 옷을 짚어 고치지 않습니다(자리를 모르는 장에서 맞게 적은 옷까지 바꿨습니다, 73차).
+    return{open:raw=>asWritten(raw,null,library,false)};
 }

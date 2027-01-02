@@ -39,7 +39,9 @@ const STATE=/^(?:soaked|soaking wet|soaking|drenched|dripping|damp|see-through|t
 const plain=tag=>tag.toLowerCase().replace(/[{}[\]]/g,'').replace(/^-?\d*\.?\d+::|::$/g,'').replace(/_/g,' ').trim();
 const conceptOf=tag=>HAIR_TAG.test(tag)?HAIR:ITEMS.find(x=>x.en.test(tag))??null;
 function item(tag){let key=plain(tag),state='';for(let m;(m=key.match(STATE));key=key.slice(m[0].length))state+=m[0];const c=conceptOf(key);return{tag,key,c,word:c&&SPECIFIC.has(c.slot)?wordOf(key):'',state:state.trim()};}
-export const outfitItems=outfit=>splitTags(text(outfit)).flatMap(tag=>/ with /i.test(tag)&&!/[{}[\]:]/.test(tag)&&tag.split(/ with (?:an? )?/i).every(x=>conceptOf(x))?tag.split(/ with (?:an? )?/i):[tag]).map(x=>x.trim()).filter(Boolean).map(item);
+// 태그의 밑줄은 빈칸으로(red_dress → red dress). text()는 본문의 _기울임_ 표시를 지우므로 태그에 바로 쓰면 reddress가 됩니다.
+const tagText=value=>text(String(value??'').replace(/_/g,' '));
+export const outfitItems=outfit=>splitTags(tagText(outfit)).flatMap(tag=>/ with /i.test(tag)&&!/[{}[\]:]/.test(tag)&&tag.split(/ with (?:an? )?/i).every(x=>conceptOf(x))?tag.split(/ with (?:an? )?/i):[tag]).map(x=>x.trim()).filter(Boolean).map(item);
 const say=list=>list.map(x=>x.tag).join(', ');
 
 // ---- 문장 나누기 ----
@@ -437,7 +439,7 @@ const COVER=/^(?:completely |fully )?(?:nude|naked)$|^(?:topless|bottomless|shir
 // prev: 앞 장면의 옷, null이면 아직 정해지지 않음. ask: {outfit, change}. events: 이 사람에게 일어났을 수 있는 일(readEvents 가운데 who가 이 사람이거나 모르는 것)
 // confirm(change): 이번 칸까지의 지문에서 이 사람의 근거를 확인합니다.
 export function decideOutfit(prev,ask,events,{confirm=()=>false}={}){
-    const outfit=text(ask.outfit).trim(),changes=ask.change??[];
+    const outfit=tagText(ask.outfit).trim(),changes=ask.change??[];
     if(prev===null||prev===undefined)return{outfit:outfit||null,by:'first'};
     const start=outfitItems(prev);let worn=start;
     // 누구인지 모르는 사람에게 일어난 일은, AI가 이 사람이라고 그 문장을 짚었거나 새 옷이 꼭 맞을 때만 봅니다.
@@ -490,7 +492,7 @@ export function decideOutfit(prev,ask,events,{confirm=()=>false}={}){
         if(x.c&&BASE.includes(x.c.slot)&&!body.some(y=>!y.c||y.c.slot==='one'||y.c.slot===x.c.slot||x.c.slot==='one'))worn=[...worn,x];
     }
     return finish();
-    function finish(){const now=say(worn);return{outfit:now===say(start)?text(prev).trim():now,by:touched?'change':'text',use};}
+    function finish(){const now=say(worn);return{outfit:now===say(start)?tagText(prev).trim():now,by:touched?'change':'text',use};}
 }
 const OUTER=new Set(['mid','over','shoes','head','scarf','hands','tie']);
 // 글이 분명히 말한 것은 AI가 빠뜨려도 적용합니다: 벗은 옷을 빼고, 남에게 걸쳐 준 옷은 옮기고, 다시 입으면 되돌립니다.
