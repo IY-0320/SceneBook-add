@@ -1,0 +1,21 @@
+// 공통
+exports.start=async()=>{const S=await require('./lib.cjs').open(2);const{p}=S;const wait=t=>p.waitForTimeout(t);S.wait=wait;S.errors=[];p.on('pageerror',e=>S.errors.push(e.message));
+await p.evaluate(()=>{const C=()=>SillyTavern.getContext();window.H=async()=>(await import(X+'src/addon/host.mjs')).host;
+ window.api=(url,body)=>fetch('/api/'+url,{method:'POST',headers:C().getRequestHeaders(),body:JSON.stringify(body)});
+ window.make=async(name,o={})=>{const f=new FormData();for(const[k,v]of Object.entries({ch_name:name,description:'조용한 동네의 대학생.',first_mes:'안녕, 왔어?',extensions:'{}',...o}))f.append(k,v);const h=C().getRequestHeaders();delete h['Content-Type'];const a=await(await fetch('/api/characters/create',{method:'POST',headers:h,body:f})).text();await C().getCharacters();return a;};
+ window.go=async a=>{await C().selectCharacterById(C().characters.findIndex(x=>x.avatar===a));await w(1700);};
+ window.book=async(name,entries)=>{await C().saveWorldInfo(name,{entries:Object.fromEntries(entries.map((x,i)=>[i,{uid:i,key:['k'+i],keysecondary:[],comment:x[0],content:x[1],constant:false,selective:true,order:100,position:0,disable:!!x[2],displayIndex:i,probability:100,useProbability:true,depth:4,group:'',groupWeight:100}]))},true);await C().updateWorldInfoList();};
+ window.lib=async where=>{const h=await H();return structuredClone(h.api.visualSettings(where).library??[]);};
+ window.setLib=async list=>{const h=await H();h.saveSettings({...h.settings(),library:list});};
+ window.P=(name,appearance,outfit,o={})=>({id:name,name,appearance,outfit,negative:'',player:false,profiles:[],...o});
+});
+await p.evaluate(async()=>{const c=SillyTavern.getContext(),s=c.extensionSettings;for(const k of['autopic2_people_import','autopic2_card_seen','autopic2_world_seen'])delete s[k];delete c.chatMetadata.autopic2;await c.saveMetadata();});
+const made=[],books=[];S.make=async(...a)=>{const x=await p.evaluate(a=>make(...a),a);made.push(x);return x;};S.book=async(n,e)=>{books.push(n);await p.evaluate(([n,e])=>book(n,e),[n,e]);};S.go=a=>p.evaluate(a=>go(a),a);S.lib=w=>p.evaluate(w=>lib(w),w);S.setLib=(...l)=>p.evaluate(l=>setLib(l.map(x=>P(...x))),l);
+S.top=()=>p.locator('dialog[open]').last();S.toasts=()=>p.evaluate(()=>window.toasts);S.clear=async()=>{await p.mouse.move(2,2);await p.evaluate(()=>document.activeElement?.blur());await wait(250);await p.evaluate(()=>{document.querySelectorAll('#toast-container,.ap2-toast').forEach(x=>x.innerHTML='');});};
+S.text=async l=>(await l.innerText()).replace(/\s*\n\s*/g,' | ');
+S.tab=async()=>{await p.evaluate(()=>document.querySelectorAll('#ap2-wand .list-group-item')[0].click());await p.waitForSelector('dialog[open] .ap2-nav-item');await p.locator('dialog[open] .ap2-nav-item[data-page=characters]').click();await wait(700);};
+S.PG=()=>p.locator('dialog[open] .ap2-page[data-page="characters"]:not([data-replaced])').last();
+S.end=async()=>{console.log('asks',await p.evaluate(()=>window.asks.length),'gens',S.st.gens.length,'err',S.errors.join('/'));for(const a of made)await p.evaluate(a=>api('characters/delete',{avatar_url:a,delete_chats:true}),a).catch(()=>{});for(const n of new Set(books))await p.evaluate(n=>api('worldinfo/delete',{name:n}),n).catch(()=>{});
+ await p.evaluate(async()=>{const c=SillyTavern.getContext(),s=c.extensionSettings;s.autopic2.library=[];s.autopic2.characterVisuals={};delete s.autopic2_people_import;delete s.autopic2_card_seen;delete s.autopic2_world_seen;delete c.chatMetadata.autopic2;await c.saveMetadata();c.saveSettingsDebounced();await w(1500);}).catch(e=>console.log(e.message));await S.close();};
+return S;};
+exports.run=f=>(async()=>{const S=await exports.start();try{await f(S,S.p);}catch(e){console.log('ERR',e.message.slice(0,700));await S.p.screenshot({path:__dirname+'/out/_err2.png'});}finally{await S.end();}})();
